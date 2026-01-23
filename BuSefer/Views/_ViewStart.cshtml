@@ -1,0 +1,23 @@
+﻿@{
+    /*
+     * ===========================================
+     * _VIEWSTART.CSHTML - GLOBAL VIEW AYARLARI
+     * ===========================================
+     * 
+     * Bu dosya tüm View'lar için global ayarları belirler:
+     * 
+     * 1. LAYOUT BELİRLEME:
+     *    - Tüm View'lar varsayılan olarak _Layout.cshtml kullanır
+     *    - Bu sayede ortak header, footer, navigation tüm sayfalarda görünür
+     * 
+     * 2. ÇALIŞMA PRENSİBİ:
+     *    - Her View render edilmeden önce bu dosya çalışır
+     *    - View'da Layout = null yazılırsa bu ayar geçersiz kalır
+     * 
+     * 3. FAYDALARI:
+     *    - Kod tekrarını önler
+     *    - Tutarlı görünüm sağlar
+     *    - Merkezi stil yönetimi
+     */
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}

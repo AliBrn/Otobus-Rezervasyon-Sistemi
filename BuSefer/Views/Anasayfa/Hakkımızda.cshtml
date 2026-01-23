@@ -1,0 +1,303 @@
+﻿
+@{
+
+    Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+}
+
+
+<!-- Bekle biraz daha-->
+@section Styles {
+    <style>
+
+        .feature-h {
+            align-items: start;
+            margin-bottom: 30px;
+        }
+
+        .wrap-icon {
+            font-size: 2rem;
+            color: #007bff;
+        }
+
+        .feature-text .heading {
+            font-size: 1.25rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+
+        .feature-text p {
+            margin-bottom: 0;
+            color: #6c757d;
+        }
+
+        /* İcon DÜzeltmeler*/
+
+        .wrap-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem; /* ikon büyüklüğü */
+            margin-top: 6px; /* İkonu biraz aşağı indirir */
+            color: #007bff; /* İstersen ikon rengi */
+        }
+    </style>
+}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+
+<div class="section">
+    <div class="container">
+        <div class="row text-left mb-5">
+            <div class="col-12">
+                <h2 class="font-weight-bold heading text-primary mb-4">Hakkımızda</h2>
+            </div>
+            <div class="col-lg-6">
+                <p class="text-black-50">
+                    Türkiye’nin en kapsamlı online otobüs bileti platformlarından biri olarak, yolcularımıza hızlı, güvenli ve kolay bir bilet alma deneyimi sunmayı amaçlıyoruz. Farklı otobüs firmalarının seferlerini tek bir platformda bir araya getirerek, kullanıcıların en uygun seçeneği kolayca bulmalarını sağlıyoruz.
+                </p>
+                <p class="text-black-50">
+                    Kullanıcı dostu arayüzümüz ve 7/24 destek hizmetimizle, yolcularımızın her türlü sorusuna hızlı yanıt veriyor, güvenli ödeme altyapımız ile gönül rahatlığıyla alışveriş yapmalarını sağlıyoruz.
+                </p>
+            </div>
+            <div class="col-lg-6">
+                <p class="text-black-50">
+                    Teknolojik altyapımızı sürekli güncelleyerek, seyahat planlama sürecini basitleştiriyor, kişiye özel kampanyalar ve avantajlarla kullanıcılarımızın bütçelerine katkı sağlıyoruz.
+                </p>
+                <p class="text-black-50">
+                    Gelecekte abonman sistemleri, özel tur paketleri ve daha birçok yenilikçi hizmetle yolculuk deneyimini zenginleştirmeyi hedefliyoruz.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Deneme -->
+<!-- 1. Section -->
+<div class="section pt-0">
+    <div class="container">
+        <div class="row justify-content-between mb-5">
+            <div class="col-lg-7 mb-5 mb-lg-0 order-lg-2">
+                <div class="img-about dots">
+                    <img src="/util/resimler/biz.jpg" alt="Image" class="img-fluid" />
+                </div>
+            </div>
+            <div class="col-lg-4">
+
+                <div class="d-flex feature-h">
+                    <span class="wrap-icon me-3">
+                        <span class="fas fa-users"></span>
+                    </span>
+                    <div class="feature-text">
+                        <h3 class="heading">Müşteri Odaklı Yaklaşım</h3>
+                        <p class="text-black-50">
+                            Yolculuğu sadece ulaştırmak değil, herkes için değerli bir deneyime dönüştürmeyi hedefliyoruz.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="d-flex feature-h">
+                    <span class="wrap-icon me-3">
+                        <span class="fas fa-tags"></span>
+                    </span>
+                    <div class="feature-text">
+                        <h3 class="heading">Ulaşılabilir Fiyatlar</h3>
+                        <p class="text-black-50">
+                            Herkese uygun, özellikle öğrencilere özel indirimlerle ekonomik ve kolay seyahat imkânı sunuyoruz.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="d-flex feature-h">
+                    <span class="wrap-icon me-3">
+                        <span class="fas fa-shield-alt"></span>
+                    </span>
+                    <div class="feature-text">
+                        <h3 class="heading">Şeffaf ve Güvenilir Hizmet</h3>
+                        <p class="text-black-50">
+                            Her aşamada açık, anlaşılır ve güven veren bir hizmet sunarız.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Section -->
+<div class="section pt-0">
+    <div class="container">
+        <div class="row justify-content-between mb-5">
+            <div class="col-lg-7 mb-5 mb-lg-0">
+                <div class="img-about dots">
+                    <img src="/util/resimler/travego2.jpg" alt="Image" class="img-fluid" />
+                </div>
+            </div>
+            <div class="col-lg-4">
+
+                <div class="d-flex feature-h">
+                    <span class="wrap-icon me-3">
+                        <span class="fas fa-cogs"></span>
+                    </span>
+                    <div class="feature-text">
+                        <h3 class="heading">Modern Altyapı</h3>
+                        <p class="text-black-50">
+                            Teknolojiyi yakından takip ederek kullanıcı dostu bir bilet sistemi sunuyoruz.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="d-flex feature-h">
+                    <span class="wrap-icon me-3">
+                        <span class="fas fa-route"></span>
+                    </span>
+                    <div class="feature-text">
+                        <h3 class="heading">Geniş Sefer Ağı</h3>
+                        <p class="text-black-50">
+                            Birçok firma ve rota ile seyahat seçeneklerini artırıyoruz.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="d-flex feature-h">
+                    <span class="wrap-icon me-3">
+                        <span class="fas fa-balance-scale"></span>
+                    </span>
+                    <div class="feature-text">
+                        <h3 class="heading">Toplumsal Eşitlik</h3>
+                        <p class="text-black-50">
+                            Tabaka veya kişi ayırmaksızın herkese aynı kalitede hizmet sunuyoruz.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Deneme -->
+<!-- Otobus ilgili reklam-->
+<div class="section">
+    <div class="container">
+        <!-- Başlık -->
+        <div class="row mb-4">
+            <div class="col-12 text-center">
+                <h3 class="text-primary fw-bold">Anlaşmalı Olduğumuz Firmalar</h3>
+                <p class="text-black-50" style="white-space: pre-line; line-height: 1.6;">
+                    Sistemimizde 300’den fazla otobüs firması ile uzun yıllardır süren güçlü iş birlikleri mevcuttur. Bu sayede kullanıcılarımıza çok geniş bir seçenek yelpazesi sunarak, farklı güzergâhlar ve saatlerde kolayca bilet satın alma imkânı sağlıyoruz. Sektörde yüz yılı aşkın deneyime sahip olan Kamil Koç, Metro ve Pamukkale gibi köklü ve güvenilir firmalar, binlerce yolcunun tercihi olarak sistemimizde yer almaktadır.
+
+                    Bunların yanı sıra, farklı ihtiyaçlara hitap eden birçok yerel ve ulusal otobüs firmasıyla da anlaşmalar yaparak, yolcularımıza her bütçeye uygun ve kaliteli hizmet sunmayı hedefliyoruz. Otobüs firmalarının sunduğu güvenlik, konfor ve zamanında ulaşım prensipleri doğrultusunda titizlikle hareket eden <strong>BuSefer personeli</strong>, yolcularımızın memnuniyetini her zaman ön planda tutmaktadır.
+
+                    <strong>BuSefer</strong> üzerinden gerçekleştirdiğiniz bilet alımlarında, büyük ve deneyimli otobüs firmalarının sunduğu konfor ve hizmet kalitesinden faydalanabilirsiniz. Ayrıca, sayısını burada tek tek sayamadığımız onlarca farklı firma ile yaptığımız anlaşmalar sayesinde, yolculuğunuzda geniş bir seçenek havuzu sizleri bekliyor.
+                </p>
+            </div>
+        </div>
+
+
+        <!-- Firma logoları -->
+        <div class="row">
+            <div class="col-md-4" data-aos="fade-up" data-aos-delay="0">
+                <img src="/util/resimler/metro.png" alt="Metro" class="img-fluid" />
+            </div>
+            <div class="col-md-4 mt-lg-5" data-aos="fade-up" data-aos-delay="100">
+                <img src="/util/resimler/pamuk.png" alt="Pamuk" class="img-fluid" />
+            </div>
+            <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
+                <img src="/util/resimler/kamilkoç.png" alt="Kamil Koç" class="img-fluid" />
+            </div>
+        </div>
+
+        <!-- Otobüs özellikleri -->
+        <div class="row section-counter mt-5 text-center">
+
+            <div class="col-6 col-sm-6 col-md-6 col-lg-2" data-aos="fade-up" data-aos-delay="600">
+                <div class="counter-wrap mb-5 mb-lg-0">
+                    <span class="number fs-2 text-primary"><i class="fas fa-wifi"></i></span>
+                    <span class="caption text-black-50 d-block mt-2">WiFi</span>
+                </div>
+            </div>
+            <div class="col-6 col-sm-6 col-md-6 col-lg-2" data-aos="fade-up" data-aos-delay="300">
+                <div class="counter-wrap mb-5 mb-lg-0">
+                    <span class="number fs-2 text-primary"><i class="fas fa-tv"></i></span>
+                    <span class="caption text-black-50 d-block mt-2">TV</span>
+                </div>
+            </div>
+            <div class="col-6 col-sm-6 col-md-6 col-lg-2" data-aos="fade-up" data-aos-delay="400">
+                <div class="counter-wrap mb-5 mb-lg-0">
+                    <span class="number fs-2 text-primary"><i class="fas fa-snowflake"></i></span>
+                    <span class="caption text-black-50 d-block mt-2">Klima</span>
+                </div>
+            </div>
+            <div class="col-6 col-sm-6 col-md-6 col-lg-2" data-aos="fade-up" data-aos-delay="500">
+                <div class="counter-wrap mb-5 mb-lg-0">
+                    <span class="number fs-2 text-primary"><i class="fas fa-couch"></i></span>
+                    <span class="caption text-black-50 d-block mt-2">Rahat Koltuk</span>
+                </div>
+            </div>
+
+
+            <div class="col-6 col-sm-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="900">
+                <div class="counter-wrap mb-5 mb-lg-0">
+                    <span class="number fs-2 text-primary"><i class="fas fa-suitcase-rolling"></i></span>
+                    <span class="caption text-black-50 d-block mt-2">Bagaj Hizmeti</span>
+                </div>
+            </div>
+            <div class="col-6 col-sm-6 col-md-4 col-lg-2" data-aos="fade-up" data-aos-delay="900">
+                <div class="counter-wrap mb-5 mb-lg-0">
+                    <span class="number fs-2 text-primary"><i class="fas fa-clock"></i></span>
+                    <span class="caption text-black-50 d-block mt-2">Zamanında Ulaştırma</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!--Otobus İle İLGİLİ rEKLAM BİTİSİ-->
+<!-- Div boyutu sıkıntı hala alttaki kadar artmıyor-->
+<div class="misyon-vizyon-container" style="background-color: #f5f1ea;
+    padding: 60px 30px 100px 30px;
+    margin-top: 40px;
+    border-radius: 8px 8px 0 0;
+    height: auto; /* Yüksekliği içeriğe göre otomatik ayarlar */">
+    <div class="testimonial text-center text-black-50">
+        <div class="container">
+            <div class="testimonial text-center text-black-50">
+                <h3 class="h5 text-primary mb-4">Misyon</h3>
+                <p>
+                    BuSefer olarak, yolcularımıza en güvenilir, konforlu ve hızlı biletleme hizmetini sunmayı amaçlıyoruz.
+                    Teknolojiyi yakından takip ederek, kullanıcı dostu bir platform oluşturuyor ve müşteri memnuniyetini
+                    her zaman ön planda tutuyoruz. Hizmet kalitemizden ödün vermeden, herkesin kolayca bilet satın almasını
+                    sağlamak misyonumuzun temelini oluşturur.
+                </p>
+                <p>
+                    İş ortaklarımızla sağlam ilişkiler kurarak, geniş bir otobüs filosu ve farklı güzergah seçenekleri
+                    sunuyoruz. Sürdürülebilir ve yenilikçi çözümler geliştirerek, sektörde öncü bir rol üstlenmeyi hedefliyoruz.
+                </p>
+
+                <h3 class="h5 text-primary mt-5 mb-4">Vizyon</h3>
+                <p>
+                    Türkiye’nin en güvenilir ve tercih edilen online otobüs bileti platformu olmak. Yolcularımıza
+                    yenilikçi teknolojilerle desteklenen, kapsamlı ve erişilebilir seyahat çözümleri sunmak.
+                    Her geçen gün hizmet alanımızı genişleterek, sektördeki lider konumumuzu güçlendirmek.
+                </p>
+                <p>
+                    Müşteri memnuniyetini en üst düzeye çıkarmak, çalışanlarımız ve iş ortaklarımızla güçlü bağlar kurmak
+                    ve sektöre değer katan sosyal sorumluluk projeleriyle fark yaratmak vizyonumuzun temel taşlarıdır.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+

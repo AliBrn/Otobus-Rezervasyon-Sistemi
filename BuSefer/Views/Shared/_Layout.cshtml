@@ -1,0 +1,320 @@
+﻿<!DOCTYPE html>
+@{
+    // Fail-safe: Login olmadan layout render edilmesin
+    if (Session == null || Session["KullaniciID"] == null)
+    {
+        Response.Redirect(Url.Action("Index", "Login"));
+        return;
+    }
+
+    var rol = Session["Rol"] as string;
+    var isPanelUser = (rol == "Admin" || rol == "FirmaYetkili");
+
+    // Karşılama metni için (Layout içinde hızlı çözüm)
+    string adSoyad = "";
+    string firmaAdi = "";
+    try
+    {
+        var kullaniciIdObj = Session["KullaniciID"];
+        int kullaniciId;
+        if (kullaniciIdObj != null && int.TryParse(kullaniciIdObj.ToString(), out kullaniciId))
+        {
+            var db = new BuSeferEntities();
+            var k = db.Kullanici.FirstOrDefault(x => x.KullaniciID == kullaniciId);
+            if (k != null)
+            {
+                adSoyad = ((k.Ad ?? "") + " " + (k.Soyad ?? "")).Trim();
+            }
+
+            if (rol == "FirmaYetkili" && Session["FirmaID"] != null)
+            {
+                int firmaId;
+                if (int.TryParse(Session["FirmaID"].ToString(), out firmaId))
+                {
+                    var f = db.Firma.FirstOrDefault(x => x.FirmaID == firmaId);
+                    if (f != null)
+                    {
+                        firmaAdi = (f.FirmaAdi ?? "").Trim();
+                    }
+                }
+            }
+        }
+    }
+    catch
+    {
+        // fail-safe
+    }
+}
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deneme</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <script src="https://kit.fontawesome.com/a2e0c6a8bb.js" crossorigin="anonymous"></script>
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: 250px;
+            background-color: #343a40;
+            color: white;
+            padding: 1rem;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+            .sidebar a {
+                color: white;
+                display: block;
+                padding: 0.25rem 0.5rem; /* Küçültülmüş padding */
+                text-decoration: none;
+                font-size: 0.85rem; /* Küçültülmüş font */
+                border-radius: 0.25rem;
+            }
+
+                .sidebar a:hover {
+                    background-color: #495057;
+                    border-left: 4px solid #0d6efd;
+                    padding-left: 12px;
+                    color: white;
+                }
+
+                .sidebar a i {
+                    font-size: 1rem; /* Küçültülmüş ikon */
+                    margin-right: 0.5rem;
+                }
+
+            .sidebar h5 {
+                font-weight: bold;
+                color: #adb5bd;
+                font-size: 0.95rem;
+                margin-top: 1.5rem;
+            }
+
+        hr.bg-light {
+            margin-top: 1rem;
+            margin-bottom: 1rem;
+            opacity: 0.2;
+        }
+
+        /* Butonları grid arasındaki boşluğu biraz azalt */
+        .d-grid.gap-2 {
+            gap: 0.25rem !important;
+        }
+
+        /* Sidebar scrollbar için */
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb {
+            background-color: #495057;
+            border-radius: 3px;
+        }
+
+        .sidebar::-webkit-scrollbar-track {
+            background-color: #343a40;
+        }
+
+        /* Ana içerik padding */
+        .main-content {
+            margin-left: 250px;
+            padding: 1.5rem !important;
+            min-height: 100vh;
+        }
+
+        /* Responsive */
+        @@media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+            }
+            
+            .sidebar.show {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+    @RenderSection("Styles", required: false)
+</head>
+<body>
+    <div class="container-fluid p-0">
+            <!-- Sidebar -->
+            <div class="sidebar bg-dark text-white vh-100 p-3">
+                <h4 class="text-center mb-4">Otobüs Yönetimi</h4>
+
+                <div class="d-grid gap-2">
+                    <a href="#" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-home"></i>Anasayfa</a>
+                    <a href="/Admin/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-tachometer-alt"></i>Dashboard</a>
+                </div>
+
+                <hr class="bg-light" />
+
+                <!-- Firma İşlemleri -->
+                <h5 class="text-uppercase mb-3"><i class="fas fa-building"></i> Firma İşlemleri</h5>
+                <div class="d-grid gap-2">
+                    <a href="/Firma/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-building"></i>Firma Yönetimi</a>
+                    <a href="/FirmaYetkili/PersonelIndex" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-users"></i>Personel Yönetimi</a>
+                    <a href="/FirmaYetkili/PersonelHarcamaIndex" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-money-bill"></i>Personel Harcamaları</a>
+                </div>
+
+                <hr class="bg-light" />
+
+                <!-- Otobüs İşlemleri -->
+                <h5 class="text-uppercase mb-3"><i class="fas fa-bus"></i> Otobüs İşlemleri</h5>
+                <div class="d-grid gap-2">
+                    <a href="/Otobus/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-bus"></i>Otobüs Yönetimi</a>
+                </div>
+
+                <hr class="bg-light" />
+
+                <!-- Sefer İşlemleri -->
+                <h5 class="text-uppercase mb-3"><i class="fas fa-route"></i> Sefer İşlemleri</h5>
+                <div class="d-grid gap-2">
+                    <a href="/Sefer/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-calendar-alt"></i>Sefer Yönetimi</a>
+                    <a href="/Guzergah/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-map-marked-alt"></i>Güzergah Yönetimi</a>
+                </div>
+
+                <hr class="bg-light" />
+
+                <!-- Yolcu İşlemleri -->
+                <h5 class="text-uppercase mb-3"><i class="fas fa-user-friends"></i> Yolcu İşlemleri</h5>
+                <div class="d-grid gap-2">
+                    <a href="/Yolcu/YolcuYonetimi" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-users"></i>Yolcu Yönetimi</a>
+                    <a href="/Bilet/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-ticket-alt"></i>Bilet Yönetimi</a>
+                </div>
+
+                <hr class="bg-light" />
+
+                <!-- Ödeme İşlemleri -->
+                <h5 class="text-uppercase mb-3"><i class="fas fa-credit-card"></i> Ödeme İşlemleri</h5>
+                <div class="d-grid gap-2">
+                    <a href="#" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-money-bill-wave"></i>Ödeme Yönetimi</a>
+                    <a href="#" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-file-invoice"></i>Fatura Yönetimi</a>
+                </div>
+
+                <hr class="bg-light" />
+
+                <!-- Şehir İşlemleri -->
+                <h5 class="text-uppercase mb-3"><i class="fas fa-city"></i> Şehir İşlemleri</h5>
+                <div class="d-grid gap-2">
+                    <a href="/Sehir/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-map"></i>Şehir Yönetimi</a>
+                    <a href="#" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-tags"></i>Şehir Fiyatları</a>
+                </div>
+
+                <hr class="bg-light" />
+
+                @if (rol == "Admin")
+                {
+                    <!-- Kullanıcı İşlemleri -->
+                    <h5 class="text-uppercase mb-3"><i class="fas fa-user-cog"></i> Kullanıcı İşlemleri</h5>
+                    <div class="d-grid gap-2">
+                        <a href="/KullaniciIslemleri/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-users-cog"></i>Üye İşlemleri</a>
+                    </div>
+
+                    <hr class="bg-light" />
+                }
+
+                <!-- Raporlar -->
+                <h5 class="text-uppercase mb-3"><i class="fas fa-chart-bar"></i> Raporlar</h5>
+                <div class="d-grid gap-2">
+                    <a href="/Raporlar/GelirAnalizi" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-chart-line"></i>Gelir Analizi</a>
+                    <a href="/Raporlar/GiderAnalizi" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-chart-area"></i>Gider Analizi</a>
+                </div>
+
+                @if (isPanelUser)
+                {
+                    <hr class="bg-light" />
+                    <!-- Ayarlar -->
+                    <h5 class="text-uppercase mb-3"><i class="fas fa-cog"></i> Ayarlar</h5>
+                    <div class="d-grid gap-2">
+                        <a href="/Ayarlar/Index" class="btn btn-outline-info btn-sm text-start">
+                            <i class="fas fa-user-cog"></i>Hesap İşlemleri
+                        </a>
+                    </div>
+
+                    <hr class="bg-light" />
+                    <!-- Çıkış (Sidebar) -->
+                    <h5 class="text-uppercase mb-3"><i class="fas fa-sign-out-alt"></i> Hesap</h5>
+                    <div class="d-grid gap-2">
+                        <a href="#" class="btn btn-outline-warning btn-sm text-start" data-toggle="modal" data-target="#logoutModal">
+                            <i class="fas fa-sign-out-alt"></i>Çıkış
+                        </a>
+                    </div>
+                }
+            </div>
+
+            <!-- Ana İçerik -->
+            <div class="main-content">
+                @if (isPanelUser)
+                {
+                    <div class="alert alert-light border shadow-sm d-flex align-items-center justify-content-between">
+                        <div>
+                            @if (rol == "FirmaYetkili")
+                            {
+                                <span><strong>@(string.IsNullOrWhiteSpace(firmaAdi) ? "Firma" : firmaAdi)</strong> Firma Yetkilisi <strong>@(string.IsNullOrWhiteSpace(adSoyad) ? "Kullanıcı" : adSoyad)</strong>, hoşgeldiniz.</span>
+                            }
+                            else
+                            {
+                                <span><strong>@(string.IsNullOrWhiteSpace(adSoyad) ? "Admin" : adSoyad)</strong>, Admin paneline hoşgeldiniz.</span>
+                            }
+                            <div class="text-muted small">Sisteme giriş yaptınız. İşlemlerinizi güvenle tamamlayabilirsiniz.</div>
+                        </div>
+                        <div class="ml-3">
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-toggle="modal" data-target="#logoutModal">
+                                <i class="fas fa-sign-out-alt mr-1"></i>Çıkış
+                            </button>
+                        </div>
+                    </div>
+                }
+                @RenderBody()
+            </div>
+    </div>
+
+    @if (isPanelUser)
+    {
+        <!-- Çıkış Onay Modalı -->
+        <div class="modal fade" id="logoutModal" tabindex="-1" role="dialog" aria-labelledby="logoutModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="logoutModalLabel">Çıkış Onayı</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Kapat">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-2"><strong>Ayrılmak istediğinize emin misiniz?</strong></div>
+                        <div class="text-muted small">
+                            Çıkış yaptığınızda tekrar giriş yapmanız gerekecek.
+                            @if (rol == "FirmaYetkili" && !string.IsNullOrWhiteSpace(firmaAdi))
+                            {
+                                <span> Firma: <strong>@firmaAdi</strong></span>
+                            }
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Vazgeç</button>
+                        <a href="/Login/Cikis" class="btn btn-danger">Çıkış Yap</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

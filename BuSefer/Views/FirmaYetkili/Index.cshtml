@@ -1,0 +1,75 @@
+@model BuSefer.Models.FirmaYetkiliDashboardViewModel
+@{
+    ViewBag.Title = "Firma Yetkili Paneli";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container mt-4">
+    <h3 class="mb-3">Firma Yetkili Paneli</h3>
+
+    @if (Model != null)
+    {
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-muted">Firma</div>
+                        <div class="fw-bold">@Model.FirmaAdi</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-muted">Toplam Personel</div>
+                        <div class="fw-bold">@Model.ToplamPersonel</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-muted">Toplam Otobüs</div>
+                        <div class="fw-bold">@Model.ToplamOtobus</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-muted">Toplam Sefer</div>
+                        <div class="fw-bold">@Model.ToplamSefer</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-muted">Toplam Bilet</div>
+                        <div class="fw-bold">@Model.ToplamBilet</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-muted">Toplam Harcama</div>
+                        <div class="fw-bold">@Model.ToplamHarcama</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">Panel verileri yüklenemedi.</div>
+    }
+
+    <div class="mt-4 d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="@Url.Action("PersonelIndex", "FirmaYetkili")">Personel Yönetimi</a>
+        <a class="btn btn-secondary" href="@Url.Action("PersonelHarcamaIndex", "FirmaYetkili")">Harcama Yönetimi</a>
+        <a class="btn btn-outline-dark" href="@Url.Action("Index", "Otobus")">Otobüsler</a>
+    </div>
+</div>
+
+

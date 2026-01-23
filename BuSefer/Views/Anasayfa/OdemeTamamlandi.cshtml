@@ -1,0 +1,204 @@
+﻿@{
+    
+    Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title>Ödeme Tamamlandı</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .success-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .success-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            max-width: 600px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .success-header {
+            background: linear-gradient(135deg, #56ab2f 0%, #a8e6cf 100%);
+            color: white;
+            padding: 40px 30px;
+        }
+
+        .success-icon {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: white;
+            color: #56ab2f;
+            font-size: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .success-body {
+            padding: 40px;
+        }
+
+        .pnr-info {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 5px solid #56ab2f;
+        }
+
+        .pnr-code {
+            font-size: 24px;
+            font-weight: bold;
+            color: #56ab2f;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+        }
+
+        .btn-home {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-weight: 600;
+            font-size: 16px;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            margin: 10px;
+        }
+
+        .btn-home:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+            color: white;
+            text-decoration: none;
+        }
+
+        .btn-profile {
+            background: linear-gradient(135deg, #ff7b7b 0%, #667eea 100%);
+            border: none;
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-weight: 600;
+            font-size: 16px;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 123, 123, 0.4);
+            margin: 10px;
+        }
+
+        .btn-profile:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 123, 123, 0.6);
+            color: white;
+            text-decoration: none;
+        }
+
+        .info-text {
+            color: #6c757d;
+            margin: 20px 0;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="success-container">
+        <div class="container">
+            <div class="success-card">
+                <div class="success-header">
+                    <div class="success-icon">
+                        <i class="fas fa-check"></i>
+                    </div>
+                    <h2>Ödeme Başarılı!</h2>
+                    <p class="mb-0">Biletiniz başarıyla oluşturuldu</p>
+                </div>
+
+                <div class="success-body">
+                    @if (TempData["Basarili"] != null)
+                    {
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle me-2"></i>@TempData["Basarili"]
+                        </div>
+                    }
+
+                    @if (TempData["Hata"] != null)
+                    {
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-circle me-2"></i>@TempData["Hata"]
+                        </div>
+                    }
+
+                    @if (TempData["PNR"] != null)
+                    {
+                        <div class="pnr-info">
+                            <h5><i class="fas fa-ticket-alt me-2"></i>PNR Kodunuz</h5>
+                            <div class="pnr-code">@TempData["PNR"]</div>
+                            <small class="text-muted">Bu kodu lütfen saklayın. Bilet sorgulama işlemlerinde kullanacaksınız.</small>
+                        </div>
+                    }
+
+                    <div class="info-text">
+                        <p>
+                            <i class="fas fa-info-circle me-2"></i>
+                            Biletiniz başarıyla oluşturuldu ve ilgili firma bilgilendirildi. 
+                            Seyahat tarihinden önce PNR kodunuz ile bilgilerinizi kontrol edebilirsiniz.
+                        </p>
+                    </div>
+
+                    <div class="mt-4">
+                        <a href="/Anasayfa/Index" class="btn-home">
+                            <i class="fas fa-home me-2"></i>Anasayfaya Dön
+                        </a>
+                       
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sayfa yüklendiğinde başarı animasyonu
+        document.addEventListener('DOMContentLoaded', function() {
+            const successIcon = document.querySelector('.success-icon');
+            if (successIcon) {
+                successIcon.style.transform = 'scale(0)';
+                setTimeout(function() {
+                    successIcon.style.transition = 'transform 0.5s ease-in-out';
+                    successIcon.style.transform = 'scale(1)';
+                }, 200);
+            }
+        });
+
+        // PNR kodunu kopyalama fonksiyonu
+        function copyPNR() {
+            const pnrCode = document.querySelector('.pnr-code').textContent;
+            navigator.clipboard.writeText(pnrCode).then(function() {
+                alert('PNR kodu kopyalandı: ' + pnrCode);
+            });
+        }
+
+        // PNR koduna tıklama ile kopyalama
+        document.querySelector('.pnr-code')?.addEventListener('click', copyPNR);
+    </script>
+</body>
+</html>

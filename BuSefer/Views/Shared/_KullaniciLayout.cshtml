@@ -1,0 +1,357 @@
+﻿
+@{
+    ViewBag.Title = "_KullaniciLayout";
+
+    // Fail-safe: Login olmadan layout render edilmesin
+    if (Session == null || Session["KullaniciID"] == null)
+    {
+        Response.Redirect(Url.Action("Index", "Login"));
+        return;
+    }
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="author" content="Untree.co" />
+    <link rel="shortcut icon" href="/util/favicon.png" />
+
+    <meta name="description" content="" />
+    <meta name="keywords" content="bootstrap, bootstrap5" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&display=swap"
+          rel="stylesheet" />
+    <!--Sonradan Eklediğim Özellik-->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital@1&display=swap" rel="stylesheet">
+    <!--Sonradan Eklenen-->
+
+    <link rel="stylesheet" href="/util/fonts/icomoon/style.css" />
+    <link rel="stylesheet" href="/util/fonts/flaticon/font/flaticon.css" />
+
+    <link rel="stylesheet" href="/util/css/tiny-slider.css" />
+    <link rel="stylesheet" href="/util/css/aos.css" />
+    <link rel="stylesheet" href="/util/css/style.css" />
+
+    <title>
+        Property &mdash; Free Bootstrap 5 Website Template by Untree.co
+    </title>
+
+    <style>
+
+        .menu-bg-wrap {
+            background-color: #005555;
+            padding: 20px 30px;
+            position: relative;
+            float: left;
+            width: 100%;
+            border-radius: 7px;
+            -webkit-box-shadow: 0 15px 30px -15px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 15px 30px -15px rgba(0, 0, 0, 0.1);
+        }
+
+        .site-nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            background-color: #005555 !important;
+            box-shadow: none !important;
+            margin: 0;
+            padding: 0;
+            z-index: 10000;
+        }
+
+
+        .site-navigation {
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+        }
+
+        /*Sonradan değiştirdikelrim*/
+
+
+
+        .site-nav {
+            background-color: #1b2a49 !important; /* Koyu lacivert */
+            box-shadow: 0 2px 8px rgba(26, 42, 73, 0.8); /* Hafif gölge */
+            float: none !important; /* float varsa iptal et */
+            display: flex !important; /* flex ile hizala */
+            justify-content: flex-end; /* menüyü sağa yasla */
+            gap: 30px;
+        }
+
+        .site-navigation,
+        .menu-bg-wrap,
+        .site-mobile-menu {
+            background-color: #1b2a49 !important;
+        }
+        /*D*/
+        /* Logo container */
+        .logo-container {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            max-width: 220px; /* Taşmayı engeller */
+        }
+
+        /* Büyük BuSefer yazısı */
+        .logo-main {
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
+            font-weight: 700;
+            font-size: 44px;
+            color: #ffffff;
+            margin: 0;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        /* Küçük alt yazı */
+        .logo-sub {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-style: italic;
+            font-weight: 300;
+            font-size: 12px;
+            color: #bbb;
+            margin-top: 2px;
+            white-space: nowrap;
+        }
+
+        /* Menü linkleri canlı renk ve hover */
+        .site-menu li a {
+            color: #a8cfff;
+            font-weight: 600;
+            transition: color 0.3s ease;
+        }
+
+            .site-menu li a:hover,
+            .site-menu li.active > a {
+                color: #f0f8ff;
+                text-decoration: underline;
+            }
+
+        .site-nav .site-menu {
+            float: none !important; /* float varsa iptal et */
+            display: flex !important; /* flexbox yap */
+            justify-content: flex-end !important; /* menü öğelerini sağa yasla */
+            width: 100%; /* tam genişlik */
+            margin: 0; /* varsayılan margin kaldır */
+            padding: 0; /* padding kaldır */
+            list-style: none; /* madde işaretini kaldır */
+        }
+    </style>
+
+    @RenderSection("Styles", required: false)
+
+</head>
+<body>
+    !-- Navbar -->
+
+    <!--
+    <div class="site-mobile-menu site-navbar-target">
+        <div class="site-mobile-menu-header">
+            <div class="site-mobile-menu-close">
+                <span class="icofont-close js-menu-toggle"></span>
+            </div>
+        </div>
+        <div class="site-mobile-menu-body"></div>
+    </div>
+
+    <nav class="site-nav" style="background-color: #1b2a49;">
+        -->
+    <!-- Düz lacivert ton -->
+    <!--
+    <div class="container">
+        <div class="menu-bg-wrap">
+            <div class="site-navigation">
+                <a href="index.html"
+                   class="logo m-0 float-start"
+                   style="font-family: 'Playfair Display', serif; font-style: italic; font-size: 40px; color: #ffffff; text-decoration: none;">
+                    BuSefer
+                </a>
+
+                <ul class="js-clone-nav d-none d-lg-inline-block text-start site-menu float-end">
+                    <li class="active"><a href="/Home/Index/" style="color: #ffffff;">Anasayfa</a></li>
+                    <li class="has-children">
+                        <a href="/Properties/Index/" style="color: #ffffff;">Otobüs İşlemleri</a>
+                        <ul class="dropdown">
+                            <li><a href="#">Buy Property</a></li>
+                            <li><a href="#">Sell Property</a></li>
+                            <li class="has-children">
+                               <!-- Alt menüler eklenebilir -->
+    <!--
+    </li>
+    </ul>
+    </li>
+    <li><a href="/Services/Index/" style="color: #ffffff;">Services</a></li>
+    <li><a href="/About/Index/" style="color: #ffffff;">Hakkımızda</a></li>
+    <li><a href="/Contact/Index/" style="color: #ffffff;">İletişim</a></li>
+    </ul>
+
+    <a href="#"
+       class="burger light me-auto float-end mt-1 site-menu-toggle js-menu-toggle d-inline-block d-lg-none"
+       data-toggle="collapse"
+       data-target="#main-navbar">
+        <span></span>
+    </a>
+    </div>
+    </div>
+    </div>
+    </nav>
+    -->
+    <!--Farklı işlemler yapcam-->
+    <div class="site-mobile-menu site-navbar-target">
+        <div class="site-mobile-menu-header">
+            <div class="site-mobile-menu-close">
+                <span class="icofont-close js-menu-toggle"></span>
+            </div>
+        </div>
+        <div class="site-mobile-menu-body"></div>
+    </div>
+
+    <nav class="site-nav" style="background-color: #1b2a49;">
+        <div class="container">
+            <div class="menu-bg-wrap">
+                <div class="site-navigation d-flex align-items-center justify-content-between">
+
+                    <div class="logo-container">
+                        <a href="index.html" style="text-decoration: none;">
+                            <h1 class="logo-main">BuSefer</h1>
+                            <span class="logo-sub">kolay biletin adresi</span>
+                        </a>
+                    </div>
+
+                    <ul class="js-clone-nav d-none d-lg-inline-block text-start site-menu float-end">
+                        <li class="active"><a href="/Anasayfa/Index/">Anasayfa</a></li>
+
+                        <li><a href="/Anasayfa/Services/">Servis</a></li>
+                        <li><a href="/Anasayfa/Hakkımızda/">Hakkımızda</a></li>
+                        <li><a href="/Anasayfa/İletisim">İletişim</a></li>
+                        <li><a href="#">Hesabım</a></li>
+
+                    </ul>
+
+                    <a href="#"
+                       class="burger light me-auto float-end mt-1 site-menu-toggle js-menu-toggle d-inline-block d-lg-none"
+                       data-toggle="collapse"
+                       data-target="#main-navbar">
+                        <span></span>
+                    </a>
+
+                </div>
+            </div>
+        </div>
+    </nav>
+
+
+
+
+    <div class="section">
+        @RenderBody()
+    </div>
+    <!--fOOTER-->
+
+
+    <div class="site-footer">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4">
+                    <div class="widget">
+                        <h3>İletişim</h3>
+                        <address>
+                            Esenler Otogarı,
+                            34200 İstanbul, Türkiye
+                        </address>
+                        <ul class="list-unstyled links">
+                            <li><a href="tel://02122121212">0212 21 21 212</a></li>
+                            <li><a href="tel://02122121213">0212 21 21 213</a></li>
+                            <li>
+                                <a href="mailto:busefer@bilet.com">busefer@bilet.com</a>
+                            </li>
+                        </ul>
+                    </div>
+                    <!-- /.widget -->
+                </div>
+                <!-- /.col-lg-4 -->
+                <div class="col-lg-4">
+                    <div class="widget">
+                        <h3>Hızlı Linkler</h3>
+                        <ul class="list-unstyled float-start links">
+                            <li><a href="#">Hakkımızda</a></li>
+                            <li><a href="#">Hizmetlerimiz</a></li>
+                            <li><a href="#">Misyonumuz&Vizyonumuz</a></li>
+                            <li><a href="#">Kullanım Koşulları</a></li>
+                            <li><a href="#">Gizlilik Politikası</a></li>
+                        </ul>
+                        <ul class="list-unstyled float-start links" style="padding-left:15px; margin-left: 30px;">
+                            <li><a href="#">Ortaklar</a></li>
+                            <li><a href="#">Kariyer</a></li>
+                            <li><a href="#" class="">Blog</a></li>
+                            <li><a href="#">İletişim</a></li>
+                        </ul>
+                    </div>
+                    <!-- /.widget -->
+                </div>
+                <!-- /.col-lg-4 -->
+                <div class="col-lg-4">
+                    <div class="widget">
+                        <h3>Sosyal Medya</h3>
+                        <ul class="list-unstyled social">
+                            <li><a href="#"><span class="icon-instagram"></span></a></li>
+                            <li><a href="#"><span class="icon-twitter"></span></a></li>
+                            <li><a href="#"><span class="icon-facebook"></span></a></li>
+                            <li><a href="#"><span class="icon-linkedin"></span></a></li>
+
+                        </ul>
+                    </div>
+                    <!-- /.widget -->
+                </div>
+                <!-- /.col-lg-4 -->
+            </div>
+            <!-- /.row -->
+
+            <div class="row mt-5">
+                <div class="col-12 text-center">
+                    <p>
+                        &copy;
+                        <script>document.write(new Date().getFullYear());</script> BuSefer. Tüm hakları saklıdır.
+                    </p>
+                    <div>
+                        Tasarım ve geliştirme BuSefer ekibi tarafından yapılmıştır.
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- /.container -->
+    </div>
+    <!-- /.site-footer -->
+    <!-- Preloader -->
+    <div id="overlayer"></div>
+    <div class="loader">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Yükleniyor...</span>
+        </div>
+    </div>
+
+
+    <script src="/util/js/bootstrap.bundle.min.js"></script>
+    <script src="/util/js/tiny-slider.js"></script>
+    <script src="/util/js/aos.js"></script>
+    <script src="/util/js/navbar.js"></script>
+    <script src="/util/js/counter.js"></script>
+    <script src="/util/js/custom.js"></script>
+    <script>  @RenderSection("Scripts", required: false)</script>
+</body>
+</html>
+
+
+

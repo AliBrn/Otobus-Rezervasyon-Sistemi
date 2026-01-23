@@ -1,0 +1,202 @@
+@{
+    ViewBag.Title = "Üye İşlemleri";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@model List<BuSefer.Models.KullaniciIslemleriListItemViewModel>
+
+<style>
+    /* Üye İşlemleri aksiyon butonları tek satırda kalsın */
+    .uye-actions {
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+    }
+    .uye-actions .btn {
+        padding: .25rem .5rem;
+        font-size: .78rem;
+        line-height: 1.2;
+    }
+</style>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1"><i class="fas fa-users-cog text-primary mr-2"></i>Üye İşlemleri</h2>
+                    <p class="text-muted mb-0">Kullanıcıları listeleyin ve rol atayın (Kullanıcı / Firma Yetkili / Admin)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-list mr-2"></i>Üye Listesi</h5>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Ad Soyad</th>
+                            <th>Kullanıcı Adı</th>
+                            <th>Email</th>
+                            <th>Telefon</th>
+                            <th>Rol</th>
+                            <th>Firma</th>
+                            <th class="text-center" style="width: 340px;">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in Model)
+                        {
+                            <tr id="kullanici-@u.KullaniciID"
+                                data-kullaniciid="@u.KullaniciID"
+                                data-rol="@u.Rol"
+                                data-firmaid="@(u.FirmaID.HasValue ? u.FirmaID.Value.ToString() : "")">
+                                <td>@u.KullaniciID</td>
+                                <td><strong>@u.AdSoyad</strong></td>
+                                <td>@u.KullaniciAdi</td>
+                                <td>@u.Email</td>
+                                <td>@u.Telefon</td>
+                                <td>
+                                    @if (u.Rol == "Admin")
+                                    {
+                                        <span class="badge badge-dark">Admin</span>
+                                    }
+                                    else if (u.Rol == "FirmaYetkili")
+                                    {
+                                        <span class="badge badge-info">Firma Yetkili</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-secondary">Kullanıcı</span>
+                                    }
+                                </td>
+                                <td>@(u.FirmaAdi ?? "-")</td>
+                                <td class="text-center">
+                                    <div class="uye-actions">
+                                        <button type="button" class="btn btn-sm btn-outline-danger mr-1 mb-1 btnSilKullanici" data-id="@u.KullaniciID">
+                                            Sil
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1 btnSetKullanici" data-id="@u.KullaniciID">
+                                            Kullanıcı Yap
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-info mr-1 mb-1 btnOpenFirmaYetkili" data-id="@u.KullaniciID">
+                                            Firma Yetkili Yap
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-dark mb-1 btnSetAdmin" data-id="@u.KullaniciID">
+                                            Admin Yap
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Firma Yetkili Modal -->
+<div class="modal fade" id="firmaYetkiliModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-building mr-2"></i>Firma Yetkili Ata</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="fyKullaniciId" />
+                <div class="form-group">
+                    <label>Firma Seç</label>
+                    <select class="form-control" id="fyFirmaId">
+                        <option value="">Firma seçin...</option>
+                        @foreach (var f in (IEnumerable<SelectListItem>)ViewBag.FirmaListesi)
+                        {
+                            <option value="@f.Value">@f.Text</option>
+                        }
+                    </select>
+                    <small class="text-muted">Varsayılan: YetkiTipi=Yönetici, Maaş=0, AktifMi=true</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-info" id="fyKaydetBtn">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function postJson(url, data, okMsg) {
+        $.ajax({
+            url: url,
+            type: 'POST',
+            traditional: true,
+            data: data,
+            success: function (res) {
+                if (res && res.success) {
+                    alert(okMsg || res.message || 'İşlem başarılı.');
+                    location.reload();
+                } else {
+                    alert((res && res.message) ? res.message : 'İşlem başarısız.');
+                }
+            },
+            error: function () {
+                alert('Sunucu hatası.');
+            }
+        });
+    }
+
+    $(document).on('click', '.btnSetAdmin', function () {
+        var id = parseInt($(this).data('id'), 10) || 0;
+        if (!id) return;
+        if (!confirm('Bu kullanıcı Admin yapılacak. (Varsa Firma Yetkili kaydı kaldırılır) Devam edilsin mi?')) return;
+        postJson('/KullaniciIslemleri/SetAdmin', { kullaniciId: id }, 'Admin atandı.');
+    });
+
+    $(document).on('click', '.btnSilKullanici', function () {
+        var id = parseInt($(this).data('id'), 10) || 0;
+        if (!id) return;
+        if (!confirm('Bu kullanıcı pasife alınacak ve giriş yapamayacak. Devam edilsin mi?')) return;
+        postJson('/KullaniciIslemleri/Sil', { kullaniciId: id }, 'Kullanıcı pasife alındı.');
+    });
+
+    $(document).on('click', '.btnSetKullanici', function () {
+        var id = parseInt($(this).data('id'), 10) || 0;
+        if (!id) return;
+        if (!confirm('Bu kullanıcı normal Kullanıcı yapılacak. (Admin/Firma Yetkili kayıtları kaldırılır) Devam edilsin mi?')) return;
+        postJson('/KullaniciIslemleri/SetKullanici', { kullaniciId: id }, 'Rol Kullanıcı yapıldı.');
+    });
+
+    $(document).on('click', '.btnOpenFirmaYetkili', function () {
+        var id = parseInt($(this).data('id'), 10) || 0;
+        if (!id) return;
+        $('#fyKullaniciId').val(id);
+        $('#fyFirmaId').val('');
+        $('#firmaYetkiliModal').modal('show');
+    });
+
+    $('#fyKaydetBtn').on('click', function () {
+        var kullaniciId = parseInt($('#fyKullaniciId').val(), 10) || 0;
+        var firmaId = parseInt($('#fyFirmaId').val(), 10) || 0;
+        if (!kullaniciId) return;
+        if (!firmaId) { alert('Firma seçmelisiniz.'); return; }
+
+        postJson('/KullaniciIslemleri/SetFirmaYetkili', { kullaniciId: kullaniciId, firmaId: firmaId }, 'Firma yetkili atandı.');
+    });
+</script>
+}
+
+

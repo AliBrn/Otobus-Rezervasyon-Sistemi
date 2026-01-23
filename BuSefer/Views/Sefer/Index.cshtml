@@ -1,0 +1,573 @@
+﻿@{
+    
+    ViewBag.Title = "Sefer Yönetimi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles{
+    <style>
+        .table th {
+            background-color: #f8f9fa;
+            border-color: #dee2e6;
+        }
+        
+        .btn-sm {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.875rem;
+        }
+        
+        .modal-lg {
+            max-width: 800px;
+        }
+        
+        .status-active {
+            color: #28a745;
+            font-weight: bold;
+        }
+        
+        .status-inactive {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        
+        .text-warning {
+            color: #ffc107 !important;
+            font-weight: bold;
+        }
+    </style>
+}
+
+<div class="container-fluid">
+    <div class="row">
+    <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Sefer Yönetimi</h3>
+                    <div class="card-tools">
+                        <button type="button" class="btn btn-outline-secondary me-2" id="btnFixDonus">
+                            <i class="fas fa-sync-alt"></i> Dönüş Güzergahlarını Düzelt
+                        </button>
+                        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#seferModal" onclick="yeniSefer()">
+                            <i class="fas fa-plus"></i> Yeni Sefer Ekle
+            </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Filtre Barı -->
+                    <form method="get" action="@Url.Action("Index","Sefer")" class="mb-3">
+                        <div class="d-flex flex-wrap align-items-center">
+                            <div class="btn-group mr-2 mb-2" role="group" aria-label="Hızlı filtreler">
+                                <a class="btn btn-outline-primary @( (ViewBag.FilterPreset as string)?.ToLower() == "today" || (ViewBag.FilterPreset as string)?.ToLower() == "bugun" ? "active" : "")"
+                                   href="@Url.Action("Index","Sefer", new { preset = "today", showPast = ViewBag.ShowPast })">Bugün</a>
+                                <a class="btn btn-outline-primary @( (ViewBag.FilterPreset as string)?.ToLower() == "tomorrow" || (ViewBag.FilterPreset as string)?.ToLower() == "yarin" ? "active" : "")"
+                                   href="@Url.Action("Index","Sefer", new { preset = "tomorrow", showPast = ViewBag.ShowPast })">Yarın</a>
+                                <a class="btn btn-outline-primary @( (ViewBag.FilterPreset as string)?.ToLower() == "week" || (ViewBag.FilterPreset as string)?.ToLower() == "buhafta" ? "active" : "")"
+                                   href="@Url.Action("Index","Sefer", new { preset = "week", showPast = ViewBag.ShowPast })">Bu Hafta</a>
+                                <a class="btn btn-outline-secondary" href="@Url.Action("Index","Sefer")">Sıfırla</a>
+                            </div>
+
+                            <div class="form-inline mb-2">
+                                <label class="mr-2 text-muted">Tarih Aralığı:</label>
+                                <input type="date" class="form-control form-control-sm mr-2" name="from" value="@(ViewBag.FilterFrom ?? "")" />
+                                <span class="mr-2 text-muted">-</span>
+                                <input type="date" class="form-control form-control-sm mr-2" name="to" value="@(ViewBag.FilterTo ?? "")" />
+
+                                <div class="custom-control custom-checkbox mr-2">
+                                    <input type="checkbox" class="custom-control-input" id="showPast" name="showPast" value="true" @(ViewBag.ShowPast == true ? "checked" : "") />
+                                    <label class="custom-control-label" for="showPast">Geçmişi de göster</label>
+                                </div>
+
+                                <button type="submit" class="btn btn-sm btn-primary mr-2">Uygula</button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <small class="text-muted d-block mb-2">
+                        Varsayılan: Geçmiş seferler gizlidir ve en yakın <strong>25</strong> sefer, kalkış zamanına göre sıralanır.
+                    </small>
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped" id="seferTable">
+                            <thead>
+                                                                 <tr>
+                                     <th>Sefer ID</th>
+                                     <th>Firma</th>
+                                     <th>Güzergah</th>
+                                     <th>Otobüs</th>
+                                     <th>Kalkış Şehri</th>
+                                     <th>Varış Şehri</th>
+                                     <th>Tarih</th>
+                                     <th>Kalkış Saati</th>
+                                     <th>Koltuk Sayısı</th>
+                                     <th>Otobüs Durumu</th>
+                                     <th>İşlemler</th>
+                                 </tr>
+                            </thead>
+                            <tbody>
+                                @if (ViewBag.SeferListesi != null)
+                                {
+                                    foreach (var sefer in ViewBag.SeferListesi)
+                                    {
+                                                                                 <tr>
+                                             <td><strong>@sefer.SeferID</strong></td>
+                                             <td>@(sefer.FirmaAdi ?? "Belirtilmemiş")</td>
+                                             <td>@sefer.GuzergahAdi</td>
+                                             <td>@sefer.Plaka</td>
+                                             <td><strong>@(sefer.KalkisSehri ?? "Bilinmiyor")</strong></td>
+                                             <td><strong>@(sefer.VarisSehri ?? "Bilinmiyor")</strong></td>
+                                             <td>@sefer.BaslangicTarihi.ToString("dd.MM.yyyy")</td>
+                                             <td>@sefer.KalkisZamani.ToString(@"hh\:mm")</td>
+                                             <td>@sefer.KoltukSayisi</td>
+                                             <td>
+                                                 @if (sefer.OtobusDurumu == 1)
+                                                 {
+                                                     <span class="status-active">Seferde</span>
+                                                 }
+                                                 else if (sefer.OtobusDurumu == 2)
+                                                 {
+                                                     <span class="status-inactive">Arızalı</span>
+                                                 }
+                                                 else if (sefer.OtobusDurumu == 3)
+                                                 {
+                                                     <span class="text-warning">Dinlenmede</span>
+                                                 }
+                                                 else
+                                                 {
+                                                     <span class="text-muted">Bilinmiyor</span>
+                                                 }
+                                             </td>
+                                            <td>
+                                                <button type="button" class="btn btn-info btn-sm seferDetay" 
+                                                        data-seferid="@sefer.SeferID" title="Detay">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-warning btn-sm seferGuncelle" 
+                                                        data-seferid="@sefer.SeferID" 
+                                                        data-tarih="@sefer.BaslangicTarihi.ToString("yyyy-MM-dd")"
+                                                        data-saat="@sefer.KalkisZamani.ToString(@"hh\:mm")"
+                                                        title="Düzenle">
+                                                    <i class="fas fa-edit"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-danger btn-sm seferSil" 
+                                                        data-seferid="@sefer.SeferID"
+                                                        data-guzergah="@sefer.GuzergahAdi"
+                                                        title="Sil">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sefer Ekleme/Düzenleme Modal -->
+<div class="modal fade" id="seferModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="seferModalTitle">Sefer Ekle / Düzenle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="seferForm">
+                    <input type="hidden" id="seferID" name="SeferID" />
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="firmaSelect">Firma Seç</label>
+                                <select id="firmaSelect" name="FirmaID" class="form-control" required>
+                                    <option value="">Firma Seçin</option>
+                                    @if (ViewBag.FirmaListesi != null)
+                                    {
+                                        foreach (var firma in ViewBag.FirmaListesi)
+                                        {
+                                            <option value="@firma.Value">@firma.Text</option>
+                                        }
+                                    }
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="otobusSelect">Otobüs Seç</label>
+                                <select id="otobusSelect" name="OtobusID" class="form-control" required disabled>
+                                    <option value="">Önce Firma Seçin</option>
+                                        </select>
+                                <small class="text-muted">Firma seçtikten sonra o firmaya ait otobüsler listelenecek</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="guzergahSelect">Güzergah Seç</label>
+                                <select id="guzergahSelect" name="GuzergahID" class="form-control" required>
+                                    <option value="">Güzergah Seçin</option>
+                                    @if (ViewBag.GuzergahListesi != null)
+                                    {
+                                        foreach (var guzergah in ViewBag.GuzergahListesi)
+                                        {
+                                            <option value="@guzergah.Value">@guzergah.Text</option>
+                                        }
+                                    }
+                                </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="baslangicTarihi">Başlangıç Tarihi</label>
+                                <input type="date" id="baslangicTarihi" name="BaslangicTarihi" class="form-control" required />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="kalkisZamani">Kalkış Saati</label>
+                                <input type="time" id="kalkisZamani" name="KalkisZamani" class="form-control" required />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="kalkisYeriSelect">Kalkış Yeri</label>
+                                <select id="kalkisYeriSelect" name="KalkisYeriID" class="form-control" required>
+                                    <option value="">Şehir Seçin</option>
+                                    @if (ViewBag.SehirListesi != null)
+                                    {
+                                        foreach (var sehir in ViewBag.SehirListesi)
+                                        {
+                                            <option value="@sehir.Value">@sehir.Text</option>
+                                        }
+                                    }
+                                </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="varisYeriSelect">Varış Yeri</label>
+                                <select id="varisYeriSelect" name="VarisYeriID" class="form-control" required>
+                                    <option value="">Şehir Seçin</option>
+                                    @if (ViewBag.SehirListesi != null)
+                                    {
+                                        foreach (var sehir in ViewBag.SehirListesi)
+                                        {
+                                            <option value="@sehir.Value">@sehir.Text</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="periyotGun">Periyot Gün Sayısı</label>
+                                <input type="number" id="periyotGun" name="PeriyotGun" class="form-control" min="1" max="7" value="1" required />
+                                <small class="text-muted">Kaç günde bir sefer yapılacak (1-7 gün)</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                                <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="periyotSuresi">Periyot Süresi (Hafta)</label>
+                                <input type="number" id="periyotSuresi" name="PeriyotSuresi" class="form-control" min="1" value="1" required />
+                                <small class="text-muted">Kaç hafta boyunca seferler oluşturulacak</small>
+                            </div>
+                            </div>
+                        <div class="col-md-6">
+                            <div class="alert alert-info">
+                                 <strong>Bilgi:</strong> Sistem otomatik olarak gidiş-dönüş seferleri oluşturacak.
+                                 <br>Örnek: 2 günde bir, 1 hafta boyunca = 2 gidiş + 2 dönüş = 4 sefer oluşturulur.
+                                 <br>Gidiş: Diyarbakır→Samsun, Dönüş: Samsun→Diyarbakır
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary" id="seferKaydet">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sefer Detay Modal -->
+<div class="modal fade" id="seferDetayModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Sefer Detayları</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="seferDetayContent">
+                <!-- Detay içeriği AJAX ile yüklenecek -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Kapat</button>
+            </div>
+                    </div>
+                    </div>
+                </div>
+
+<!-- Silme Onay Modal -->
+<div class="modal fade" id="silmeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Sefer Silme Onayı</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                        </div>
+            <div class="modal-body">
+                <p>Güzergah: <strong id="silinecekGuzergah"></strong> olan sefer silinecek. Bu işlem geri alınamaz!</p>
+                <p>Devam etmek istediğinizden emin misiniz?</p>
+                    </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-danger" id="silmeOnayBtn">Evet, Sil</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+<script>
+        var silinecekSeferID = null;
+
+        // Yeni sefer ekleme
+        function yeniSefer() {
+            $('#seferID').val('');
+            $('#seferForm')[0].reset();
+            $('#otobusSelect').prop('disabled', true).html('<option value="">Önce Firma Seçin</option>');
+            $('#seferModalTitle').text('Yeni Sefer Ekle');
+            $('#seferKaydet').text('Kaydet');
+        }
+
+        // Firma seçildiğinde otobüsleri getir
+        $('#firmaSelect').change(function () {
+            var firmaID = $(this).val();
+            var otobusSelect = $('#otobusSelect');
+            
+            if (firmaID) {
+                otobusSelect.prop('disabled', true).html('<option value="">Yükleniyor...</option>');
+                
+                                 $.ajax({
+                     type: 'GET',
+                     url: '/Sefer/FirmaOtobusleriGetir',
+                     data: { FirmaID: firmaID },
+                     success: function (res) {
+                         console.log('FirmaOtobusleriGetir response:', res);
+                         if (res.success) {
+                             var options = '<option value="">Otobüs Seçin</option>';
+                             res.data.forEach(function (otobus) {
+                                 options += `<option value="${otobus.OtobusID}">${otobus.Plaka} - ${otobus.ModelAdi} (${otobus.KoltukSayisi} koltuk, ${otobus.Durum})</option>`;
+                             });
+                             otobusSelect.html(options).prop('disabled', false);
+                         } else {
+                             console.error('FirmaOtobusleriGetir hatası:', res.message);
+                             otobusSelect.html('<option value="">Hata: ' + res.message + '</option>').prop('disabled', true);
+                         }
+                     },
+                     error: function (xhr, status, error) {
+                         console.error('AJAX hatası:', error);
+                         console.error('Status:', status);
+                         console.error('Response:', xhr.responseText);
+                         otobusSelect.html('<option value="">Sunucu hatası</option>').prop('disabled', true);
+                     }
+                 });
+            } else {
+                otobusSelect.prop('disabled', true).html('<option value="">Önce Firma Seçin</option>');
+            }
+        });
+
+        // Sefer güncelleme
+        $(document).on('click', '.seferGuncelle', function () {
+            var seferID = $(this).data('seferid');
+            var tarih = $(this).data('tarih');
+            var saat = $(this).data('saat');
+
+            // Sefer detaylarını AJAX ile al
+            $.ajax({
+                type: 'GET',
+                url: '/Sefer/SeferDetay',
+                data: { SeferID: seferID },
+                success: function (res) {
+                    if (res.success) {
+                        var sefer = res.data;
+                        
+                        $('#seferID').val(seferID);
+                        $('#baslangicTarihi').val(tarih);
+                        $('#kalkisZamani').val(saat);
+                        
+                        // Diğer alanları da doldur (eğer varsa)
+                        if (sefer.GuzergahID) $('#guzergahSelect').val(sefer.GuzergahID);
+                        if (sefer.KalkisYeriID) $('#kalkisYeriSelect').val(sefer.KalkisYeriID);
+                        if (sefer.VarisYeriID) $('#varisYeriSelect').val(sefer.VarisYeriID);
+                        if (sefer.PeriyotGun) $('#periyotGun').val(sefer.PeriyotGun);
+                        if (sefer.PeriyotSuresi) $('#periyotSuresi').val(sefer.PeriyotSuresi);
+                        
+                        $('#seferModalTitle').text('Sefer Düzenle');
+                        $('#seferKaydet').text('Güncelle');
+                        $('#seferModal').modal('show');
+                    } else {
+                        alert('Sefer bilgileri yüklenemedi: ' + res.message);
+                    }
+                },
+                error: function () {
+                    alert('Sunucu hatası, sefer bilgileri yüklenemedi.');
+                }
+            });
+        });
+
+        // Sefer kaydet/güncelle
+        $('#seferKaydet').click(function () {
+            var isUpdate = $('#seferID').val() !== '';
+
+            var data = {
+                SeferID: $('#seferID').val(),
+                FirmaID: parseInt($('#firmaSelect').val()) || 0,
+                OtobusID: parseInt($('#otobusSelect').val()) || 0,
+                GuzergahID: parseInt($('#guzergahSelect').val()) || 0,
+                KalkisYeriID: parseInt($('#kalkisYeriSelect').val()) || 0,
+                VarisYeriID: parseInt($('#varisYeriSelect').val()) || 0,
+                BaslangicTarihi: $('#baslangicTarihi').val(),
+                KalkisZamani: $('#kalkisZamani').val(),
+                PeriyotGun: parseInt($('#periyotGun').val()) || 1,
+                PeriyotSuresi: parseInt($('#periyotSuresi').val()) || 1
+            };
+
+            var url = isUpdate ? '/Sefer/SeferGuncelle' : '/Sefer/SeferEkle';
+
+            $.ajax({
+                type: 'POST',
+                url: url,
+                data: data,
+                success: function (res) {
+                    if (res.success) {
+                        $('#seferModal').modal('hide');
+                        alert(res.message);
+                        window.location.reload();
+                    } else {
+                        alert('İşlem başarısız: ' + res.message);
+                    }
+                },
+                error: function () {
+                    alert('Sunucu hatası, işlem yapılamadı.');
+                }
+            });
+        });
+
+        // Mevcut verilerde yanlış güzergah ile oluşturulmuş dönüş seferlerini düzelt
+        $('#btnFixDonus').click(function () {
+            if (!confirm('Dönüş seferlerinin güzergahlarını kontrol edip düzelteceğim. Devam edilsin mi?')) return;
+            $.ajax({
+                type: 'POST',
+                url: '/Sefer/FixDonusGuzergahlar',
+                success: function (res) {
+                    if (res.success) {
+                        alert(res.message);
+                        window.location.reload();
+                    } else {
+                        alert('İşlem başarısız: ' + res.message);
+                    }
+                },
+                error: function () {
+                    alert('Sunucu hatası, işlem yapılamadı.');
+                }
+            });
+        });
+
+        // Sefer detay
+        $(document).on('click', '.seferDetay', function () {
+            var seferID = $(this).data('seferid');
+            
+            $.ajax({
+                type: 'GET',
+                url: '/Sefer/SeferDetay',
+                data: { SeferID: seferID },
+                success: function (res) {
+                    if (res.success) {
+                        var sefer = res.data;
+                        var detayHTML = `
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>Sefer Bilgileri</h6>
+                                    <p><strong>Sefer ID:</strong> ${sefer.SeferID}</p>
+                                    <p><strong>Firma:</strong> ${sefer.FirmaAdi || 'Belirtilmemiş'}</p>
+                                    <p><strong>Güzergah:</strong> ${sefer.GuzergahAdi}</p>
+                                    <p><strong>Otobüs:</strong> ${sefer.Plaka}</p>
+                                    <p><strong>Koltuk Sayısı:</strong> ${sefer.KoltukSayisi}</p>
+                                    <p><strong>Otobüs Durumu:</strong> ${sefer.OtobusDurumuMetin}</p>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>Zaman Bilgileri</h6>
+                                    <p><strong>Tarih:</strong> ${sefer.BaslangicTarihi}</p>
+                                    <p><strong>Kalkış Saati:</strong> ${sefer.KalkisZamani}</p>
+                                    <p><strong>Periyot:</strong> ${sefer.PeriyotGun} günde bir, ${sefer.PeriyotSuresi} hafta</p>
+                                </div>
+                            </div>
+                        `;
+                        $('#seferDetayContent').html(detayHTML);
+                        $('#seferDetayModal').modal('show');
+                    } else {
+                        alert('Detay yüklenemedi: ' + res.message);
+                    }
+                },
+                error: function () {
+                    alert('Sunucu hatası, detay yüklenemedi.');
+                }
+            });
+        });
+
+        // Sefer silme
+        $(document).on('click', '.seferSil', function () {
+            silinecekSeferID = $(this).data('seferid');
+            var guzergah = $(this).data('guzergah');
+
+            $('#silinecekGuzergah').text(guzergah);
+            $('#silmeModal').modal('show');
+        });
+
+        // Silme onayı
+        $('#silmeOnayBtn').click(function () {
+            $.ajax({
+                type: 'POST',
+                url: '/Sefer/SeferSil',
+                data: { SeferID: silinecekSeferID },
+                success: function (res) {
+                    if (res.success) {
+                        $('#silmeModal').modal('hide');
+                        alert('Silme başarılı!');
+                        window.location.reload();
+                    } else {
+                        alert('Silme başarısız: ' + res.message);
+                    }
+                },
+                error: function () {
+                    alert('Sunucu hatası, silme yapılamadı.');
+                }
+            });
+    });
+</script>
+}
+
+

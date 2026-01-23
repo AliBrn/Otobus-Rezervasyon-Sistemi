@@ -1,0 +1,465 @@
+﻿
+@{
+
+    ViewBag.Title = "Index";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@model List<BuSefer.Models.OtobusViewModel>
+
+@section Styles{
+    <style>
+        .custom-btn {
+            color: #fff;
+            border: none;
+            transition: box-shadow 0.3s ease, transform 0.2s ease;
+        }
+
+        /* Düzenle butonu - sarı */
+        .btn-warning {
+            background-color: #f0ad4e;
+        }
+
+            .btn-warning:hover {
+                box-shadow: 0 0 10px 2px rgba(240, 173, 78, 0.7); /* sarı tonunda parlama */
+                transform: scale(1.05);
+            }
+
+        /* Detay butonu - mavi */
+        .btn-primary {
+            background-color: #007bff;
+        }
+
+            .btn-primary:hover {
+                box-shadow: 0 0 10px 2px rgba(0, 123, 255, 0.7); /* mavi tonunda parlama */
+                transform: scale(1.05);
+            }
+    </style>
+
+
+}
+<div class="container-fluid">
+    <!-- Header Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1"><i class="fas fa-bus text-primary mr-2"></i>Araç Yönetimi</h2>
+                    <p class="text-muted mb-0">Otobüs filonuzu yönetin ve takip edin</p>
+                </div>
+                <button class="btn btn-primary" id="yeniAracBtn">
+                    <i class="fas fa-plus mr-2"></i>Yeni Araç Ekle
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                                                 <div>
+                             <h6 class="text-muted mb-1">Toplam Araç</h6>
+                             <h3 class="mb-0 font-weight-bold">@ViewBag.ToplamArac</h3>
+                         </div>
+                        <div class="bg-primary p-3 rounded" style="opacity: 0.1;">
+                            <i class="fas fa-check text-primary"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                                                 <div>
+                             <h6 class="text-muted mb-1">Seferde</h6>
+                             <h3 class="mb-0 font-weight-bold">@ViewBag.SeferdeArac</h3>
+                         </div>
+                        <div class="bg-success p-3 rounded" style="opacity: 0.1;">
+                            <i class="fas fa-map-marker-alt text-success"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                                                 <div>
+                             <h6 class="text-muted mb-1">Bakımda</h6>
+                             <h3 class="mb-0 font-weight-bold">@ViewBag.BakimdaArac</h3>
+                         </div>
+                        <div class="bg-warning p-3 rounded" style="opacity: 0.1;">
+                            <i class="fas fa-exclamation-triangle text-warning"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Dinlenmede</h6>
+                            <h3 class="mb-0 font-weight-bold">@ViewBag.DinlenmedeArac</h3>
+                        </div>
+                        <div class="bg-info p-3 rounded" style="opacity: 0.1;">
+                            <i class="fas fa-bed text-info"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Araç Listesi -->
+
+
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-list mr-2"></i>Araç Listesi</h5>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="thead-light text-center">
+                    <tr>
+                        <th class="border-0">ID</th>
+                        <th class="border-0">Firma</th>
+                        <th class="border-0">Plaka</th>
+                        <th class="border-0">Marka/Model</th>
+                        <th class="border-0">Kapasite</th>
+                        <th class="border-0">Aracın Durum</th>
+                        <th class="border-0">Sarj Tipi </th>
+                        <th class="border-0">Tv </th>
+                        <th class="border-0">Klima </th>
+                        <th class="border-0">İnternet </th>
+
+                        <th class="border-0 text-center" style="width: 170px;">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var bilgi in Model)
+                    {
+                        <tr class="text-center">
+                            <td class="text-muted font-weight-bold">@bilgi.OtobusID</td>
+                            <td>@bilgi.FirmaAdi</td>
+                            <td class="text-dark font-weight-bold">@bilgi.Plaka</td>
+                            <td>@bilgi.Marka/@bilgi.ModelAdi</td>
+                            <td>@bilgi.KoltukSayisi</td>
+                            <td><button class="btn btn-sm btn-success">@(bilgi.OtobusDurumu == 1 ? "Seferde" : bilgi.OtobusDurumu == 2 ? "Bakımda" : "Dinlenmede")</button></td>
+                            <td>@bilgi.SarjTipi</td>
+                            <td>@(bilgi.Tv ? "Var" : "Yok")</td>
+                            <td>@(bilgi.Klima ? "Var" : "Yok")</td>
+                            <td>@(bilgi.Internet ? "Var" : "Yok")</td>
+                            <td>
+                                <div class="d-flex justify-content-center">
+                                    <button class="btn btn-warning btn-sm custom-btn ModelGuncelle mr-1"
+                                            data-otobusid="@bilgi.OtobusID"
+                                            data-firmaid="@bilgi.FirmaID"
+                                            data-modelid="@bilgi.ModelID"
+                                            data-plaka="@bilgi.Plaka"
+                                            data-otobusdurumu="@bilgi.OtobusDurumu"
+                                            data-firmaadi="@bilgi.FirmaAdi"
+                                            data-marka="@bilgi.Marka"
+                                            data-modeladi="@bilgi.ModelAdi"
+                                            data-koltuksayisi="@bilgi.KoltukSayisi"
+                                            data-koltukduzeni="@bilgi.KoltukDuzeni"
+                                            data-tv="@bilgi.Tv"
+                                            data-klima="@bilgi.Klima"
+                                            data-internet="@bilgi.Internet"
+                                            data-sarjtipi="@bilgi.SarjTipi">
+                                        <i class="fas fa-edit mr-1"></i>Düzenle
+                                    </button>
+                                    <button class="btn btn-danger btn-sm custom-btn ModelSil" data-otobusid="@bilgi.OtobusID" data-plaka="@bilgi.Plaka">
+                                        <i class="fas fa-trash mr-1"></i>Sil
+                                    </button>
+
+
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- İşlem yapılan ilk yer-->
+<!-- Araç Ekleme/Düzenleme Modal -->
+
+<!-- Denemelik Yer-->
+
+<div class="modal fade" id="aracModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Araç Ekle / Düzenle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <form id="aracForm">
+
+                    <input type="hidden" id="otobusID" name="OtobusID" />
+                    <input type="hidden" id="modelID" name="ModelID" />
+
+                     <div class="row">
+                         <!-- Sol taraf -->
+                         <div class="col-md-6">
+                             <h6>Araç Bilgileri</h6>
+                             <div class="form-group">
+                                 <label for="firmaSelect">Firma Seç</label>
+                                 <select id="firmaSelect" name="FirmaID" class="form-control" required>
+                                     <option value="">Firma Seçin</option>
+                                     @foreach (var firma in ViewBag.FirmaListesi as List<SelectListItem>)
+                                     {
+                                         <option value="@firma.Value">@firma.Text</option>
+                                     }
+                                 </select>
+                             </div>
+                             <div class="form-group">
+                                 <label for="plaka">Plaka</label>
+                                 <input type="text" id="plaka" name="Plaka" class="form-control" required />
+                             </div>
+
+                             <div class="form-group">
+                                 <label for="otobusDurumu">Durum</label>
+                                 <select id="otobusDurumu" name="OtobusDurumu" class="form-control" required>
+                                     <option value="1">1 - Seferde</option>
+                                     <option value="2">2 - Bakımda</option>
+                                     <option value="3">3 - Dinlenmede</option>
+                                 </select>
+                             </div>
+
+                             <div class="form-group">
+                                 <label for="marka">Marka</label>
+                                 <input type="text" id="marka" name="Marka" class="form-control" required />
+                             </div>
+                         </div>
+
+                         <!-- Sağ taraf -->
+                         <div class="col-md-6">
+                             <h6>Model Bilgileri</h6>
+
+                             <div class="form-group">
+                                 <label for="modelAdi">Model</label>
+                                 <input type="text" id="modelAdi" name="ModelAdi" class="form-control" required />
+                             </div>
+
+                             <div class="form-group">
+                                 <label for="koltukSayisi">Koltuk Sayısı</label>
+                                 <input type="number" id="koltukSayisi" name="KoltukSayisi" class="form-control" required />
+                             </div>
+
+                             <div class="form-group">
+                                 <label for="koltukDuzeni">Koltuk Düzeni</label>
+                                 <input type="text" id="koltukDuzeni" name="KoltukDuzeni" class="form-control" required />
+                             </div>
+
+                             <div class="row">
+                                 <div class="col-md-6">
+                                     <div class="form-group">
+                                         <label for="sarjTipi">Şarj Tipi</label>
+                                         <select id="sarjTipi" name="SarjTipi" class="form-control" required>
+                                             <option value="USB">USB</option>
+                                             <option value="USB-C">USB-C</option>
+                                             <option value="Priz">Priz</option>
+                                         </select>
+                                     </div>
+                                 </div>
+                                 <div class="col-md-6">
+                                     <div class="form-group">
+                                         <label for="klima">Klima</label>
+                                         <select id="klima" name="Klima" class="form-control" required>
+                                             <option value="true">Var</option>
+                                             <option value="false">Yok</option>
+                                         </select>
+                                     </div>
+                                 </div>
+                             </div>
+
+                             <div class="row">
+                                 <div class="col-md-6">
+                                     <div class="form-group">
+                                         <label for="internet">İnternet</label>
+                                         <select id="internet" name="Internet" class="form-control" required>
+                                             <option value="true">Var</option>
+                                             <option value="false">Yok</option>
+                                         </select>
+                                     </div>
+                                 </div>
+                                 <div class="col-md-6">
+                                     <div class="form-group">
+                                         <label for="tv">TV</label>
+                                         <select id="tv" name="Tv" class="form-control" required>
+                                             <option value="true">Var</option>
+                                             <option value="false">Yok</option>
+                                         </select>
+                                     </div>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
+
+                </form>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btnIptal" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary btnKaydet">Kaydet</button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- Denemelik Yer-->
+<!-- Detay Modal -->
+<!--Baslama -->
+<!--
+
+    -->
+<!--Bitis -->
+@section Scripts{
+    <script>
+        $(document).ready(function() {
+            console.log('Document ready çalıştı');
+            
+            // Ekleme butonu - modalı temizle ve aç
+            $('#yeniAracBtn').click(function () {
+                console.log('Yeni araç butonu tıklandı');
+                $('#aracForm')[0].reset();
+
+                $('#otobusID').val('');  // hidden input id
+                $('#firmaSelect').val('');  // Firma seçimi
+                $('#modelID').val('');  // Model seçimi
+
+                $('#modalTitle').text('Yeni Araç Ekle');
+                $('.btnKaydet').text('Kaydet');
+
+                $('#aracModal').modal('show');
+            });
+
+            // Güncelleme butonu - modalı verilerle doldur ve aç
+            $(document).on('click', '.ModelGuncelle', function () {
+                console.log('Düzenle butonu tıklandı');
+                
+                // modal inputlara veri doldurma
+                $('#otobusID').val($(this).data('otobusid'));
+                $('#firmaSelect').val($(this).data('firmaid'));
+                $('#modelID').val($(this).data('modelid'));
+                $('#plaka').val($(this).data('plaka'));
+                $('#otobusDurumu').val($(this).data('otobusdurumu'));
+                $('#marka').val($(this).data('marka'));
+                $('#modelAdi').val($(this).data('modeladi'));
+                $('#koltukSayisi').val($(this).data('koltuksayisi'));
+                $('#koltukDuzeni').val($(this).data('koltukduzeni'));
+                $('#tv').val($(this).data('tv'));
+                $('#klima').val($(this).data('klima'));
+                $('#internet').val($(this).data('internet'));
+                $('#sarjTipi').val($(this).data('sarjtipi'));
+
+                $('#modalTitle').text('Araç Güncelle');
+                $('.btnKaydet').text('Güncelle');
+
+                // Modalı aç
+                $('#aracModal').modal('show');
+            });
+            
+            $('.btnKaydet').click(function () {
+                console.log('Kaydet butonu tıklandı');
+                var isUpdate = $('#otobusID').val() !== '';
+
+                // Form verilerini JSON olarak topla
+                var data = {
+                    OtobusID: $('#otobusID').val(),
+                    FirmaID: parseInt($('#firmaSelect').val()) || 0,
+                    ModelID: parseInt($('#modelID').val()) || 0,
+                    Plaka: $('#plaka').val(),
+                    OtobusDurumu: parseInt($('#otobusDurumu').val()) || 1,
+                    ModelAdi: $('#modelAdi').val(),
+                    KoltukSayisi: parseInt($('#koltukSayisi').val()) || 0,
+                    KoltukDuzeni: $('#koltukDuzeni').val(),
+                    Marka: $('#marka').val(),
+                    SarjTipi: $('#sarjTipi').val(),
+                    Klima: $('#klima').val() === 'true',
+                    Internet: $('#internet').val() === 'true',
+                    Tv: $('#tv').val() === 'true'
+                };
+               
+                var url = isUpdate ? '/Otobus/Guncelle' : '/Otobus/Ekle';
+
+                $.ajax({
+                    type: 'POST',
+                    url: url,
+                    data: data,
+                    success: function (res) {
+                        if (res.success) {
+                            $('#aracModal').modal('hide');
+                            alert(isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!');
+                            window.location.reload();
+                        } else {
+                            alert('İşlem başarısız: ' + res.message);
+                        }
+                    },
+                    error: function () {
+                        alert('Sunucu hatası, işlem yapılamadı.');
+                    }
+                });
+            });
+            
+            $('.btnIptal').click(function () {
+                console.log('İptal butonu tıklandı');
+                $('#aracModal').modal('hide');
+            });
+
+            // Silme butonu
+            $(document).on('click', '.ModelSil', function () {
+                var otobusID = $(this).data('otobusid');
+                var plaka = $(this).data('plaka');
+                
+                if (confirm('Plaka: ' + plaka + ' olan otobüsü silmek istediğinizden emin misiniz?')) {
+                    $.ajax({
+                        type: 'POST',
+                        url: '/Otobus/Sil',
+                        data: { OtobusID: otobusID },
+                        success: function (res) {
+                            if (res.success) {
+                                alert('Silme başarılı!');
+                                window.location.reload();
+                            } else {
+                                alert('Silme başarısız: ' + res.message);
+                            }
+                        },
+                        error: function () {
+                            alert('Sunucu hatası, silme yapılamadı.');
+                        }
+                    });
+                }
+            });
+
+        }); // document.ready end
+    </script>
+}
+
+
+
+
+

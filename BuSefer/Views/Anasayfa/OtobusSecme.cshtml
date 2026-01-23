@@ -1,0 +1,841 @@
+﻿@using BuSefer.Models
+@using System.Linq
+@{
+   Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+}
+@model List<SeferViewModel>
+
+@{
+    var canPurchase = (ViewBag.CanPurchase as bool?) ?? true;
+}
+
+<!-- UTF-8 Türkçe karakter desteği için meta etiket -->
+<meta charset="utf-8" />
+
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .accordion-container {
+            max-width: 1400px; /* Daha geniş: "tam genişlik" hissi */
+            margin: 50px auto;
+            padding: 0 20px;
+        }
+
+        .accordion-item {
+            margin-top: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .accordion-button {
+            background-color: #ffffff;
+            border: none;
+            padding: 18px 18px;
+            font-weight: 600;
+            font-size: 16px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* ============
+           Sefer Header UI
+           ============ */
+        .sefer-card {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            width: 100%;
+        }
+
+        .sefer-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 240px;
+        }
+
+        .firma-logo {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1d4ed8, #60a5fa);
+            color: #fff;
+            flex: 0 0 auto;
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.25);
+        }
+
+        .firma-name {
+            font-weight: 800;
+            font-size: 18px;
+            color: #0f172a;
+            line-height: 1.15;
+        }
+
+        .firma-sub {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        .sefer-middle {
+            flex: 1 1 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 18px;
+            min-width: 320px;
+        }
+
+        .meta {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 8px;
+            padding: 8px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
+            background: #f8fafc;
+            white-space: nowrap;
+        }
+
+        .meta-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #64748b;
+        }
+
+        .meta-value {
+            font-size: 16px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .route {
+            max-width: 520px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sefer-right {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 14px;
+            min-width: 260px;
+        }
+
+        .seat-select-btn {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #fff;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+            min-width: 150px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            box-shadow: 0 10px 22px rgba(37, 99, 235, 0.25);
+        }
+
+            .seat-select-btn:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 14px 26px rgba(37, 99, 235, 0.35);
+            }
+
+        .accordion-button:hover {
+            background-color: #f8fafc;
+        }
+
+        .accordion-button:not(.collapsed) {
+            background-color: #eff6ff;
+            color: #0f172a;
+        }
+
+        .accordion-button:focus {
+            box-shadow: none;
+        }
+
+        .accordion-body {
+            padding: 20px;
+            background-color: white;
+        }
+
+        /* Otobüs Koltuk Stilleri */
+        .bus-seat-container {
+            max-width: 800px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .driver-area {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 2px solid #dee2e6;
+        }
+
+        .driver-seat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 35px;
+            height: 35px;
+            background: #6c757d;
+            color: white;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            border: 2px solid #495057;
+            margin-right: 15px;
+        }
+
+            .driver-seat i {
+                font-size: 14px;
+                margin-bottom: 2px;
+            }
+
+            .driver-seat span {
+                font-size: 8px;
+                line-height: 1;
+            }
+
+        .seat-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px solid #dee2e6;
+        }
+
+        .seat-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: flex-start;
+        }
+
+        .seat {
+            width: 35px;
+            height: 35px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid;
+            font-size: 12px;
+        }
+
+            .seat.available {
+                background: #e8f5e8;
+                color: #2d5a2d;
+                border-color: #4caf50;
+            }
+
+                .seat.available:hover {
+                    background: #4caf50;
+                    color: white;
+                    transform: scale(1.1);
+                }
+
+            .seat.selected {
+                background: #007bff;
+                color: white;
+                border-color: #007bff;
+            }
+
+            .seat.reserved {
+                background: #ffebee;
+                color: #c62828;
+                border-color: #f44336;
+                cursor: not-allowed;
+            }
+
+            .seat.occupied {
+                background: #f44336;
+                color: white;
+                border-color: #d32f2f;
+                cursor: not-allowed;
+                position: relative;
+            }
+
+            .seat.occupied::after {
+                content: '✖';
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                font-size: 10px;
+                font-weight: bold;
+            }
+
+        .aisle {
+            width: 12px;
+            height: 12px;
+        }
+
+        .seat-legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+
+            .legend-color.available {
+                background: #e8f5e8;
+                border-color: #4caf50;
+            }
+
+            .legend-color.selected {
+                background: #007bff;
+                border-color: #007bff;
+            }
+
+            .legend-color.reserved {
+                background: #ffebee;
+                border-color: #f44336;
+            }
+
+            .legend-color.occupied {
+                background: #f44336;
+                border-color: #d32f2f;
+            }
+
+        #selected-seats-panel {
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            width: 100%;
+            min-height: 200px;
+            padding: 15px;
+        }
+
+        .price-info {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        .sefer-price {
+            font-size: 24px;
+            font-weight: 900;
+            color: #16a34a;
+            letter-spacing: -0.3px;
+            white-space: nowrap;
+        }
+
+        .price-currency {
+            font-size: 18px;
+            font-weight: 900;
+            margin-left: 2px;
+        }
+
+        @@media (max-width: 992px) {
+            .accordion-container {
+                padding: 0 12px;
+            }
+            .sefer-left {
+                min-width: 200px;
+            }
+            .sefer-right {
+                min-width: 220px;
+            }
+        }
+
+        @@media (max-width: 768px) {
+            .accordion-button {
+                padding: 14px 14px;
+            }
+            .sefer-card {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+            .sefer-left {
+                min-width: 0;
+                flex: 1 1 auto;
+            }
+            .sefer-middle {
+                min-width: 0;
+                justify-content: flex-start;
+            }
+            .sefer-right {
+                width: 100%;
+                justify-content: space-between;
+            }
+            .seat-select-btn {
+                min-width: 160px;
+            }
+        }
+    </style>
+}
+
+<div class="accordion-container">
+    <h2 class="text-center mb-4">Uygun Seferler</h2>
+
+    @if (Model != null && Model.Any())
+    {
+        <div class="accordion" id="mainAccordion">
+            @{
+        int index = 1;
+        foreach (var sefer in Model)
+        {
+            <div class="accordion-item">
+                        <h2 class="accordion-header" id="heading@(index)">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse@(index)" aria-expanded="false" aria-controls="collapse@(index)">
+                                <div class="sefer-card">
+                                    <!-- SOL: Firma -->
+                                    <div class="sefer-left">
+                                        <div class="firma-logo" aria-hidden="true">
+                                            <i class="fa-solid fa-bus"></i>
+                                        </div>
+                                        <div>
+                                            <div class="firma-name">@sefer.FirmaAdi</div>
+                                            <div class="firma-sub">@sefer.Tarih</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- ORTA: Sefer detayları -->
+                                    <div class="sefer-middle">
+                                        <div class="meta">
+                                            <span class="meta-label">Kalkış</span>
+                                            <span class="meta-value">@sefer.KalkisSaati</span>
+                                        </div>
+                                        <div class="meta">
+                                            <span class="meta-label">Güzergah</span>
+                                            <span class="meta-value route">@sefer.KalkisYeri → @sefer.VarisYeri</span>
+                                        </div>
+                                        <div class="meta">
+                                            <span class="meta-label">Koltuk</span>
+                                            <span class="meta-value">@(!string.IsNullOrWhiteSpace(sefer.KoltukDuzeni) ? sefer.KoltukDuzeni : "—") • @sefer.KoltukSayisi</span>
+                                        </div>
+                                        <div class="meta">
+                                            <span class="meta-label">Süre</span>
+                                            <span class="meta-value">—</span>
+                                    </div>
+                                </div>
+
+                                    <!-- SAĞ: Fiyat + Koltuk Seç -->
+                                    <div class="sefer-right">
+                                        <div class="sefer-price">@sefer.Fiyat.ToString("N2")<span class="price-currency">₺</span></div>
+                                <div class="seat-select-btn" onclick="event.stopPropagation(); toggleAccordion(@index)" data-sefer-fiyat="@sefer.Fiyat">
+                                    Koltuk Seç
+                                        </div>
+                                    </div>
+                                </div>
+                            </button>
+                        </h2>
+                        <div id="collapse@(index)" class="accordion-collapse collapse" aria-labelledby="heading@(index)" data-bs-parent="#mainAccordion">
+                            <div class="accordion-body">
+                        <div class="row">
+                            <div class="col-md-9">
+                                        <div class="bus-seat-container">
+                                            <div class="seat-layout">
+                                                <!-- 1. Satır (Üst) -->
+                                                <div class="seat-row">
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="seat available" data-seat="3" data-sefer="@sefer.SeferID">3</div>
+                                                    <div class="seat available" data-seat="6" data-sefer="@sefer.SeferID">6</div>
+                                                    <div class="seat available" data-seat="9" data-sefer="@sefer.SeferID">9</div>
+                                                    <div class="seat available" data-seat="12" data-sefer="@sefer.SeferID">12</div>
+                                                    <div class="seat available" data-seat="15" data-sefer="@sefer.SeferID">15</div>
+                                                    <div class="seat available" data-seat="18" data-sefer="@sefer.SeferID">18</div>
+                                                    <div class="seat available" data-seat="21" data-sefer="@sefer.SeferID">21</div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="seat available" data-seat="25" data-sefer="@sefer.SeferID">25</div>
+                                                    <div class="seat available" data-seat="28" data-sefer="@sefer.SeferID">28</div>
+                                                    <div class="seat available" data-seat="31" data-sefer="@sefer.SeferID">31</div>
+                                                    <div class="seat available" data-seat="34" data-sefer="@sefer.SeferID">34</div>
+                                                    <div class="seat available" data-seat="37" data-sefer="@sefer.SeferID">37</div>
+                                                    <div class="seat available" data-seat="41" data-sefer="@sefer.SeferID">41</div>
+                                        </div>
+
+                                                <!-- 2. Satır (Orta) -->
+                                                <div class="seat-row">
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="seat available" data-seat="2" data-sefer="@sefer.SeferID">2</div>
+                                                    <div class="seat available" data-seat="5" data-sefer="@sefer.SeferID">5</div>
+                                                    <div class="seat available" data-seat="8" data-sefer="@sefer.SeferID">8</div>
+                                                    <div class="seat available" data-seat="11" data-sefer="@sefer.SeferID">11</div>
+                                                    <div class="seat available" data-seat="14" data-sefer="@sefer.SeferID">14</div>
+                                                    <div class="seat available" data-seat="17" data-sefer="@sefer.SeferID">17</div>
+                                                    <div class="seat available" data-seat="20" data-sefer="@sefer.SeferID">20</div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="seat available" data-seat="24" data-sefer="@sefer.SeferID">24</div>
+                                                    <div class="seat available" data-seat="27" data-sefer="@sefer.SeferID">27</div>
+                                                    <div class="seat available" data-seat="30" data-sefer="@sefer.SeferID">30</div>
+                                                    <div class="seat available" data-seat="33" data-sefer="@sefer.SeferID">33</div>
+                                                    <div class="seat available" data-seat="36" data-sefer="@sefer.SeferID">36</div>
+                                                    <div class="seat available" data-seat="40" data-sefer="@sefer.SeferID">40</div>
+                                        </div>
+
+                                                <!-- 3. Satır (Alt) -->
+                                                <div class="seat-row">
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="aisle"></div>
+                                                    <div class="seat available" data-seat="39" data-sefer="@sefer.SeferID">39</div>
+                                        </div>
+
+                                                <!-- 4. Satır (En Alt - Şoför) -->
+                                                <div class="seat-row">
+                                                    <div class="driver-seat">
+                                                <i class="fas fa-user-tie"></i>
+                                                <span>Şoför</span>
+                                                    </div>
+                                                    <div class="seat available" data-seat="1" data-sefer="@sefer.SeferID">1</div>
+                                                    <div class="seat available" data-seat="4" data-sefer="@sefer.SeferID">4</div>
+                                                    <div class="seat available" data-seat="7" data-sefer="@sefer.SeferID">7</div>
+                                                    <div class="seat available" data-seat="10" data-sefer="@sefer.SeferID">10</div>
+                                                    <div class="seat available" data-seat="13" data-sefer="@sefer.SeferID">13</div>
+                                                    <div class="seat available" data-seat="16" data-sefer="@sefer.SeferID">16</div>
+                                                    <div class="seat available" data-seat="19" data-sefer="@sefer.SeferID">19</div>
+                                                    <div class="seat available" data-seat="22" data-sefer="@sefer.SeferID">22</div>
+                                                    <div class="seat available" data-seat="23" data-sefer="@sefer.SeferID">23</div>
+                                                    <div class="seat available" data-seat="26" data-sefer="@sefer.SeferID">26</div>
+                                                    <div class="seat available" data-seat="29" data-sefer="@sefer.SeferID">29</div>
+                                                    <div class="seat available" data-seat="32" data-sefer="@sefer.SeferID">32</div>
+                                                    <div class="seat available" data-seat="35" data-sefer="@sefer.SeferID">35</div>
+                                                   
+                                                    <div class="seat available" data-seat="38" data-sefer="@sefer.SeferID">38</div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Koltuk Açıklaması -->
+                                            <div class="seat-legend">
+                                                <div class="legend-item">
+                                                    <div class="legend-color available"></div>
+                                                    <span>Müsait</span>
+                                                </div>
+                                                <div class="legend-item">
+                                                    <div class="legend-color selected"></div>
+                                                    <span>Seçili</span>
+                                                </div>
+                                                <div class="legend-item">
+                                                    <div class="legend-color reserved"></div>
+                                                    <span>Rezerve</span>
+                                                </div>
+                                                <div class="legend-item">
+                                                    <div class="legend-color occupied"></div>
+                                                    <span>Dolu</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-3">
+                                        <div id="selected-seats-panel-@index">
+                                            <h5>Seçilen Koltuklar</h5>
+                                            <ul id="selected-seats-list-@index" class="list-group mb-2"></ul>
+                                            <div class="price-info">
+                                                <div><strong>Toplam Fiyat:</strong> <span id="total-price-@index">0</span>₺</div>
+                                                <div><strong>Koltuk Başı:</strong> @sefer.Fiyat.ToString("N2")₺</div>
+                                            </div>
+                                            <div class="text-end mt-3">
+                                                @if (canPurchase)
+                                                {
+                                                <form id="odemeForm-@index" action="/Anasayfa/Odeme" method="post">
+                                                    <input type="hidden" name="SeferId" value="@sefer.SeferID" />
+                                                    <input type="hidden" name="FirmaAdi" value="@sefer.FirmaAdi" />
+                                                    <input type="hidden" name="KalkisYeri" value="@sefer.KalkisYeri" />
+                                                    <input type="hidden" name="VarisYeri" value="@sefer.VarisYeri" />
+                                                        <!-- Yolcunun seçtiği bindi/indi şehirleri (segment) -->
+                                                        <input type="hidden" name="BaslangicSehirID" value="@sefer.BaslangicSehirID" />
+                                                        <input type="hidden" name="VarisSehirID" value="@sefer.VarisSehirID" />
+                                                    <input type="hidden" name="KalkisSaati" value="@sefer.KalkisSaati" />
+                                                    <input type="hidden" name="Tarih" value="@sefer.Tarih" />
+                                                    <input type="hidden" name="Koltuklar" id="koltuklar-input-@index" />
+                                                    <input type="hidden" name="KoltukDetaylari" id="koltuk-detaylari-input-@index" />
+                                                    <input type="hidden" name="Fiyat" id="fiyat-input-@index" />
+                                                    <button type="submit" class="btn btn-success w-100" onclick="return prepareOdemeForm(@sefer.SeferID, @index)">Onayla ve Öde</button>
+                                                </form>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="btn btn-secondary w-100" disabled title="Satın alma sadece normal kullanıcılar içindir.">
+                                                        Satın Alma Kapalı
+                                                    </button>
+                                                    <small class="text-muted d-block mt-2">@((ViewBag.ReadOnlyMessage as string) ?? "Satın alma sadece normal kullanıcılar içindir.")</small>
+                                                }
+                                            </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+    index++;
+        }
+            }
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info text-center">
+            <i class="fas fa-info-circle mr-2"></i>
+            Uygun sefer bulunamadı.
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    
+
+        const MAX_SELECTION = 4;
+        let selectedSeats = {};
+        let currentTotalPrice = 0; // Global toplam fiyat değişkeni
+
+        // Dolu koltukları işaretleme kısmı
+        function markOccupiedSeats() {
+            @foreach (var sefer in Model)
+            {
+                if (sefer.DoluKoltuklar != null && sefer.DoluKoltuklar.Any())
+                {
+                    <text>
+                    // Sefer @sefer.SeferID için dolu koltuklar: [@string.Join(",", sefer.DoluKoltuklar)]
+                    var doluKoltuklar_@(sefer.SeferID) = [@string.Join(",", sefer.DoluKoltuklar)];
+                    doluKoltuklar_@(sefer.SeferID).forEach(function(koltukNo) {
+                        var seatElement = document.querySelector('[data-seat="' + koltukNo + '"][data-sefer="@sefer.SeferID"]');
+                        if (seatElement) {
+                            seatElement.classList.remove('available');
+                            seatElement.classList.add('occupied');
+                            seatElement.style.pointerEvents = 'none'; // Tıklanamaz yap
+                            console.log('Koltuk ' + koltukNo + ' dolu olarak işaretlendi (Sefer: @sefer.SeferID)');
+                        }
+                    });
+                    </text>
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // Dolu koltukları işaretle
+            markOccupiedSeats();
+            // Accordion kontrolü
+            const accordionElements = document.querySelectorAll('.accordion-collapse');
+
+            accordionElements.forEach(element => {
+                element.addEventListener('shown.bs.collapse', function () {
+                    const accordionNumber = this.id.replace('collapse', '');
+                    const button = this.closest('.accordion-item').querySelector('.seat-select-btn');
+                    if (button) {
+                        button.textContent = 'Kapat';
+                    }
+                });
+
+                element.addEventListener('hidden.bs.collapse', function () {
+                    const accordionNumber = this.id.replace('collapse', '');
+                    const button = this.closest('.accordion-item').querySelector('.seat-select-btn');
+                    if (button) {
+                        button.textContent = 'Koltuk Seç';
+                    }
+                });
+            });
+
+            // Koltuk seçimi
+            document.querySelectorAll('.seat.available').forEach(seat => {
+                seat.addEventListener('click', function () {
+                    const seatNumber = this.getAttribute('data-seat');
+                    const seferId = this.getAttribute('data-sefer');
+                    const accordionId = this.closest('.accordion-item').querySelector('.accordion-collapse').id.replace('collapse', '');
+
+                    // Eğer koltuk zaten seçildiyse iptal et
+                    if (this.classList.contains('selected')) {
+                        removeSeat(seatNumber, seferId, accordionId, this);
+                        return;
+                    }
+
+                    if (!selectedSeats[seferId]) {
+                        selectedSeats[seferId] = [];
+                    }
+
+                    if (selectedSeats[seferId].length >= MAX_SELECTION) {
+                        alert("En fazla 4 koltuk seçebilirsiniz!");
+                        return;
+                    }
+
+                    // Türkçe prompt
+                    const gender = prompt("Cinsiyetinizi giriniz: erkek / kadın").toLowerCase();
+
+                    if (gender !== 'erkek' && gender !== 'kadın') {
+                        alert("Geçerli bir cinsiyet giriniz! Sadece 'erkek' veya 'kadın' yazabilirsiniz.");
+                        return;
+                    }
+
+                    this.classList.add('selected');
+                    this.style.backgroundColor = gender === 'erkek' ? '#007bff' : '#ff69b4';
+                    this.style.borderColor = this.style.backgroundColor;
+                    this.style.color = 'white';
+
+                    selectedSeats[seferId].push({ seatNumber, gender });
+                    updateSelectedList(seferId, accordionId);
+                });
+            });
+        });
+
+        function toggleAccordion(accordionNumber) {
+            const targetId = `#collapse${accordionNumber}`;
+            const accordionElement = document.querySelector(targetId);
+            const button = event.target;
+
+            const bsCollapse = new bootstrap.Collapse(accordionElement, {
+                toggle: false
+            });
+
+            if (accordionElement.classList.contains('show')) {
+                bsCollapse.hide();
+                button.textContent = 'Koltuk Seç';
+            } else {
+                bsCollapse.show();
+                button.textContent = 'Kapat';
+            }
+        }
+
+        function removeSeat(seatNumber, seferId, accordionId, element) {
+            selectedSeats[seferId] = selectedSeats[seferId].filter(seat => seat.seatNumber !== seatNumber);
+            element.classList.remove('selected');
+            element.style = '';
+            updateSelectedList(seferId, accordionId);
+        }
+
+        function updateSelectedList(seferId, accordionId) {
+            const list = document.getElementById(`selected-seats-list-${accordionId}`);
+            const totalPrice = document.getElementById(`total-price-${accordionId}`);
+            
+            if (!list || !totalPrice) return;
+
+            list.innerHTML = '';
+            
+            if (selectedSeats[seferId]) {
+                selectedSeats[seferId].forEach(seat => {
+                const item = document.createElement('li');
+                item.className = 'list-group-item d-flex justify-content-between align-items-center';
+                item.innerHTML = `
+                Koltuk ${seat.seatNumber}
+                <span class="badge ${seat.gender === 'erkek' ? 'bg-primary' : 'bg-pink'}">${seat.gender}</span>
+            `;
+                list.appendChild(item);
+            });
+
+                // Fiyat hesaplama - sefer fiyatını data attribute'dan al
+                const seatSelectBtn = document.querySelector(`#heading${accordionId} .seat-select-btn`);
+                let pricePerSeat = 100; // Varsayılan fiyat
+                
+                if (seatSelectBtn && seatSelectBtn.getAttribute('data-sefer-fiyat')) {
+                    pricePerSeat = parseInt(seatSelectBtn.getAttribute('data-sefer-fiyat'));
+                } else {
+                    // Fallback: accordion header'dan al
+                    const accordionHeader = document.querySelector(`#heading${accordionId} .sefer-alt-bilgi b[style*="color: #28a745"]`);
+                    if (accordionHeader) {
+                        const fiyatText = accordionHeader.textContent;
+                        pricePerSeat = parseInt(fiyatText.replace('₺', ''));
+                    }
+                }
+                const calculatedTotal = (selectedSeats[seferId].length * pricePerSeat);
+                totalPrice.innerText = calculatedTotal.toFixed(2);
+                currentTotalPrice = calculatedTotal; // Global değişkende sakla
+                console.log('=== FİYAT HESAPLAMA ===');
+                console.log('Koltuk sayısı:', selectedSeats[seferId].length);
+                console.log('Koltuk başı fiyat:', pricePerSeat);
+                console.log('Hesaplanan toplam:', calculatedTotal);
+                console.log('Global değişken güncellendi:', currentTotalPrice);
+                console.log('Global değişken tipi:', typeof currentTotalPrice);
+            } else {
+                totalPrice.innerText = '0.00';
+                currentTotalPrice = 0;
+                console.log('Koltuk seçili değil, fiyat sıfırlandı');
+            }
+        }
+
+        function prepareOdemeForm(seferId, accordionId) {
+    // Seçili koltukları ve fiyatı inputlara yaz
+    var koltuklar = selectedSeats[seferId] ? selectedSeats[seferId].map(x => x.seatNumber).join(',') : '';
+    var koltukDetaylari = selectedSeats[seferId] ? selectedSeats[seferId].map(x => x.seatNumber + ':' + x.gender).join(',') : '';
+    var fiyat = currentTotalPrice;
+    
+    document.getElementById('koltuklar-input-' + accordionId).value = koltuklar;
+    document.getElementById('koltuk-detaylari-input-' + accordionId).value = koltukDetaylari;
+    document.getElementById('fiyat-input-' + accordionId).value = fiyat;
+    
+    console.log('Form hazırlanıyor - Koltuklar:', koltuklar, 'Detaylar:', koltukDetaylari, 'Fiyat:', fiyat);
+    
+    if (!koltuklar || fiyat === 0) {
+        alert('Lütfen en az bir koltuk seçin!');
+        return false;
+    }
+    return true;
+}
+    </script>
+} 

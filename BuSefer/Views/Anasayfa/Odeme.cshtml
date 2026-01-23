@@ -1,0 +1,234 @@
+﻿
+@{
+    /*
+     * ===========================================
+     * ODEME.CSHTML - ÖDEME SAYFASI
+     * ===========================================
+     * 
+     * Bu dosya kullanıcıların bilet ödemesi yapması için kullanılır:
+     * 
+     * 1. PROFİL OTO-DOLDURMA:
+     *    - ViewBag ile kullanıcı bilgileri otomatik doldurulur
+     *    - AnasayfaController/Profilim'den gelen veriler
+     *    - Ad, soyad, telefon, email otomatik gelir
+     * 
+     * 2. SEFER BİLGİLERİ:
+     *    - TempData ile OtobusSecme'den gelen sefer detayları
+     *    - Firma, güzergah, tarih, saat, koltuk bilgileri
+     *    - Toplam fiyat gösterimi
+     * 
+     * 3. FORM YAPISI:
+     *    - POST method ile AnasayfaController/OdemeIslem'e gönderir
+     *    - Yolcu bilgileri (ad, soyad, TC, telefon)
+     *    - Kredi kartı bilgileri (kart no, son kullanma, CVV)
+     *    - Hidden field'lar ile sefer bilgileri
+     * 
+     * 4. DEBUG ÖZELLİKLERİ:
+     *    - ViewBag kontrolü için alert mesajları
+     *    - Profil bilgilerinin doğru gelip gelmediğini kontrol
+     *    - Hata durumunda manuel doldurma uyarısı
+     * 
+     * 5. GÜVENLİK:
+     *    - Session kontrolü Controller'da
+     *    - Required field validasyonları
+     *    - TC kimlik 11 hane kontrolü
+     * 
+     * 6. TASARIM:
+     *    - Bootstrap 4 responsive tasarım
+     *    - Alert mesajları ile bilgilendirme
+     *    - Kullanıcı dostu form düzeni
+     */
+    ViewBag.Title = "Odeme";
+    Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+}
+@section Styles{
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <style>
+        .card-form {
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 30px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 10px;
+        }
+    </style>
+
+
+
+}
+
+<div class="container">
+    <div class="card-form bg-light">
+        <h4 class="text-center mb-4">Ödeme Bilgileri</h4>
+        
+        <!-- Debug: Kullanıcı bilgileri kontrol -->
+        @if (ViewBag.KullaniciAd != null)
+        {
+            <div class="alert alert-info">
+                <small>
+                    <strong>Profil Bilgileriniz:</strong> 
+                    @ViewBag.KullaniciAd @ViewBag.KullaniciSoyad - @ViewBag.KullaniciTelefon - @ViewBag.KullaniciEmail
+                </small>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning">
+                <small><strong>Uyarı:</strong> Profil bilgileriniz alınamadı. Lütfen manuel olarak doldurun.</small>
+            </div>
+        }
+        
+        <!-- Sefer Bilgileri -->
+        <div class="alert alert-success mb-4">
+            <h5 class="mb-3">Sefer Bilgileri</h5>
+            <div class="row">
+                <div class="col-md-6">
+                    <p><strong>Firma:</strong> @(TempData["FirmaAdi"] ?? "")</p>
+                    <p><strong>Güzergah:</strong> @(TempData["KalkisYeri"] ?? "") → @(TempData["VarisYeri"] ?? "")</p>
+                </div>
+                <div class="col-md-6">
+                    <p><strong>Tarih:</strong> @(TempData["Tarih"] ?? "")</p>
+                    <p><strong>Kalkış Saati:</strong> @(TempData["KalkisSaati"] ?? "")</p>
+                </div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-12">
+                    <p><strong>Seçilen Koltuklar:</strong> @(TempData["Koltuklar"] ?? "")</p>
+                    <p><strong>Koltuk Detayları:</strong> @(TempData["KoltukDetaylari"] ?? "")</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Fiyat Bilgisi -->
+        <div class="alert alert-info text-center" id="fiyatBilgisi" style="font-size: 1.3rem; font-weight: bold;">
+            Toplam Fiyat: <span id="toplamFiyat">@(TempData["Fiyat"] ?? "0")</span> ₺
+        </div>
+        <form id="odemeForm" action="/Anasayfa/OdemeIslem" method="post" autocomplete="off">
+            <!-- Hidden Fields - Sefer Bilgileri -->
+            <input type="hidden" name="SeferId" value="@(TempData["SeferId"] ?? "")" />
+            <input type="hidden" name="FirmaAdi" value="@(TempData["FirmaAdi"] ?? "")" />
+            <input type="hidden" name="KalkisYeri" value="@(TempData["KalkisYeri"] ?? "")" />
+            <input type="hidden" name="VarisYeri" value="@(TempData["VarisYeri"] ?? "")" />
+            <!-- Yolcunun seçtiği bindi/indi şehirleri (segment) -->
+            <input type="hidden" name="BaslangicSehirID" value="@(TempData["BaslangicSehirID"] ?? "")" />
+            <input type="hidden" name="VarisSehirID" value="@(TempData["VarisSehirID"] ?? "")" />
+            <input type="hidden" name="KalkisSaati" value="@(TempData["KalkisSaati"] ?? "")" />
+            <input type="hidden" name="Tarih" value="@(TempData["Tarih"] ?? "")" />
+            <input type="hidden" name="Koltuklar" value="@(TempData["Koltuklar"] ?? "")" />
+            <input type="hidden" name="KoltukDetaylari" value="@(TempData["KoltukDetaylari"] ?? "")" />
+            <input type="hidden" name="Fiyat" value="@(TempData["Fiyat"] ?? "")" />
+            
+            <!-- Yolcu Bilgileri -->
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label>Yolcu Ad</label>
+                    <input type="text" class="form-control" placeholder="Adınız" name="YolcuAd" value="@ViewBag.KullaniciAd" required>
+                </div>
+                <div class="form-group col-md-6">
+                    <label>Yolcu Soyad</label>
+                    <input type="text" class="form-control" placeholder="Soyadınız" name="YolcuSoyad" value="@ViewBag.KullaniciSoyad" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Yolcu TC Kimlik No</label>
+                <input type="text" class="form-control" maxlength="11" placeholder="11 Haneli TC Kimlik No" name="YolcuTC" required>
+            </div>
+            <div class="form-group">
+                <label>Yolcu Telefon</label>
+                <input type="tel" class="form-control" placeholder="05xx xxx xx xx" name="YolcuTelefon" value="@ViewBag.KullaniciTelefon" required>
+            </div>
+            <hr>
+            <!-- Ödeme Bilgileri -->
+            <div class="form-group">
+                <label>Ad Soyad (Kart Sahibi)</label>
+                <input type="text" class="form-control" placeholder="Kart Sahibinin Adı Soyadı" name="KartAdSoyad" value="@ViewBag.KullaniciAd @ViewBag.KullaniciSoyad" required>
+            </div>
+            <div class="form-group">
+                <label>E-posta</label>
+                <input type="email" class="form-control" placeholder="eposta@example.com" name="KartEmail" value="@ViewBag.KullaniciEmail" required>
+            </div>
+            <hr>
+            <div class="form-group">
+                <label>Kart Numarası</label>
+                <input type="text" class="form-control" maxlength="16" placeholder="•••• •••• •••• ••••" name="KartNumara" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label>Son Kullanma Tarihi</label>
+                    <input type="text" class="form-control" maxlength="5" placeholder="AA/YY" name="KartSonKullanma" required>
+                </div>
+                <div class="form-group col-md-6">
+                    <label>CVV</label>
+                    <input type="text" class="form-control" maxlength="3" placeholder="•••" name="KartCVV" required>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Ödemeyi Tamamla</button>
+        </form>
+    </div>
+</div>
+@section Scripts{
+<script>
+// Fiyat bilgisi artık TempData'dan geliyor, localStorage'a gerek yok
+window.onload = function() {
+    console.log('=== ÖDEME SAYFASI YÜKLENDİ ===');
+    console.log('TempData Fiyat:', '@(TempData["Fiyat"])');
+    console.log('TempData SeferId:', '@(TempData["SeferId"])');
+    console.log('TempData FirmaAdi:', '@(TempData["FirmaAdi"])');
+    console.log('TempData Güzergah:', '@(TempData["KalkisYeri"]) → @(TempData["VarisYeri"])');
+    console.log('TempData Tarih:', '@(TempData["Tarih"])');
+    console.log('TempData Saat:', '@(TempData["KalkisSaati"])');
+    console.log('TempData Koltuklar:', '@(TempData["Koltuklar"])');
+    console.log('TempData Koltuk Detayları:', '@(TempData["KoltukDetaylari"])');
+}
+
+document.getElementById('odemeForm').onsubmit = function(e) {
+    // Ad Soyad kontrolü
+    let ad = this.yolcuAd.value.trim();
+    let soyad = this.yolcuSoyad.value.trim();
+    let kartAdSoyad = this.kartAdSoyad.value.trim();
+    let tc = this.yolcuTC.value.trim();
+    let kartNo = this.kartNumara.value.replace(/\s/g, '');
+    let sonKullanma = this.kartSonKullanma.value.trim();
+    let cvv = this.kartCVV.value.trim();
+
+    if (!/^[a-zA-ZçÇğĞıİöÖşŞüÜ\s]+$/.test(ad)) {
+        alert('Ad kısmı sadece harf ve boşluk içerebilir!');
+        this.yolcuAd.focus();
+        return false;
+    }
+    if (!/^[a-zA-ZçÇğĞıİöÖşŞüÜ\s]+$/.test(soyad)) {
+        alert('Soyad kısmı sadece harf ve boşluk içerebilir!');
+        this.yolcuSoyad.focus();
+        return false;
+    }
+    if (!/^[0-9]{11}$/.test(tc)) {
+        alert('TC Kimlik No 11 haneli ve sadece rakam olmalıdır!');
+        this.yolcuTC.focus();
+        return false;
+    }
+    if (!/^[a-zA-ZçÇğĞıİöÖşŞüÜ\s]+$/.test(kartAdSoyad)) {
+        alert('Kart sahibi adı sadece harf ve boşluk içerebilir!');
+        this.kartAdSoyad.focus();
+        return false;
+    }
+    if (!/^[0-9]{16}$/.test(kartNo)) {
+        alert('Kart numarası 16 haneli ve sadece rakam olmalıdır!');
+        this.kartNumara.focus();
+        return false;
+    }
+    if (!/^\d{2}\/\d{2}$/.test(sonKullanma)) {
+        alert('Son kullanma tarihi AA/YY formatında olmalıdır!');
+        this.kartSonKullanma.focus();
+        return false;
+    }
+    if (!/^[0-9]{3}$/.test(cvv)) {
+        alert('CVV 3 haneli olmalıdır!');
+        this.kartCVV.focus();
+        return false;
+    }
+    // Tüm kontroller geçtiyse submit et
+    return true;
+}
+</script>
+}
+

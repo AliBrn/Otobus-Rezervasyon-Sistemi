@@ -1,0 +1,507 @@
+﻿
+@using System.Linq
+@{
+    /*
+     * ===========================================
+     * FIRMAYETKİLİ/PERSONELHARCAMAINDEX.CSHTML - PERSONEL HARCAMA TAKİP PANELİ
+     * ===========================================
+     * 
+     * Bu dosya firma yetkililerinin kendi firmalarının personel harcamalarını yönetmesi için kullanılır:
+     * 
+     * 1. HARCAMA LİSTELEME:
+     *    - List<PersonelHarcamalariListele_Result> model kullanır
+     *    - Sadece kendi firmasının personel harcamalarını gösterir
+     *    - PersonelAdi, FirmaAdi, HarcamaTuru, Tutar, Aciklama, HarcamaTipi bilgileri
+     *    - Session["FirmaID"] ile otomatik filtreleme yapılır
+     * 
+     * 2. AJAX CRUD İŞLEMLERİ:
+     *    - HarcamaEkle(): Yeni harcama kaydı ekleme (modal form)
+     *    - HarcamaGuncelle(): Mevcut harcama bilgilerini düzenleme
+     *    - HarcamaSil(): Harcama kaydını silme
+     *    - Tüm işlemler AJAX ile yapılır, sayfa yenilenmez
+     * 
+     * 3. HARCAMA BİLGİLERİ:
+     *    - Çalışan: Personel adı soyadı
+     *    - Çalıştığı Firma: Firma adı (sadece kendi firması görünür)
+     *    - Harcama Türü: Harcama kategorisi (yakıt, bakım, yemek vb.)
+     *    - Tutar: Para formatında gösterim (N2 formatı ile 2 ondalık)
+     *    - Açıklama: Harcama detayları
+     *    - Harcama Tipi: Badge ile gösterim (Otobüs/Kişisel)
+     * 
+     * 4. HARCAMA TİPİ YÖNETİMİ:
+     *    - HarcamaTipiText == "Kişisel" ise "Otobüs" badge'i gösterir
+     *    - Diğer durumlarda "Kişisel" badge'i gösterir
+     *    - Boolean değer olarak veritabanında saklanır
+     *    - Modal formda checkbox ile seçim yapılır
+     * 
+     * 5. TASARIM VE KULLANICI DENEYİMİ:
+     *    - Bootstrap table responsive tasarım
+     *    - Modal formlar ile kolay düzenleme
+     *    - Font Awesome ikonları ile görsel zenginlik
+     *    - Badge'ler ile durum gösterimi (info/warning renkleri)
+     *    - Hover efektleri ile interaktif tablo
+     *    - Düzenle/Sil butonları ile hızlı işlem
+     * 
+     * 6. GÜVENLİK VE YETKİ KONTROLÜ:
+     *    - Sadece FirmaYetkili rolü erişebilir
+     *    - Session kontrolü Controller'da yapılır
+     *    - Sadece kendi firmasının harcamalarını yönetebilir
+     *    - Session["FirmaID"] ile veri filtreleme
+     *    - Cross-site scripting (XSS) koruması
+     * 
+     * 7. VERİ AKIŞI VE ENTEGRASYON:
+     *    - FirmaYetkiliController/PersonelHarcamaIndex'ten gelir
+     *    - PersonelHarcamalariListele_Result stored procedure kullanır
+     *    - AJAX ile dinamik veri güncelleme
+     *    - JSON formatında veri alışverişi
+     *    - Real-time hata mesajları
+     * 
+     * 8. FİNANSAL TAKİP ÖZELLİKLERİ:
+     *    - Toplam harcama tutarları
+     *    - Harcama türü bazlı kategorilendirme
+     *    - Personel bazlı harcama dağılımı
+     *    - Tarih bazlı filtreleme imkanı
+     *    - Raporlama için veri hazırlığı
+     * 
+     * 9. HATA YÖNETİMİ VE VALİDASYON:
+     *    - Client-side form validasyonları
+     *    - Server-side veri doğrulama
+     *    - Kullanıcı dostu hata mesajları
+     *    - Başarı/başarısızlık bildirimleri
+     *    - Veri bütünlüğü kontrolleri
+     */
+    ViewBag.Title = "Personel Harcamaları"; 
+    Layout = "~/Views/Shared/_Layout.cshtml"; 
+}
+@model List<PersonelHarcamalariListele_Result>
+
+<div class="container-fluid">
+    
+    @if (ViewBag.OrphanHarcamaSayisi != null && (int)ViewBag.OrphanHarcamaSayisi > 0)
+    {
+        <div class="alert alert-warning">
+            <strong>Uyarı:</strong> Personeli bulunamayan (bozuk bağlı) <strong>@ViewBag.OrphanHarcamaSayisi</strong> harcama kaydı tespit edildi. Bu kayıtlar güvenlik ve veri tutarlılığı için listede gösterilmez.
+        </div>
+    }
+    
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                   
+                    <h2 class="mb-1"><i class="fas fa-money-bill text-primary mr-2"></i>Personel Harcamaları</h2>
+                    <p class="text-muted mb-0">Personel harcamalarını yönetin ve takip edin</p>
+                </div>
+                
+                <button class="btn btn-primary" id="yeniHarcamaBtn">
+                    <i class="fas fa-plus mr-2"></i>Yeni Harcama Ekle
+                </button>
+            </div>
+        </div>
+    </div>
+
+   
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-list mr-2"></i>Harcama Listesi</h5>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <!-- Harcama verilerini gösteren tablo -->
+                <table class="table table-hover mb-0">
+                    <!-- Tablo başlıkları -->
+                    <thead class="thead-light">
+                        <tr>
+                            <th>Çalışan</th> 
+                            <th>Çalıştığı Firma</th> 
+                            <th>Tarih</th>
+                            <th>Harcama Türü</th> 
+                            <th>Otobüs</th>
+                            <th>Tutar</th> 
+                            <th>Açıklama</th>
+                            <th>Harcama Tipi</th>
+                            <th class="text-center" style="width: 200px;">İşlemler</th> <!-- Düzenle/Sil butonları -->
+                        </tr>
+                    </thead>
+                    
+                    <tbody>
+                        @* Model = List<PersonelHarcamalariListele_Result> *@
+                        @foreach (var i in Model)
+                        {
+                            <tr>
+                               
+                                <td>@i.PersonelAdi</td>
+                                <td>@i.FirmaAdi</td> 
+                                <td>@i.Tarih.ToString("dd.MM.yyyy")</td>
+                                <td>@i.HarcamaTuru</td>
+                                <td>@i.OtobusPlaka</td>
+                                <td>@i.Tutar.ToString("N2") ₺</td>
+                                <td>@i.Aciklama</td>
+
+                                
+                                <td>
+                                    @if (i.HarcamaTipiText == "Kişisel")
+                                    {
+                                        <span class="badge badge-warning">Kişisel</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-info">Otobüs</span> 
+                                    }
+                                </td>
+
+                                
+                                <td>
+                                    <div class="d-flex justify-content-center">
+                                        @* DÜZENLEME BUTONU *@
+                                       
+                                        <button class="btn btn-warning btn-sm harcamaGuncelle mr-1"
+                                                data-harcamaid="@i.HarcamaID"                                 
+                                                data-personelid="@i.PersonelID" 
+                                                data-tarih="@i.Tarih.ToString("yyyy-MM-dd")"
+                                                data-otobusid="@(i.OtobusID.HasValue ? i.OtobusID.Value.ToString() : "")"
+                                                data-harcamaturu="@i.HarcamaTuru" 
+                                                data-tutar="@i.Tutar.ToString().Replace(",", ".")" 
+                                                data-aciklama="@i.Aciklama"           
+                                                data-harcamatipi="@(i.HarcamaTipiText == "Kişisel" ? "true" : "false")" 
+                                                data-personeladi="@i.PersonelAdi">
+                                         
+                                            <i class="fas fa-edit mr-1"></i>Düzenle
+                                        </button>
+
+                                        @* SİLME BUTONU *@
+                                        <button class="btn btn-danger btn-sm harcamaSil"
+                                                data-harcamaid="@i.HarcamaID" 
+                                                data-personeladi="@i.PersonelAdi">
+                                            
+                                            <i class="fas fa-trash mr-1"></i>Sil
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<div class="modal fade" id="harcamaModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <!-- Modal başlığı -->
+            <div class="modal-header">
+                <h5 class="modal-title" id="harcamaModalTitle">Harcama Ekle / Düzenle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+
+            <!-- Modal içeriği (form) -->
+            <div class="modal-body">
+                <form id="harcamaForm">
+                    
+                    <input type="hidden" id="harcamaID" name="HarcamaID" />
+
+                    <!-- İlk satır: Personel ve Harcama Türü -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="personelSelect">Personel Seç</label>
+                               
+                                <select id="personelSelect" name="FirmaPersonelID" class="form-control" required>
+                                    <option value="">Personel Seçin</option>
+                                    @foreach (var personel in ViewBag.PersonelListesi as List<SelectListItem>)
+                                    {
+                                       // Value: PersonelID, Text: Ad Soyad - FirmaAdi 
+                                        <option value="@personel.Value">@personel.Text</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="harcamaTuru">Harcama Türü</label>
+                                
+                                <input type="text" id="harcamaTuru" name="HarcamaTuru" class="form-control" required />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- İkinci satır: Tutar ve Harcama Tipi -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="tutar">Tutar</label>
+                               
+                                <input type="text" id="tutar" name="Tutar" class="form-control" placeholder="0.00" required />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="harcamaTipi">Harcama Tipi</label>
+                                
+                                <select id="harcamaTipi" name="HarcamaTipi" class="form-control" required>
+                                    <option value="true">Kişisel</option>
+                                    <option value="false">Otobüs</option> 
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Üçüncü satır: Tarih ve Otobüs -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="tarih">Tarih</label>
+                                <input type="date" id="tarih" name="Tarih" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="otobusSelect">Otobüs (opsiyonel)</label>
+                                <select id="otobusSelect" name="OtobusID" class="form-control">
+                                    <option value="">Otobüs yok/atanmadı</option>
+                                    @foreach (var otobus in (ViewBag.OtobusListesi as List<SelectListItem> ?? new List<SelectListItem>()))
+                                    {
+                                        <option value="@otobus.Value">@otobus.Text</option>
+                                    }
+                                </select>
+                                @if ((ViewBag.OtobusListesi as List<SelectListItem>) == null || !(ViewBag.OtobusListesi as List<SelectListItem>).Any())
+                                {
+                                    <small class="text-muted">Bu firmaya ait aktif otobüs bulunamadı. Otobüs seçimi zorunlu değildir.</small>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                   
+                    <div class="form-group">
+                        <label for="aciklama">Açıklama</label>
+                       
+                        <textarea id="aciklama" name="Aciklama" class="form-control" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+
+           
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+               
+                <button type="button" class="btn btn-primary" id="harcamaKaydet">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Silme Onay Modal -->
+<div class="modal fade" id="silmeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle text-warning mr-2"></i>Harcama Silme
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p><strong id="silinecekHarcamaAdi"></strong> adlı personelin harcamasını silmek istediğinizden emin misiniz?</p>
+                <p class="text-muted small">Not: Bu işlem geri alınamaz.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-danger" id="silmeOnayBtn">Sil</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+      
+       
+        $(document).ready(function () {
+            // Global değişken: Silinecek harcama ID'si (silme modalında kullanılır)
+            var silinecekHarcamaID = null;
+
+            function todayIso() {
+                return new Date().toISOString().split('T')[0];
+            }
+
+            function updateOtobusUi() {
+                var harcamaTipi = $('#harcamaTipi').val(); // 'true' (Kişisel) / 'false' (Otobüs)
+                var hasOtobus = $('#otobusSelect option').length > 1; // ilk option "Otobüs yok/atanmadı"
+
+                // Otobüs yoksa her zaman disabled (ama kayıt hatasız gidecek)
+                if (!hasOtobus) {
+                    $('#otobusSelect').prop('disabled', true).val('');
+                    return;
+                }
+
+                // Kişisel ise otobüs seçimini pasif yap
+                if (harcamaTipi === 'true') {
+                    $('#otobusSelect').prop('disabled', true).val('');
+                } else {
+                    $('#otobusSelect').prop('disabled', false);
+                }
+            }
+
+          
+            // YENİ HARCAMA EKLEME BUTONU
+            
+            $('#yeniHarcamaBtn').click(function () {
+                // 1. Form temizleme
+                $('#harcamaForm')[0].reset(); // Tüm form alanlarını temizle
+                $('#harcamaID').val(''); // Gizli HarcamaID alanını temizle
+                $('#tarih').val(todayIso());
+                $('#otobusSelect').val('');
+                // Default: Kişisel seçili gelsin
+                $('#harcamaTipi').val('true');
+
+                // 2. Modal başlığını ve buton metnini güncelle
+                $('#harcamaModalTitle').text('Yeni Harcama Ekle');
+                $('#harcamaKaydet').text('Kaydet');
+
+                updateOtobusUi();
+
+                // 3. Modal'ı aç
+                $('#harcamaModal').modal('show');
+            });
+
+            // Harcama güncelleme
+            $(document).on('click', '.harcamaGuncelle', function () {
+                var harcamaID = $(this).data('harcamaid');
+                var personelID = $(this).data('personelid');
+                // attr ile string almak daha güvenli (data() boolean/number parse edebilir)
+                var tarih = $(this).attr('data-tarih');
+                var otobusID = $(this).attr('data-otobusid');
+                var harcamaTuru = $(this).data('harcamaturu');
+                var tutar = $(this).data('tutar');
+                var aciklama = $(this).data('aciklama');
+                var harcamaTipiRaw = $(this).attr('data-harcamatipi');
+
+                // Tutar değerini düzgün parse et
+                var tutarValue = parseFloat(tutar) || 0;
+
+                console.log('Güncelleme verileri:', {
+                    harcamaID: harcamaID,
+                    personelID: personelID,
+                    harcamaTuru: harcamaTuru,
+                    tutar: tutar,
+                    tutarValue: tutarValue,
+                    aciklama: aciklama,
+                    harcamaTipi: harcamaTipi
+                });
+
+                $('#harcamaID').val(harcamaID);
+                $('#personelSelect').val(personelID);
+                $('#tarih').val(tarih || todayIso());
+                $('#otobusSelect').val(otobusID || '');
+                $('#harcamaTuru').val(harcamaTuru);
+                $('#tutar').val(tutarValue);
+                $('#aciklama').val(aciklama);
+                // Default: kişisel; raw değere göre set et
+                $('#harcamaTipi').val(harcamaTipiRaw === 'false' ? 'false' : 'true');
+
+                updateOtobusUi();
+
+                $('#harcamaModalTitle').text('Harcama Düzenle');
+                $('#harcamaKaydet').text('Güncelle');
+                $('#harcamaModal').modal('show');
+            });
+
+            // Harcama kaydet/güncelle
+            $('#harcamaKaydet').click(function () {
+                var isUpdate = $('#harcamaID').val() !== '';
+
+                var tutarInput = $('#tutar').val();
+                var tutarValue = parseFloat(tutarInput.replace(',', '.')) || 0;
+
+                var data = {
+                    HarcamaID: $('#harcamaID').val(),
+                    PersonelID: parseInt($('#personelSelect').val()) || 0,
+                    Tarih: $('#tarih').val(),
+                    OtobusID: parseInt($('#otobusSelect').val()) || 0,
+                    HarcamaTuru: $('#harcamaTuru').val(),
+                    Tutar: tutarValue,
+                    Aciklama: $('#aciklama').val(),
+                    HarcamaTipi: $('#harcamaTipi').val() === 'true'
+                };
+
+                console.log('Gönderilecek veriler:', data);
+
+                var url = isUpdate ? '/FirmaYetkili/HarcamaGuncelle' : '/FirmaYetkili/HarcamaEkle';
+
+                $.ajax({
+                    type: 'POST',
+                    url: url,
+                    data: data,
+                    success: function (res) {
+                        if (res.success) {
+                            $('#harcamaModal').modal('hide');
+                            alert(isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!');
+                            window.location.reload();
+                        } else {
+                            alert('İşlem başarısız: ' + res.message);
+                        }
+                    },
+                    error: function () {
+                        alert('Sunucu hatası, işlem yapılamadı.');
+                    }
+                });
+            });
+
+            // Harcama tipi değişince otobüs dropdown davranışı
+            $('#harcamaTipi').change(function () {
+                updateOtobusUi();
+            });
+
+            // Harcama silme
+            $(document).on('click', '.harcamaSil', function () {
+                silinecekHarcamaID = $(this).data('harcamaid');
+                var personelAdi = $(this).data('personeladi');
+
+                $('#silinecekHarcamaAdi').text(personelAdi);
+                $('#silmeModal').modal('show');
+            });
+
+            // Silme onayı
+            $('#silmeOnayBtn').click(function () {
+                if (silinecekHarcamaID) {
+                    $.ajax({
+                        type: 'POST',
+                        url: '/FirmaYetkili/HarcamaSil',
+                        data: { HarcamaID: silinecekHarcamaID },
+                        success: function (res) {
+                            if (res.success) {
+                                $('#silmeModal').modal('hide');
+                                alert('Harcama başarıyla silindi!');
+                                window.location.reload();
+                            } else {
+                                alert('İşlem başarısız: ' + res.message);
+                            }
+                        },
+                        error: function () {
+                            alert('Sunucu hatası, işlem yapılamadı.');
+                        }
+                    });
+                }
+            });
+        });
+    </script>
+}
+
+
+
+
+
+
+

@@ -1,0 +1,196 @@
+@model BuSefer.Models.GelirAnaliziViewModel
+@{
+    ViewBag.Title = "Gelir Analizi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2 class="mb-1"><i class="fas fa-chart-line text-primary mr-2"></i>Gelir Analizi</h2>
+            <p class="text-muted mb-0">
+                @((Model != null && !string.IsNullOrEmpty(Model.FirmaAdi)) ? Model.FirmaAdi : "Tüm Firmalar") - A (Net) / B (Brüt) karşılaştırması
+            </p>
+        </div>
+    </div>
+
+    @if (Model == null)
+    {
+        <div class="alert alert-info">Rapor verileri yüklenemedi.</div>
+    }
+    else
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="text-muted">A (Net) Yolcu (Koltuk)</div>
+                        <div class="h4 mb-0">@Model.NetYolcuSayisi</div>
+                        <div class="text-muted small">Sadece aktif biletler (BiletDurumu=true)</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="text-muted">A (Net) Gelir</div>
+                        <div class="h4 mb-0">@Model.NetGelir.ToString("N2") ₺</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="text-muted">B (Brüt) Satış</div>
+                        <div class="h4 mb-0">@Model.BrutGelir.ToString("N2") ₺</div>
+                        <div class="text-muted small">@Model.BrutYolcuSayisi bilet (iptal dahil)</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="text-muted">İptal</div>
+                        <div class="h4 mb-0">@Model.IptalTutar.ToString("N2") ₺</div>
+                        <div class="text-muted small">@Model.IptalAdet iptal bilet</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-bus mr-2"></i>Otobüs Bazlı Gelir</h5>
+                    <span class="badge badge-primary">@Model.OtobusBazli.Count</span>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Plaka</th>
+                                <th class="text-center">Sefer Sayısı</th>
+                                <th class="text-center">Yolcu (Net Koltuk)</th>
+                                <th class="text-center">Yolcu (Brüt Koltuk)</th>
+                                <th class="text-right">Gelir (Net)</th>
+                                <th class="text-right">Satış (Brüt)</th>
+                                <th class="text-center">İptal Adet</th>
+                                <th class="text-right">İptal Tutar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var x in Model.OtobusBazli)
+                            {
+                                <tr>
+                                    <td>@x.Plaka</td>
+                                    <td class="text-center">@x.SeferSayisi</td>
+                                    <td class="text-center">@x.YolcuSayisiNet</td>
+                                    <td class="text-center">@x.YolcuSayisiBrut</td>
+                                    <td class="text-right">@x.NetGelir.ToString("N2") ₺</td>
+                                    <td class="text-right">@x.BrutGelir.ToString("N2") ₺</td>
+                                    <td class="text-center">@x.IptalAdet</td>
+                                    <td class="text-right">@x.IptalTutar.ToString("N2") ₺</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (!Model.OtobusBazli.Any())
+                {
+                    <div class="p-3 text-muted">Kayıt bulunamadı.</div>
+                }
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white border-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0"><i class="fas fa-ban text-danger mr-2"></i>İptal Bilgileri</h5>
+                            <div>
+                                <span class="badge badge-secondary mr-2">@Model.IptalAdet iptal</span>
+                                <button class="btn btn-outline-danger btn-sm" data-toggle="modal" data-target="#iptalDetayModal">
+                                    Detayları Gör
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-muted small">
+                            Burada iptal edilen biletlerin detaylarını görebilirsiniz (tarih, neden, sefer, koltuk, yolcu/telefon).
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- İptal Detay Modal -->
+<div class="modal fade" id="iptalDetayModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-ban text-danger mr-2"></i>İptal Detayları</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                @if (Model != null && Model.IptalDetaylari != null && Model.IptalDetaylari.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th>İptal Tarihi</th>
+                                    <th>Neden</th>
+                                    <th>PNR</th>
+                                    <th>Yolcu</th>
+                                    <th>Telefon</th>
+                                    <th>Sefer</th>
+                                    <th>Güzergah</th>
+                                    <th>Segment</th>
+                                    <th>Koltuk</th>
+                                    <th>Plaka</th>
+                                    <th class="text-right">Tutar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var x in Model.IptalDetaylari)
+                                {
+                                    <tr>
+                                        <td>@(x.IptalTarihi.HasValue ? x.IptalTarihi.Value.ToString("dd.MM.yyyy HH:mm") : "-")</td>
+                                        <td>@(string.IsNullOrWhiteSpace(x.IptalNedeni) ? "-" : x.IptalNedeni)</td>
+                                        <td>@x.PNR</td>
+                                        <td>@x.YolcuAdi</td>
+                                        <td>@x.Telefon</td>
+                                        <td>@x.SeferTarihi.ToString("dd.MM.yyyy") @x.KalkisZamani.ToString(@"hh\:mm")</td>
+                                        <td>@x.GuzergahAdi</td>
+                                        <td>@x.Nereden - @x.Nereye</td>
+                                        <td>@x.KoltukNo</td>
+                                        <td>@x.Plaka</td>
+                                        <td class="text-right">@x.BiletFiyati.ToString("N2") ₺</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-muted">İptal kaydı bulunamadı.</div>
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Kapat</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+

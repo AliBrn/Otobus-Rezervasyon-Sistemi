@@ -1,0 +1,192 @@
+@model BuSefer.Models.SeferKoltukGorunumuViewModel
+
+<style>
+    .seat-map-wrap { display:flex; gap:18px; flex-wrap:wrap; }
+    .seat-map {
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        padding: 14px;
+        background: #fff;
+        box-shadow: 0 1px 6px rgba(0,0,0,0.05);
+        min-width: 320px;
+    }
+    .seat-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 54px);
+        gap: 10px;
+        justify-content: start;
+    }
+    .seat {
+        width: 54px;
+        height: 46px;
+        border-radius: 10px;
+        border: 1px solid #dee2e6;
+        background: #f8f9fa;
+        position: relative;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: #343a40;
+        user-select: none;
+    }
+    .seat.occupied {
+        background: #ffe3e3;
+        border-color: #ff8787;
+        color: #c92a2a;
+    }
+    .seat .badge-count {
+        position: absolute;
+        top: -7px;
+        right: -7px;
+        background: #343a40;
+        color: #fff;
+        border-radius: 999px;
+        padding: 2px 6px;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+    }
+    .seat-legend { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .legend-item { display:flex; gap:6px; align-items:center; color:#6c757d; font-size: 13px;}
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot-empty { background:#f8f9fa; border:1px solid #dee2e6; }
+    .dot-full { background:#ffe3e3; border:1px solid #ff8787; }
+</style>
+
+<div class="mb-3">
+    <div class="d-flex justify-content-between flex-wrap">
+        <div>
+            <h5 class="mb-1">@Model.GuzergahAdi</h5>
+            <div class="text-muted">
+                <strong>@Model.FirmaAdi</strong> · @Model.Plaka (@Model.OtobusModelAdi)
+            </div>
+            <div class="text-muted">
+                @Model.BaslangicTarihi.ToString("dd.MM.yyyy") · @Model.KalkisZamani.ToString(@"hh\:mm")
+            </div>
+        </div>
+        <div class="text-right">
+            <div class="h5 mb-0">@Model.ToplamGelir.ToString("C")</div>
+            <div class="text-muted">Gelir · Doluluk: %@Model.DolulukYuzde</div>
+            <div class="text-muted">Dolu koltuk: <strong>@Model.DoluKoltukSayisi</strong> / @Model.KoltukSayisi</div>
+        </div>
+    </div>
+</div>
+
+<div class="seat-map-wrap">
+    <div class="seat-map">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="seat-legend">
+                <div class="legend-item"><span class="legend-dot dot-empty"></span>Boş</div>
+                <div class="legend-item"><span class="legend-dot dot-full"></span>Dolu</div>
+                <div class="legend-item text-muted">Koltuk düzeni: <strong>@Model.KoltukDuzeni</strong></div>
+            </div>
+        </div>
+
+        <div class="seat-grid" data-seferid="@Model.SeferID">
+            @foreach (var s in Model.Seats)
+            {
+                var cls = s.IsOccupied ? "seat occupied" : "seat";
+                <div class="@cls" data-seat="@s.SeatNo" title="Koltuk @s.SeatNo">
+                    @s.SeatNo
+                    @if (s.TicketCount > 1)
+                    {
+                        <span class="badge-count">@s.TicketCount</span>
+                    }
+                </div>
+            }
+        </div>
+        <small class="text-muted d-block mt-2">
+            Not: Aynı koltuk farklı segmentlerde birden fazla yolcuya satılmış olabilir. Üstteki sayı bu koltuktaki bilet adedidir.
+        </small>
+    </div>
+</div>
+
+<!-- Koltuk Detay Modal -->
+<div class="modal fade" id="koltukDetayModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="koltukDetayTitle">Koltuk Detayı</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="koltukDetayBody">
+                <div class="text-muted">Yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var root = $('.seat-grid[data-seferid="@Model.SeferID"]');
+        if (!root.length) return;
+
+        root.off('click.seat').on('click.seat', '.seat.occupied', function () {
+            var seferID = root.data('seferid');
+            var seatNo = $(this).data('seat');
+
+            $('#koltukDetayTitle').text('Koltuk ' + seatNo + ' Detayı');
+            $('#koltukDetayBody').html('<div class="text-muted">Yükleniyor...</div>');
+            $('#koltukDetayModal').modal('show');
+
+            $.ajax({
+                type: 'GET',
+                url: '/Bilet/KoltukDetay',
+                data: { seferID: seferID, koltukNo: seatNo },
+                success: function (res) {
+                    if (!res || !res.success) {
+                        $('#koltukDetayBody').html('<div class="alert alert-danger mb-0">Detay alınamadı: ' + (res ? res.message : 'Bilinmeyen hata') + '</div>');
+                        return;
+                    }
+
+                    var rows = '';
+                    (res.data || []).forEach(function (x) {
+                        rows += `
+                            <tr>
+                                <td>
+                                    <strong>${x.YolcuAdSoyad || ''}</strong><br>
+                                    <small class="text-muted">${x.Telefon || ''}</small><br>
+                                    <small class="text-muted">${x.Email ? x.Email : ''}</small>
+                                </td>
+                                <td>${x.Nereden || ''} → ${x.Nereye || ''}</td>
+                                <td>${(x.Ucret || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</td>
+                                <td><code>${x.PNR || ''}</code></td>
+                            </tr>
+                        `;
+                    });
+
+                    var html = `
+                        <div class="mb-2 text-muted">
+                            Sefer: <strong>${res.seferTarih}</strong> ${res.seferSaat}
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered mb-0">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th>Yolcu</th>
+                                        <th>Bindiği – İndiği Yer</th>
+                                        <th>Ücret</th>
+                                        <th>PNR</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rows || '<tr><td colspan="4" class="text-muted text-center">Bu koltukta aktif bilet yok</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                    $('#koltukDetayBody').html(html);
+                },
+                error: function () {
+                    $('#koltukDetayBody').html('<div class="alert alert-danger mb-0">Sunucu hatası.</div>');
+                }
+            });
+        });
+    })();
+</script>
+
+

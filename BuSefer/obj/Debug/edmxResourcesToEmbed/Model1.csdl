@@ -1,0 +1,844 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Schema Namespace="BuSeferModel" Alias="Self" annotation:UseStrongSpatialTypes="false" xmlns:annotation="http://schemas.microsoft.com/ado/2009/02/edm/annotation" xmlns:customannotation="http://schemas.microsoft.com/ado/2013/11/edm/customannotation" xmlns="http://schemas.microsoft.com/ado/2009/11/edm">
+  <EntityType Name="Bilet">
+    <Key>
+      <PropertyRef Name="BiletID" />
+    </Key>
+    <Property Name="BiletID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="SeferID" Type="Int32" Nullable="false" />
+    <Property Name="YolcuID" Type="Int32" Nullable="false" />
+    <Property Name="KoltukNo" Type="String" MaxLength="10" FixedLength="false" Unicode="true" Nullable="false" />
+    <Property Name="BiletFiyati" Type="Decimal" Precision="10" Scale="2" Nullable="false" />
+    <Property Name="BaslangicSehirID" Type="Int32" Nullable="false" />
+    <Property Name="VarisSehirID" Type="Int32" Nullable="false" />
+    <Property Name="BiletDurumu" Type="Boolean" Nullable="false" />
+    <Property Name="AlisTarihi" Type="DateTime" Nullable="false" Precision="3" />
+    <NavigationProperty Name="Sehirler" Relationship="Self.FK_Bilet_BaslangicSehir" FromRole="Bilet" ToRole="Sehirler" />
+    <NavigationProperty Name="Sefer" Relationship="Self.FK_Bilet_Sefer" FromRole="Bilet" ToRole="Sefer" />
+    <NavigationProperty Name="Sehirler1" Relationship="Self.FK_Bilet_VarisSehir" FromRole="Bilet" ToRole="Sehirler" />
+    <NavigationProperty Name="Yolcu" Relationship="Self.FK_Bilet_Yolcu" FromRole="Bilet" ToRole="Yolcu" />
+    <NavigationProperty Name="FaturaDetay" Relationship="Self.FK_FaturaDetay_Bilet" FromRole="Bilet" ToRole="FaturaDetay" />
+    <NavigationProperty Name="Odeme" Relationship="Self.FK_Odeme_Bilet" FromRole="Bilet" ToRole="Odeme" />
+    <Property Name="PNR" Type="String" Nullable="false" MaxLength="9" FixedLength="false" Unicode="false" />
+    <Property Name="IptalTarihi" Type="DateTime" Nullable="true" Precision="3" />
+    <Property Name="IptalNedeni" Type="String" MaxLength="200" FixedLength="false" Unicode="true" Nullable="true" />
+  </EntityType>
+  <EntityType Name="Fatura">
+    <Key>
+      <PropertyRef Name="FaturaID" />
+    </Key>
+    <Property Name="FaturaID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="OdemeID" Type="Int32" Nullable="false" />
+    <Property Name="FaturaNo" Type="String" MaxLength="50" FixedLength="false" Unicode="true" Nullable="false" />
+    <Property Name="FaturaTarihi" Type="DateTime" Nullable="false" Precision="3" />
+    <Property Name="ToplamTutar" Type="Decimal" Precision="10" Scale="2" Nullable="false" />
+    <NavigationProperty Name="Odeme" Relationship="Self.FK_Fatura_Odeme" FromRole="Fatura" ToRole="Odeme" />
+    <NavigationProperty Name="FaturaDetay" Relationship="Self.FK_FaturaDetay_Fatura" FromRole="Fatura" ToRole="FaturaDetay" />
+  </EntityType>
+  <EntityType Name="FaturaDetay">
+    <Key>
+      <PropertyRef Name="FaturaDetayID" />
+    </Key>
+    <Property Name="FaturaDetayID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="FaturaID" Type="Int32" Nullable="false" />
+    <Property Name="BiletID" Type="Int32" Nullable="false" />
+    <NavigationProperty Name="Bilet" Relationship="Self.FK_FaturaDetay_Bilet" FromRole="FaturaDetay" ToRole="Bilet" />
+    <NavigationProperty Name="Fatura" Relationship="Self.FK_FaturaDetay_Fatura" FromRole="FaturaDetay" ToRole="Fatura" />
+  </EntityType>
+  <EntityType Name="Firma">
+    <Key>
+      <PropertyRef Name="FirmaID" />
+    </Key>
+    <Property Name="FirmaID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="FirmaAdi" Type="String" MaxLength="100" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="BankaHesapNo" Type="String" MaxLength="26" FixedLength="true" Unicode="false" Nullable="false" />
+    <NavigationProperty Name="FirmaPersonel" Relationship="Self.FK_FirmaPersonel_Firma" FromRole="Firma" ToRole="FirmaPersonel" />
+    <NavigationProperty Name="Otobus" Relationship="Self.FK_Otobus_Firma" FromRole="Firma" ToRole="Otobus" />
+    <Property Name="Sil" Type="Boolean" />
+  </EntityType>
+  <EntityType Name="FirmaPersonel">
+    <Key>
+      <PropertyRef Name="PersonelID" />
+    </Key>
+    <Property Name="PersonelID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="FirmaID" Type="Int32" Nullable="false" />
+    <Property Name="KullaniciID" Type="Int32" Nullable="false" />
+    <Property Name="YetkiTipi" Type="Byte" Nullable="false" />
+    <Property Name="Maas" Type="Decimal" Precision="18" Scale="2" Nullable="false" />
+    <Property Name="AktifMi" Type="Boolean" Nullable="false" />
+    <NavigationProperty Name="Firma" Relationship="Self.FK_FirmaPersonel_Firma" FromRole="FirmaPersonel" ToRole="Firma" />
+    <NavigationProperty Name="Kullanici" Relationship="Self.FK_FirmaPersonel_Kullanici" FromRole="FirmaPersonel" ToRole="Kullanici" />
+    <NavigationProperty Name="PersonelHarcama" Relationship="Self.FK_PersonelHarcama_FirmaPersonel" FromRole="FirmaPersonel" ToRole="PersonelHarcama" />
+  </EntityType>
+  <EntityType Name="Guzergah">
+    <Key>
+      <PropertyRef Name="GuzergahID" />
+    </Key>
+    <Property Name="GuzergahID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="GuzergahAdi" Type="String" MaxLength="120" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="MesafeKm" Type="Int32" Nullable="false" />
+    <Property Name="SureSaat" Type="Decimal" Precision="5" Scale="2" Nullable="false" />
+    <Property Name="AktifMi" Type="Boolean" Nullable="false" />
+    <NavigationProperty Name="GuzergahSehirleri" Relationship="Self.FK__GuzergahS__Guzer__4D94879B" FromRole="Guzergah" ToRole="GuzergahSehirleri" />
+    <NavigationProperty Name="Sefer" Relationship="Self.FK__Sefer__GuzergahI__5629CD9C" FromRole="Guzergah" ToRole="Sefer" />
+  </EntityType>
+  <EntityType Name="GuzergahSehirleri">
+    <Key>
+      <PropertyRef Name="GuzergahID" />
+      <PropertyRef Name="SehirID" />
+    </Key>
+    <Property Name="GuzergahID" Type="Int32" Nullable="false" />
+    <Property Name="SehirID" Type="Int32" Nullable="false" />
+    <Property Name="SiraNo" Type="Int32" Nullable="false" />
+    <NavigationProperty Name="Guzergah" Relationship="Self.FK__GuzergahS__Guzer__4D94879B" FromRole="GuzergahSehirleri" ToRole="Guzergah" />
+    <NavigationProperty Name="Sehirler" Relationship="Self.FK__GuzergahS__Sehir__4E88ABD4" FromRole="GuzergahSehirleri" ToRole="Sehirler" />
+  </EntityType>
+  <EntityType Name="Kullanici">
+    <Key>
+      <PropertyRef Name="KullaniciID" />
+    </Key>
+    <Property Name="KullaniciID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="Ad" Type="String" MaxLength="50" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="Soyad" Type="String" MaxLength="50" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="Telefon" Type="String" MaxLength="11" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="Email" Type="String" MaxLength="50" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="KullaniciAdi" Type="String" MaxLength="50" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="Sifre" Type="String" MaxLength="50" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="Sil" Type="Boolean" />
+    <NavigationProperty Name="FirmaPersonel" Relationship="Self.FK_FirmaPersonel_Kullanici" FromRole="Kullanici" ToRole="FirmaPersonel" />
+    <NavigationProperty Name="Admin" Relationship="BuSeferModel.FK__Admin__Kullanici__59C55456" FromRole="Kullanici" ToRole="Admin" />
+  </EntityType>
+  <EntityType Name="Odeme">
+    <Key>
+      <PropertyRef Name="OdemeID" />
+    </Key>
+    <Property Name="OdemeID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="BiletID" Type="Int32" Nullable="false" />
+    <Property Name="OdemeTipi" Type="String" MaxLength="20" FixedLength="false" Unicode="true" Nullable="false" />
+    <Property Name="OdemeTarihi" Type="DateTime" Nullable="false" Precision="3" />
+    <Property Name="OdemeTutari" Type="Decimal" Precision="10" Scale="2" Nullable="false" />
+    <Property Name="OdemeYapanID" Type="Int32" Nullable="false" />
+    <Property Name="OdemeYapanTip" Type="String" MaxLength="10" FixedLength="false" Unicode="true" Nullable="false" />
+    <NavigationProperty Name="Bilet" Relationship="Self.FK_Odeme_Bilet" FromRole="Odeme" ToRole="Bilet" />
+    <NavigationProperty Name="Fatura" Relationship="Self.FK_Fatura_Odeme" FromRole="Odeme" ToRole="Fatura" />
+  </EntityType>
+  <EntityType Name="Otobus">
+    <Key>
+      <PropertyRef Name="OtobusID" />
+    </Key>
+    <Property Name="OtobusID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="FirmaID" Type="Int32" Nullable="false" />
+    <Property Name="ModelID" Type="Int32" Nullable="false" />
+    <Property Name="Plaka" Type="String" MaxLength="20" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="OtobusDurumu" Type="Byte" Nullable="false" />
+    <NavigationProperty Name="Firma" Relationship="Self.FK_Otobus_Firma" FromRole="Otobus" ToRole="Firma" />
+    <NavigationProperty Name="Sefer" Relationship="Self.FK__Sefer__OtobusID__5535A963" FromRole="Otobus" ToRole="Sefer" />
+    <NavigationProperty Name="OtobusModel" Relationship="Self.FK_Otobus_Model" FromRole="Otobus" ToRole="OtobusModel" />
+    <Property Name="Sil" Type="Boolean" />
+  </EntityType>
+  <EntityType Name="OtobusModel">
+    <Key>
+      <PropertyRef Name="ModelID" />
+    </Key>
+    <Property Name="ModelID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="ModelAdi" Type="String" MaxLength="100" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="Marka" Type="String" MaxLength="100" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="KoltukSayisi" Type="Int32" Nullable="false" />
+    <Property Name="KoltukDuzeni" Type="String" MaxLength="10" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="Tv" Type="Boolean" Nullable="false" />
+    <Property Name="SarjTipi" Type="String" MaxLength="30" FixedLength="false" Unicode="false" Nullable="false" />
+    <Property Name="Internet" Type="Boolean" Nullable="false" />
+    <Property Name="Klima" Type="Boolean" Nullable="false" />
+    <NavigationProperty Name="Otobus" Relationship="Self.FK_Otobus_Model" FromRole="OtobusModel" ToRole="Otobus" />
+  </EntityType>
+  <EntityType Name="PersonelHarcama">
+    <Key>
+      <PropertyRef Name="HarcamaID" />
+    </Key>
+    <Property Name="HarcamaID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="FirmaPersonelID" Type="Int32" Nullable="false" />
+    <Property Name="HarcamaTuru" Type="String" MaxLength="100" FixedLength="false" Unicode="true" Nullable="false" />
+    <Property Name="Tutar" Type="Decimal" Precision="10" Scale="2" Nullable="false" />
+    <Property Name="Aciklama" Type="String" MaxLength="200" FixedLength="false" Unicode="true" Nullable="false" />
+    <Property Name="HarcamaTipi" Type="Boolean" Nullable="false" />
+    <Property Name="OtobusID" Type="Int32" Nullable="true" />
+    <Property Name="Tarih" Type="DateTime" Nullable="false" Precision="3" />
+    <NavigationProperty Name="FirmaPersonel" Relationship="Self.FK_PersonelHarcama_FirmaPersonel" FromRole="PersonelHarcama" ToRole="FirmaPersonel" />
+  </EntityType>
+  <EntityType Name="Sefer">
+    <Key>
+      <PropertyRef Name="SeferID" />
+    </Key>
+    <Property Name="SeferID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="OtobusID" Type="Int32" Nullable="false" />
+    <Property Name="GuzergahID" Type="Int32" Nullable="false" />
+    <Property Name="KalkisYeriID" Type="Int32" Nullable="false" />
+    <Property Name="VarisYeriID" Type="Int32" Nullable="false" />
+    <Property Name="KalkisZamani" Type="Time" Nullable="false" Precision="7" />
+    <Property Name="BaslangicTarihi" Type="DateTime" Nullable="false" Precision="0" />
+    <Property Name="PeriyotGun" Type="Byte" Nullable="false" />
+    <Property Name="PeriyotSuresi" Type="Int32" Nullable="false" />
+    <Property Name="SeferOlusturulduMu" Type="Boolean" Nullable="false" />
+    <NavigationProperty Name="Bilet" Relationship="Self.FK_Bilet_Sefer" FromRole="Sefer" ToRole="Bilet" />
+    <NavigationProperty Name="Guzergah" Relationship="Self.FK__Sefer__GuzergahI__5629CD9C" FromRole="Sefer" ToRole="Guzergah" />
+    <NavigationProperty Name="Otobus" Relationship="Self.FK__Sefer__OtobusID__5535A963" FromRole="Sefer" ToRole="Otobus" />
+    <NavigationProperty Name="Sehirler" Relationship="Self.FK__Sefer__KalkisYer__571DF1D5" FromRole="Sefer" ToRole="Sehirler" />
+    <NavigationProperty Name="Sehirler1" Relationship="Self.FK__Sefer__VarisYeri__5812160E" FromRole="Sefer" ToRole="Sehirler" />
+  </EntityType>
+  <EntityType Name="SehirFiyat">
+    <Key>
+      <PropertyRef Name="SehirFiyatID" />
+    </Key>
+    <Property Name="SehirFiyatID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="BaslangicSehirID" Type="Int32" Nullable="false" />
+    <Property Name="VarisSehirID" Type="Int32" Nullable="false" />
+    <Property Name="Fiyat" Type="Decimal" Precision="10" Scale="2" Nullable="false" />
+    <Property Name="BaslangicTarihi" Type="DateTime" Nullable="false" Precision="3" />
+    <Property Name="BitisTarihi" Type="DateTime" Nullable="false" Precision="3" />
+    <NavigationProperty Name="Sehirler" Relationship="Self.FK_SehirFiyat_BaslangicSehir" FromRole="SehirFiyat" ToRole="Sehirler" />
+    <NavigationProperty Name="Sehirler1" Relationship="Self.FK_SehirFiyat_VarisSehir" FromRole="SehirFiyat" ToRole="Sehirler" />
+  </EntityType>
+  <EntityType Name="Sehirler">
+    <Key>
+      <PropertyRef Name="SehirID" />
+    </Key>
+    <Property Name="SehirID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="Sehir" Type="String" MaxLength="25" FixedLength="false" Unicode="false" Nullable="false" />
+    <NavigationProperty Name="Bilet" Relationship="Self.FK_Bilet_BaslangicSehir" FromRole="Sehirler" ToRole="Bilet" />
+    <NavigationProperty Name="Bilet1" Relationship="Self.FK_Bilet_VarisSehir" FromRole="Sehirler" ToRole="Bilet" />
+    <NavigationProperty Name="GuzergahSehirleri" Relationship="Self.FK__GuzergahS__Sehir__4E88ABD4" FromRole="Sehirler" ToRole="GuzergahSehirleri" />
+    <NavigationProperty Name="Sefer" Relationship="Self.FK__Sefer__KalkisYer__571DF1D5" FromRole="Sehirler" ToRole="Sefer" />
+    <NavigationProperty Name="Sefer1" Relationship="Self.FK__Sefer__VarisYeri__5812160E" FromRole="Sehirler" ToRole="Sefer" />
+    <NavigationProperty Name="SehirFiyat" Relationship="Self.FK_SehirFiyat_BaslangicSehir" FromRole="Sehirler" ToRole="SehirFiyat" />
+    <NavigationProperty Name="SehirFiyat1" Relationship="Self.FK_SehirFiyat_VarisSehir" FromRole="Sehirler" ToRole="SehirFiyat" />
+  </EntityType>
+  <EntityType Name="Yolcu">
+    <Key>
+      <PropertyRef Name="YolcuID" />
+    </Key>
+    <Property Name="YolcuID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="Ad" Type="String" MaxLength="50" FixedLength="false" Unicode="true" Nullable="false" />
+    <Property Name="Soyad" Type="String" MaxLength="50" FixedLength="false" Unicode="true" Nullable="false" />
+    <Property Name="TCNo" Type="String" MaxLength="11" FixedLength="true" Unicode="false" Nullable="false" />
+    <Property Name="Telefon" Type="String" MaxLength="11" FixedLength="true" Unicode="false" Nullable="false" />
+    <Property Name="Cinsiyet" Type="String" MaxLength="1" FixedLength="true" Unicode="false" Nullable="false" />
+    <NavigationProperty Name="Bilet" Relationship="Self.FK_Bilet_Yolcu" FromRole="Yolcu" ToRole="Bilet" />
+  </EntityType>
+  <Association Name="FK_Bilet_BaslangicSehir">
+    <End Role="Sehirler" Type="Self.Sehirler" Multiplicity="1" />
+    <End Role="Bilet" Type="Self.Bilet" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Sehirler">
+        <PropertyRef Name="SehirID" />
+      </Principal>
+      <Dependent Role="Bilet">
+        <PropertyRef Name="BaslangicSehirID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_Bilet_Sefer">
+    <End Role="Sefer" Type="Self.Sefer" Multiplicity="1" />
+    <End Role="Bilet" Type="Self.Bilet" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Sefer">
+        <PropertyRef Name="SeferID" />
+      </Principal>
+      <Dependent Role="Bilet">
+        <PropertyRef Name="SeferID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_Bilet_VarisSehir">
+    <End Role="Sehirler" Type="Self.Sehirler" Multiplicity="1" />
+    <End Role="Bilet" Type="Self.Bilet" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Sehirler">
+        <PropertyRef Name="SehirID" />
+      </Principal>
+      <Dependent Role="Bilet">
+        <PropertyRef Name="VarisSehirID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_Bilet_Yolcu">
+    <End Role="Yolcu" Type="Self.Yolcu" Multiplicity="1" />
+    <End Role="Bilet" Type="Self.Bilet" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Yolcu">
+        <PropertyRef Name="YolcuID" />
+      </Principal>
+      <Dependent Role="Bilet">
+        <PropertyRef Name="YolcuID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_FaturaDetay_Bilet">
+    <End Role="Bilet" Type="Self.Bilet" Multiplicity="1" />
+    <End Role="FaturaDetay" Type="Self.FaturaDetay" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Bilet">
+        <PropertyRef Name="BiletID" />
+      </Principal>
+      <Dependent Role="FaturaDetay">
+        <PropertyRef Name="BiletID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_Odeme_Bilet">
+    <End Role="Bilet" Type="Self.Bilet" Multiplicity="1" />
+    <End Role="Odeme" Type="Self.Odeme" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Bilet">
+        <PropertyRef Name="BiletID" />
+      </Principal>
+      <Dependent Role="Odeme">
+        <PropertyRef Name="BiletID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_Fatura_Odeme">
+    <End Role="Odeme" Type="Self.Odeme" Multiplicity="1" />
+    <End Role="Fatura" Type="Self.Fatura" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Odeme">
+        <PropertyRef Name="OdemeID" />
+      </Principal>
+      <Dependent Role="Fatura">
+        <PropertyRef Name="OdemeID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_FaturaDetay_Fatura">
+    <End Role="Fatura" Type="Self.Fatura" Multiplicity="1" />
+    <End Role="FaturaDetay" Type="Self.FaturaDetay" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Fatura">
+        <PropertyRef Name="FaturaID" />
+      </Principal>
+      <Dependent Role="FaturaDetay">
+        <PropertyRef Name="FaturaID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_FirmaPersonel_Firma">
+    <End Role="Firma" Type="Self.Firma" Multiplicity="1" />
+    <End Role="FirmaPersonel" Type="Self.FirmaPersonel" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Firma">
+        <PropertyRef Name="FirmaID" />
+      </Principal>
+      <Dependent Role="FirmaPersonel">
+        <PropertyRef Name="FirmaID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_Otobus_Firma">
+    <End Role="Firma" Type="Self.Firma" Multiplicity="1" />
+    <End Role="Otobus" Type="Self.Otobus" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Firma">
+        <PropertyRef Name="FirmaID" />
+      </Principal>
+      <Dependent Role="Otobus">
+        <PropertyRef Name="FirmaID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_FirmaPersonel_Kullanici">
+    <End Role="Kullanici" Type="Self.Kullanici" Multiplicity="1" />
+    <End Role="FirmaPersonel" Type="Self.FirmaPersonel" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Kullanici">
+        <PropertyRef Name="KullaniciID" />
+      </Principal>
+      <Dependent Role="FirmaPersonel">
+        <PropertyRef Name="KullaniciID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_PersonelHarcama_FirmaPersonel">
+    <End Role="FirmaPersonel" Type="Self.FirmaPersonel" Multiplicity="1" />
+    <End Role="PersonelHarcama" Type="Self.PersonelHarcama" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="FirmaPersonel">
+        <PropertyRef Name="PersonelID" />
+      </Principal>
+      <Dependent Role="PersonelHarcama">
+        <PropertyRef Name="FirmaPersonelID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK__GuzergahS__Guzer__4D94879B">
+    <End Role="Guzergah" Type="Self.Guzergah" Multiplicity="1" />
+    <End Role="GuzergahSehirleri" Type="Self.GuzergahSehirleri" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Guzergah">
+        <PropertyRef Name="GuzergahID" />
+      </Principal>
+      <Dependent Role="GuzergahSehirleri">
+        <PropertyRef Name="GuzergahID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK__Sefer__GuzergahI__5629CD9C">
+    <End Role="Guzergah" Type="Self.Guzergah" Multiplicity="1" />
+    <End Role="Sefer" Type="Self.Sefer" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Guzergah">
+        <PropertyRef Name="GuzergahID" />
+      </Principal>
+      <Dependent Role="Sefer">
+        <PropertyRef Name="GuzergahID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK__GuzergahS__Sehir__4E88ABD4">
+    <End Role="Sehirler" Type="Self.Sehirler" Multiplicity="1" />
+    <End Role="GuzergahSehirleri" Type="Self.GuzergahSehirleri" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Sehirler">
+        <PropertyRef Name="SehirID" />
+      </Principal>
+      <Dependent Role="GuzergahSehirleri">
+        <PropertyRef Name="SehirID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK__Sefer__OtobusID__5535A963">
+    <End Role="Otobus" Type="Self.Otobus" Multiplicity="1" />
+    <End Role="Sefer" Type="Self.Sefer" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Otobus">
+        <PropertyRef Name="OtobusID" />
+      </Principal>
+      <Dependent Role="Sefer">
+        <PropertyRef Name="OtobusID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_Otobus_Model">
+    <End Role="OtobusModel" Type="Self.OtobusModel" Multiplicity="1" />
+    <End Role="Otobus" Type="Self.Otobus" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="OtobusModel">
+        <PropertyRef Name="ModelID" />
+      </Principal>
+      <Dependent Role="Otobus">
+        <PropertyRef Name="ModelID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK__Sefer__KalkisYer__571DF1D5">
+    <End Role="Sehirler" Type="Self.Sehirler" Multiplicity="1" />
+    <End Role="Sefer" Type="Self.Sefer" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Sehirler">
+        <PropertyRef Name="SehirID" />
+      </Principal>
+      <Dependent Role="Sefer">
+        <PropertyRef Name="KalkisYeriID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK__Sefer__VarisYeri__5812160E">
+    <End Role="Sehirler" Type="Self.Sehirler" Multiplicity="1" />
+    <End Role="Sefer" Type="Self.Sefer" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Sehirler">
+        <PropertyRef Name="SehirID" />
+      </Principal>
+      <Dependent Role="Sefer">
+        <PropertyRef Name="VarisYeriID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_SehirFiyat_BaslangicSehir">
+    <End Role="Sehirler" Type="Self.Sehirler" Multiplicity="1" />
+    <End Role="SehirFiyat" Type="Self.SehirFiyat" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Sehirler">
+        <PropertyRef Name="SehirID" />
+      </Principal>
+      <Dependent Role="SehirFiyat">
+        <PropertyRef Name="BaslangicSehirID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <Association Name="FK_SehirFiyat_VarisSehir">
+    <End Role="Sehirler" Type="Self.Sehirler" Multiplicity="1" />
+    <End Role="SehirFiyat" Type="Self.SehirFiyat" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Sehirler">
+        <PropertyRef Name="SehirID" />
+      </Principal>
+      <Dependent Role="SehirFiyat">
+        <PropertyRef Name="VarisSehirID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <EntityContainer Name="BuSeferEntities" annotation:LazyLoadingEnabled="true">
+    <EntitySet Name="Bilet" EntityType="Self.Bilet" />
+    <EntitySet Name="Fatura" EntityType="Self.Fatura" />
+    <EntitySet Name="FaturaDetay" EntityType="Self.FaturaDetay" />
+    <EntitySet Name="Firma" EntityType="Self.Firma" />
+    <EntitySet Name="FirmaPersonel" EntityType="Self.FirmaPersonel" />
+    <EntitySet Name="Guzergah" EntityType="Self.Guzergah" />
+    <EntitySet Name="GuzergahSehirleri" EntityType="Self.GuzergahSehirleri" />
+    <EntitySet Name="Kullanici" EntityType="Self.Kullanici" />
+    <EntitySet Name="Odeme" EntityType="Self.Odeme" />
+    <EntitySet Name="Otobus" EntityType="Self.Otobus" />
+    <EntitySet Name="OtobusModel" EntityType="Self.OtobusModel" />
+    <EntitySet Name="PersonelHarcama" EntityType="Self.PersonelHarcama" />
+    <EntitySet Name="Sefer" EntityType="Self.Sefer" />
+    <EntitySet Name="SehirFiyat" EntityType="Self.SehirFiyat" />
+    <EntitySet Name="Sehirler" EntityType="Self.Sehirler" />
+    <EntitySet Name="Yolcu" EntityType="Self.Yolcu" />
+    <AssociationSet Name="FK_Bilet_BaslangicSehir" Association="Self.FK_Bilet_BaslangicSehir">
+      <End Role="Sehirler" EntitySet="Sehirler" />
+      <End Role="Bilet" EntitySet="Bilet" />
+    </AssociationSet>
+    <AssociationSet Name="FK_Bilet_Sefer" Association="Self.FK_Bilet_Sefer">
+      <End Role="Sefer" EntitySet="Sefer" />
+      <End Role="Bilet" EntitySet="Bilet" />
+    </AssociationSet>
+    <AssociationSet Name="FK_Bilet_VarisSehir" Association="Self.FK_Bilet_VarisSehir">
+      <End Role="Sehirler" EntitySet="Sehirler" />
+      <End Role="Bilet" EntitySet="Bilet" />
+    </AssociationSet>
+    <AssociationSet Name="FK_Bilet_Yolcu" Association="Self.FK_Bilet_Yolcu">
+      <End Role="Yolcu" EntitySet="Yolcu" />
+      <End Role="Bilet" EntitySet="Bilet" />
+    </AssociationSet>
+    <AssociationSet Name="FK_FaturaDetay_Bilet" Association="Self.FK_FaturaDetay_Bilet">
+      <End Role="Bilet" EntitySet="Bilet" />
+      <End Role="FaturaDetay" EntitySet="FaturaDetay" />
+    </AssociationSet>
+    <AssociationSet Name="FK_Odeme_Bilet" Association="Self.FK_Odeme_Bilet">
+      <End Role="Bilet" EntitySet="Bilet" />
+      <End Role="Odeme" EntitySet="Odeme" />
+    </AssociationSet>
+    <AssociationSet Name="FK_Fatura_Odeme" Association="Self.FK_Fatura_Odeme">
+      <End Role="Odeme" EntitySet="Odeme" />
+      <End Role="Fatura" EntitySet="Fatura" />
+    </AssociationSet>
+    <AssociationSet Name="FK_FaturaDetay_Fatura" Association="Self.FK_FaturaDetay_Fatura">
+      <End Role="Fatura" EntitySet="Fatura" />
+      <End Role="FaturaDetay" EntitySet="FaturaDetay" />
+    </AssociationSet>
+    <AssociationSet Name="FK_FirmaPersonel_Firma" Association="Self.FK_FirmaPersonel_Firma">
+      <End Role="Firma" EntitySet="Firma" />
+      <End Role="FirmaPersonel" EntitySet="FirmaPersonel" />
+    </AssociationSet>
+    <AssociationSet Name="FK_Otobus_Firma" Association="Self.FK_Otobus_Firma">
+      <End Role="Firma" EntitySet="Firma" />
+      <End Role="Otobus" EntitySet="Otobus" />
+    </AssociationSet>
+    <AssociationSet Name="FK_FirmaPersonel_Kullanici" Association="Self.FK_FirmaPersonel_Kullanici">
+      <End Role="Kullanici" EntitySet="Kullanici" />
+      <End Role="FirmaPersonel" EntitySet="FirmaPersonel" />
+    </AssociationSet>
+    <AssociationSet Name="FK_PersonelHarcama_FirmaPersonel" Association="Self.FK_PersonelHarcama_FirmaPersonel">
+      <End Role="FirmaPersonel" EntitySet="FirmaPersonel" />
+      <End Role="PersonelHarcama" EntitySet="PersonelHarcama" />
+    </AssociationSet>
+    <AssociationSet Name="FK__GuzergahS__Guzer__4D94879B" Association="Self.FK__GuzergahS__Guzer__4D94879B">
+      <End Role="Guzergah" EntitySet="Guzergah" />
+      <End Role="GuzergahSehirleri" EntitySet="GuzergahSehirleri" />
+    </AssociationSet>
+    <AssociationSet Name="FK__Sefer__GuzergahI__5629CD9C" Association="Self.FK__Sefer__GuzergahI__5629CD9C">
+      <End Role="Guzergah" EntitySet="Guzergah" />
+      <End Role="Sefer" EntitySet="Sefer" />
+    </AssociationSet>
+    <AssociationSet Name="FK__GuzergahS__Sehir__4E88ABD4" Association="Self.FK__GuzergahS__Sehir__4E88ABD4">
+      <End Role="Sehirler" EntitySet="Sehirler" />
+      <End Role="GuzergahSehirleri" EntitySet="GuzergahSehirleri" />
+    </AssociationSet>
+    <AssociationSet Name="FK__Sefer__OtobusID__5535A963" Association="Self.FK__Sefer__OtobusID__5535A963">
+      <End Role="Otobus" EntitySet="Otobus" />
+      <End Role="Sefer" EntitySet="Sefer" />
+    </AssociationSet>
+    <AssociationSet Name="FK_Otobus_Model" Association="Self.FK_Otobus_Model">
+      <End Role="OtobusModel" EntitySet="OtobusModel" />
+      <End Role="Otobus" EntitySet="Otobus" />
+    </AssociationSet>
+    <AssociationSet Name="FK__Sefer__KalkisYer__571DF1D5" Association="Self.FK__Sefer__KalkisYer__571DF1D5">
+      <End Role="Sehirler" EntitySet="Sehirler" />
+      <End Role="Sefer" EntitySet="Sefer" />
+    </AssociationSet>
+    <AssociationSet Name="FK__Sefer__VarisYeri__5812160E" Association="Self.FK__Sefer__VarisYeri__5812160E">
+      <End Role="Sehirler" EntitySet="Sehirler" />
+      <End Role="Sefer" EntitySet="Sefer" />
+    </AssociationSet>
+    <AssociationSet Name="FK_SehirFiyat_BaslangicSehir" Association="Self.FK_SehirFiyat_BaslangicSehir">
+      <End Role="Sehirler" EntitySet="Sehirler" />
+      <End Role="SehirFiyat" EntitySet="SehirFiyat" />
+    </AssociationSet>
+    <AssociationSet Name="FK_SehirFiyat_VarisSehir" Association="Self.FK_SehirFiyat_VarisSehir">
+      <End Role="Sehirler" EntitySet="Sehirler" />
+      <End Role="SehirFiyat" EntitySet="SehirFiyat" />
+    </AssociationSet>
+    <FunctionImport Name="FirmaGuncelle">
+      <Parameter Name="FirmaID" Mode="In" Type="Int32" />
+      <Parameter Name="FirmaAdi" Mode="In" Type="String" />
+      <Parameter Name="BankaHesapNo" Mode="In" Type="String" />
+    </FunctionImport>
+    <FunctionImport Name="OtobusBilgileriGetir" ReturnType="Collection(BuSeferModel.OtobusBilgileriGetir_Result)" />
+    <FunctionImport Name="SeferListesiGoruntule" ReturnType="Collection(BuSeferModel.SeferListesiGoruntule_Result)" />
+    <FunctionImport Name="GuzergahBilgi" ReturnType="Collection(BuSeferModel.GuzergahBilgi_Result)" />
+    <FunctionImport Name="GuzergahSehirSirasi" ReturnType="Collection(BuSeferModel.GuzergahSehirSirasi_Result)">
+      <Parameter Name="GuzergahID" Mode="In" Type="Int32" />
+    </FunctionImport>
+    <FunctionImport Name="SehirFiyat_Listele" ReturnType="Collection(BuSeferModel.SehirFiyat_Listele_Result)" />
+    <FunctionImport Name="SehirFiyat_Ekle">
+      <Parameter Name="BaslangicSehirID" Mode="In" Type="Int32" />
+      <Parameter Name="VarisSehirID" Mode="In" Type="Int32" />
+      <Parameter Name="Fiyat" Mode="In" Type="Decimal" />
+      <Parameter Name="BaslangicTarihi" Mode="In" Type="DateTime" />
+      <Parameter Name="BitisTarihi" Mode="In" Type="DateTime" />
+    </FunctionImport>
+    <FunctionImport Name="FirmaBilgiOzeti" ReturnType="Collection(BuSeferModel.FirmaBilgiOzeti_Result)" />
+    <FunctionImport Name="PersonelGoruntule" ReturnType="Collection(BuSeferModel.PersonelGoruntule_Result)">
+      <Parameter Name="FirmaID" Mode="In" Type="Int32" />
+    </FunctionImport>
+    <FunctionImport Name="HarcamaListele" ReturnType="Collection(BuSeferModel.HarcamaListele_Result)" />
+    <FunctionImport Name="HarcamaListele1" ReturnType="Collection(BuSeferModel.HarcamaListele1_Result)" />
+    <FunctionImport Name="PersonelHarcamalariListele" ReturnType="Collection(BuSeferModel.PersonelHarcamalariListele_Result)" />
+    <FunctionImport Name="BiletBilgileriListele" ReturnType="Collection(BuSeferModel.BiletBilgileriListele_Result)" />
+    <FunctionImport Name="BiletBilgileri" ReturnType="Collection(BuSeferModel.BiletBilgileri_Result)" />
+    <FunctionImport Name="BiletDetayListele" ReturnType="Collection(BuSeferModel.BiletDetayListele_Result)" />
+    <FunctionImport Name="TicketDetailList" ReturnType="Collection(BuSeferModel.TicketDetailList_Result)" />
+    <FunctionImport Name="TicketList" ReturnType="Collection(BuSeferModel.TicketList_Result)" />
+    <FunctionImport Name="BiletBilgileriDetayliListeleme" ReturnType="Collection(BuSeferModel.BiletBilgileriDetayliListeleme_Result)" />
+    <FunctionImport Name="BiletBilgileriDetayliListeleme2" ReturnType="Collection(BuSeferModel.BiletBilgileriDetayliListeleme2_Result)" />
+    <FunctionImport Name="SehirFiyatiHesapla" ReturnType="Collection(Decimal)">
+      <Parameter Name="BaslangicSehirID" Mode="In" Type="Int32" />
+      <Parameter Name="VarisSehirID" Mode="In" Type="Int32" />
+      <Parameter Name="GuzergahID" Mode="In" Type="Int32" />
+    </FunctionImport>
+    <EntitySet Name="Admin" EntityType="BuSeferModel.Admin" />
+    <AssociationSet Name="FK__Admin__Kullanici__59C55456" Association="BuSeferModel.FK__Admin__Kullanici__59C55456">
+      <End Role="Kullanici" EntitySet="Kullanici" />
+      <End Role="Admin" EntitySet="Admin" />
+    </AssociationSet>
+    <FunctionImport Name="PersonelGoruntule2" ReturnType="Collection(BuSeferModel.PersonelGoruntule2_Result)">
+      <Parameter Name="KullaniciID" Mode="In" Type="Int32" />
+    </FunctionImport>
+  </EntityContainer>
+  <ComplexType Name="OtobusBilgileriGetir_Result">
+    <Property Type="Int32" Name="OtobusID" Nullable="false" />
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="String" Name="ModelAdi" Nullable="false" MaxLength="100" />
+    <Property Type="String" Name="Plaka" Nullable="false" MaxLength="20" />
+    <Property Type="Byte" Name="OtobusDurumu" Nullable="false" />
+    <Property Type="String" Name="DurumAciklama" Nullable="false" MaxLength="10" />
+  </ComplexType>
+  <ComplexType Name="SeferListesiGoruntule_Result">
+    <Property Type="Int32" Name="SeferID" Nullable="false" />
+    <Property Type="String" Name="Plaka" Nullable="false" MaxLength="20" />
+    <Property Type="String" Name="GuzergahAdi" Nullable="false" MaxLength="120" />
+    <Property Type="DateTime" Name="BaslangicTarihi" Nullable="false" />
+    <Property Type="Time" Name="KalkisZamani" Nullable="false" />
+    <Property Type="Int32" Name="KoltukSayisi" Nullable="false" />
+    <Property Type="Byte" Name="OtobusDurumu" Nullable="false" />
+    <Property Type="String" Name="OtobusDurumuMetin" Nullable="false" MaxLength="10" />
+  </ComplexType>
+  <ComplexType Name="GuzergahBilgi_Result">
+    <Property Type="Int32" Name="GuzergahID" Nullable="false" />
+    <Property Type="String" Name="GuzergahAdi" Nullable="false" MaxLength="120" />
+    <Property Type="Int32" Name="ToplamSehirSayisi" Nullable="true" />
+  </ComplexType>
+  <ComplexType Name="GuzergahSehirSirasi_Result">
+    <Property Type="Int32" Name="SiraNo" Nullable="false" />
+    <Property Type="String" Name="Sehir" Nullable="false" MaxLength="25" />
+  </ComplexType>
+  <ComplexType Name="SehirFiyat_Listele_Result">
+    <Property Type="Int32" Name="SehirFiyatID" Nullable="false" />
+    <Property Type="Decimal" Name="Fiyat" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="DateTime" Name="BaslangicTarihi" Nullable="false" Precision="23" />
+    <Property Type="DateTime" Name="BitisTarihi" Nullable="false" Precision="23" />
+    <Property Type="String" Name="BaslangicSehirAdi" Nullable="false" MaxLength="25" />
+    <Property Type="String" Name="VarisSehirAdi" Nullable="false" MaxLength="25" />
+  </ComplexType>
+  <ComplexType Name="FirmaBilgiOzeti_Result">
+    <Property Type="Int32" Name="FirmaID" Nullable="false" />
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="String" Name="BankaHesapNo" Nullable="false" MaxLength="26" />
+    <Property Type="Int32" Name="ToplamOtobusSayisi" Nullable="false" />
+    <Property Type="Int32" Name="ToplamPersonelSayisi" Nullable="false" />
+  </ComplexType>
+  <ComplexType Name="PersonelGoruntule_Result">
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="Int32" Name="KullaniciID" Nullable="false" />
+    <Property Type="Int32" Name="FirmaID" Nullable="false" />
+    <Property Type="String" Name="AdSoyad" Nullable="false" MaxLength="101" />
+    <Property Type="String" Name="Telefon" Nullable="false" MaxLength="11" />
+    <Property Type="Byte" Name="YetkiTipi" Nullable="false" />
+    <Property Type="String" Name="YetkiTipiAciklama" Nullable="false" MaxLength="12" />
+    <Property Type="Decimal" Name="Maas" Nullable="false" Precision="18" Scale="2" />
+    <Property Type="Boolean" Name="AktifMi" Nullable="false" />
+  </ComplexType>
+  <ComplexType Name="HarcamaListele_Result">
+    <Property Type="Int32" Name="HarcamaID" Nullable="false" />
+    <Property Type="Int32" Name="PersonelID" Nullable="false" />
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="Int32" Name="PersonelID1" Nullable="false" />
+    <Property Type="String" Name="PersonelAdi" Nullable="false" MaxLength="101" />
+    <Property Type="String" Name="HarcamaTuru" Nullable="false" MaxLength="100" />
+    <Property Type="Decimal" Name="Tutar" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="String" Name="Aciklama" Nullable="false" MaxLength="200" />
+    <Property Type="String" Name="HarcamaTipiText" Nullable="false" MaxLength="7" />
+  </ComplexType>
+  <ComplexType Name="HarcamaListele1_Result">
+    <Property Type="Int32" Name="HarcamaID" Nullable="false" />
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="Int32" Name="PersonelID" Nullable="false" />
+    <Property Type="String" Name="PersonelAdi" Nullable="false" MaxLength="101" />
+    <Property Type="String" Name="HarcamaTuru" Nullable="false" MaxLength="100" />
+    <Property Type="Decimal" Name="Tutar" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="String" Name="Aciklama" Nullable="false" MaxLength="200" />
+    <Property Type="String" Name="HarcamaTipiText" Nullable="false" MaxLength="7" />
+  </ComplexType>
+  <ComplexType Name="PersonelHarcamalariListele_Result">
+    <Property Type="Int32" Name="HarcamaID" Nullable="false" />
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="Int32" Name="PersonelID" Nullable="false" />
+    <Property Type="String" Name="PersonelAdi" Nullable="false" MaxLength="101" />
+    <Property Type="String" Name="HarcamaTuru" Nullable="false" MaxLength="100" />
+    <Property Type="Decimal" Name="Tutar" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="String" Name="Aciklama" Nullable="false" MaxLength="200" />
+    <Property Type="String" Name="HarcamaTipiText" Nullable="false" MaxLength="7" />
+  </ComplexType>
+  <ComplexType Name="BiletBilgileriListele_Result">
+    <Property Type="String" Name="PNR" Nullable="false" MaxLength="9" />
+    <Property Type="Decimal" Name="BiletFiyati" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="String" Name="GuzergahAdi" Nullable="false" MaxLength="120" />
+    <Property Type="String" Name="KalkisSehir" Nullable="false" MaxLength="25" />
+    <Property Type="String" Name="VarisSehir" Nullable="false" MaxLength="25" />
+    <Property Type="DateTime" Name="BaslangicTarihi" Nullable="false" />
+    <Property Type="String" Name="Yolcu" Nullable="false" MaxLength="101" />
+    <Property Type="String" Name="Telefon" Nullable="false" MaxLength="11" />
+    <Property Type="Decimal" Name="BiletFiyati1" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="String" Name="KoltukNo" Nullable="false" MaxLength="10" />
+    <Property Type="String" Name="BiletDurumu" Nullable="false" MaxLength="5" />
+    <Property Type="String" Name="OdemeTipi" Nullable="false" MaxLength="20" />
+  </ComplexType>
+  <ComplexType Name="BiletBilgileri_Result">
+    <Property Type="String" Name="PNR" Nullable="false" MaxLength="9" />
+    <Property Type="Decimal" Name="BiletFiyati" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="String" Name="GuzergahAdi" Nullable="false" MaxLength="120" />
+    <Property Type="String" Name="KalkisSehir" Nullable="false" MaxLength="25" />
+    <Property Type="String" Name="VarisSehir" Nullable="false" MaxLength="25" />
+    <Property Type="DateTime" Name="BaslangicTarihi" Nullable="false" />
+    <Property Type="String" Name="Yolcu" Nullable="false" MaxLength="101" />
+    <Property Type="String" Name="Telefon" Nullable="false" MaxLength="11" />
+    <Property Type="String" Name="KoltukNo" Nullable="false" MaxLength="10" />
+    <Property Type="String" Name="BiletDurumu" Nullable="false" MaxLength="5" />
+    <Property Type="String" Name="OdemeTipi" Nullable="false" MaxLength="20" />
+  </ComplexType>
+  <ComplexType Name="BiletDetayListele_Result">
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="String" Name="Plaka" Nullable="false" MaxLength="20" />
+    <Property Type="String" Name="OdemeTipi" Nullable="false" MaxLength="20" />
+    <Property Type="String" Name="OdemeYapanAdSoyad" Nullable="true" MaxLength="101" />
+    <Property Type="String" Name="OdemeYapanTip" Nullable="false" MaxLength="10" />
+  </ComplexType>
+  <ComplexType Name="TicketDetailList_Result">
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="String" Name="Plaka" Nullable="false" MaxLength="20" />
+    <Property Type="String" Name="OdemeTipi" Nullable="false" MaxLength="20" />
+    <Property Type="String" Name="OdemeYapanAdSoyad" Nullable="true" MaxLength="101" />
+    <Property Type="String" Name="OdemeYapanTip" Nullable="false" MaxLength="10" />
+  </ComplexType>
+  <ComplexType Name="TicketList_Result">
+    <Property Type="String" Name="PNR" Nullable="false" MaxLength="9" />
+    <Property Type="Decimal" Name="BiletFiyati" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="String" Name="GuzergahAdi" Nullable="false" MaxLength="120" />
+    <Property Type="String" Name="KalkisSehir" Nullable="false" MaxLength="25" />
+    <Property Type="String" Name="VarisSehir" Nullable="false" MaxLength="25" />
+    <Property Type="DateTime" Name="BaslangicTarihi" Nullable="false" />
+    <Property Type="String" Name="Yolcu" Nullable="false" MaxLength="101" />
+    <Property Type="String" Name="Telefon" Nullable="false" MaxLength="11" />
+    <Property Type="String" Name="KoltukNo" Nullable="false" MaxLength="10" />
+    <Property Type="Boolean" Name="BiletDurumu" Nullable="false" />
+  </ComplexType>
+  <ComplexType Name="BiletBilgileriDetayliListeleme_Result">
+    <Property Type="Int32" Name="BiletID" Nullable="false" />
+    <Property Type="String" Name="PNR" Nullable="false" MaxLength="9" />
+    <Property Type="String" Name="KoltukNo" Nullable="false" MaxLength="10" />
+    <Property Type="Decimal" Name="BiletFiyati" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="Boolean" Name="BiletDurumu" Nullable="false" />
+    <Property Type="DateTime" Name="AlisTarihi" Nullable="false" Precision="23" />
+    <Property Type="Int32" Name="YolcuID" Nullable="false" />
+    <Property Type="String" Name="Ad" Nullable="false" MaxLength="50" />
+    <Property Type="String" Name="Soyad" Nullable="false" MaxLength="50" />
+    <Property Type="String" Name="TCNo" Nullable="false" MaxLength="11" />
+    <Property Type="String" Name="Telefon" Nullable="false" MaxLength="11" />
+    <Property Type="Int32" Name="SeferID" Nullable="false" />
+    <Property Type="DateTime" Name="BaslangicTarihi" Nullable="false" />
+    <Property Type="Time" Name="KalkisZamani" Nullable="false" />
+    <Property Type="Int32" Name="OtobusID" Nullable="false" />
+    <Property Type="String" Name="Plaka" Nullable="false" MaxLength="20" />
+    <Property Type="String" Name="ModelAdi" Nullable="false" MaxLength="100" />
+    <Property Type="Int32" Name="GuzergahID" Nullable="false" />
+    <Property Type="String" Name="GuzergahAdi" Nullable="false" MaxLength="120" />
+    <Property Type="String" Name="BaslangicSehir" Nullable="false" MaxLength="25" />
+    <Property Type="String" Name="VarisSehir" Nullable="false" MaxLength="25" />
+  </ComplexType>
+  <ComplexType Name="BiletBilgileriDetayliListeleme2_Result">
+    <Property Type="Int32" Name="BiletID" Nullable="false" />
+    <Property Type="String" Name="PNR" Nullable="false" MaxLength="9" />
+    <Property Type="String" Name="KoltukNo" Nullable="false" MaxLength="10" />
+    <Property Type="Decimal" Name="BiletFiyati" Nullable="false" Precision="10" Scale="2" />
+    <Property Type="Boolean" Name="BiletDurumu" Nullable="false" />
+    <Property Type="DateTime" Name="AlisTarihi" Nullable="false" Precision="23" />
+    <Property Type="Int32" Name="YolcuID" Nullable="false" />
+    <Property Type="String" Name="Ad" Nullable="false" MaxLength="50" />
+    <Property Type="String" Name="Soyad" Nullable="false" MaxLength="50" />
+    <Property Type="String" Name="TC" Nullable="false" MaxLength="11" />
+    <Property Type="String" Name="Telefon" Nullable="false" MaxLength="11" />
+    <Property Type="Int32" Name="SeferID" Nullable="false" />
+    <Property Type="DateTime" Name="BaslangicTarihi" Nullable="false" />
+    <Property Type="Time" Name="KalkisZamani" Nullable="false" />
+    <Property Type="Int32" Name="OtobusID" Nullable="false" />
+    <Property Type="String" Name="Plaka" Nullable="false" MaxLength="20" />
+    <Property Type="String" Name="ModelAdi" Nullable="false" MaxLength="100" />
+    <Property Type="Int32" Name="GuzergahID" Nullable="false" />
+    <Property Type="String" Name="GuzergahAdi" Nullable="false" MaxLength="120" />
+    <Property Type="Int32" Name="BaslangicSehirID" Nullable="false" />
+    <Property Type="Int32" Name="VarisSehirID" Nullable="false" />
+    <Property Type="String" Name="BaslangicSehir" Nullable="false" MaxLength="25" />
+    <Property Type="String" Name="VarisSehir" Nullable="false" MaxLength="25" />
+  </ComplexType>
+  <EntityType Name="Admin">
+    <Key>
+      <PropertyRef Name="AdminID" />
+    </Key>
+    <Property Name="AdminID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+    <Property Name="KullaniciID" Type="Int32" Nullable="false" />
+    <Property Name="YetkiSeviyesi" Type="String" MaxLength="50" FixedLength="false" Unicode="false" />
+    <NavigationProperty Name="Kullanici" Relationship="BuSeferModel.FK__Admin__Kullanici__59C55456" FromRole="Admin" ToRole="Kullanici" />
+  </EntityType>
+  <Association Name="FK__Admin__Kullanici__59C55456">
+    <End Type="BuSeferModel.Kullanici" Role="Kullanici" Multiplicity="1" />
+    <End Type="BuSeferModel.Admin" Role="Admin" Multiplicity="*" />
+    <ReferentialConstraint>
+      <Principal Role="Kullanici">
+        <PropertyRef Name="KullaniciID" />
+      </Principal>
+      <Dependent Role="Admin">
+        <PropertyRef Name="KullaniciID" />
+      </Dependent>
+    </ReferentialConstraint>
+  </Association>
+  <ComplexType Name="PersonelGoruntule2_Result">
+    <Property Type="String" Name="FirmaAdi" Nullable="false" MaxLength="100" />
+    <Property Type="Int32" Name="KullaniciID" Nullable="false" />
+    <Property Type="Int32" Name="FirmaID" Nullable="false" />
+    <Property Type="String" Name="AdSoyad" Nullable="false" MaxLength="101" />
+    <Property Type="String" Name="Telefon" Nullable="false" MaxLength="11" />
+    <Property Type="Byte" Name="YetkiTipi" Nullable="false" />
+    <Property Type="String" Name="YetkiTipiAciklama" Nullable="false" MaxLength="12" />
+    <Property Type="Decimal" Name="Maas" Nullable="false" Precision="18" Scale="2" />
+    <Property Type="Boolean" Name="AktifMi" Nullable="false" />
+  </ComplexType>
+</Schema>

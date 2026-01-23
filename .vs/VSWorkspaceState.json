@@ -1,0 +1,13 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\BuSefer",
+    "\\BuSefer\\Controllers",
+    "\\BuSefer\\Views",
+    "\\BuSefer\\Views\\Admin",
+    "\\BuSefer\\Views\\Anasayfa",
+    "\\BuSefer\\Views\\Login"
+  ],
+  "SelectedNode": "\\BuSefer\\Views\\Login\\Index.cshtml",
+  "PreviewInSolutionExplorer": false
+}

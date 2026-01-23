@@ -1,0 +1,180 @@
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Şifre Değiştir</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            min-height: 100vh;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            padding: 24px;
+        }
+
+        .box {
+            background-color: #fff;
+            padding: 34px 38px;
+            border-radius: 12px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+            width: min(560px, 96vw);
+        }
+
+        h2 {
+            margin: 0 0 12px 0;
+            text-align: center;
+            color: #222;
+            letter-spacing: -0.2px;
+        }
+
+        .hint {
+            margin: 0 0 22px 0;
+            color: #555;
+            font-size: 14px;
+            text-align: center;
+            line-height: 1.45;
+        }
+
+        .alert {
+            padding: 10px 12px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .alert-error {
+            background: #ffecec;
+            border: 1px solid #ffb4b4;
+            color: #7a1f1f;
+        }
+
+        .alert-success {
+            background: #eafff1;
+            border: 1px solid #8ee0ad;
+            color: #145a2d;
+        }
+
+        .form-group { margin-bottom: 16px; }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 12px;
+            border: 1px solid #cfd3d7;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px 12px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+
+        .btn:hover {
+            background-color: #1d4ed8;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        @@media (max-width: 560px) {
+            .row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .links {
+            margin-top: 18px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .links a {
+            text-decoration: none;
+            color: #2563eb;
+            font-weight: 600;
+        }
+
+        .links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h2>Şifre Değiştir</h2>
+        <p class="hint">
+            Eski şifrenizi doğrulayıp yeni şifrenizi belirleyin.
+            Başarılı olunca giriş sayfasına yönlendirileceksiniz.
+        </p>
+
+        @if (TempData["Basarili"] != null)
+        {
+            <div class="alert alert-success">@TempData["Basarili"]</div>
+        }
+        @if (ViewBag.Hata != null)
+        {
+            <div class="alert alert-error">@ViewBag.Hata</div>
+        }
+
+        <form method="post" action="/Login/SifremiUnuttum">
+            <div class="form-group">
+                <label for="username">Kullanıcı Adı</label>
+                <input type="text" id="username" name="KullaniciAdi" required placeholder="Kullanıcı adınız">
+            </div>
+
+            <div class="form-group">
+                <label for="old">Eski Şifre</label>
+                <input type="password" id="old" name="EskiSifre" required placeholder="Eski şifreniz">
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label for="new">Yeni Şifre</label>
+                    <input type="password" id="new" name="YeniSifre" required placeholder="Yeni şifre" minlength="6">
+                </div>
+                <div class="form-group">
+                    <label for="new2">Yeni Şifre (Tekrar)</label>
+                    <input type="password" id="new2" name="YeniSifreTekrar" required placeholder="Yeni şifre tekrar" minlength="6">
+                </div>
+            </div>
+
+            <button type="submit" class="btn">Şifreyi Güncelle</button>
+        </form>
+
+        <div class="links">
+            <a href="/Login/Index">Giriş sayfasına dön</a>
+            <a href="/Login/KayitOl">Yeni kayıt</a>
+        </div>
+    </div>
+</body>
+</html>
+
+

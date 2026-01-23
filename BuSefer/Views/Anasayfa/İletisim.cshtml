@@ -1,0 +1,138 @@
+﻿
+@{
+    
+    Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+}
+
+
+
+
+<!-- Burayla işim bitti arka sayfa yok onuda eklemen gerek-->
+<div class="hero page-inner"
+     style="
+        position: relative;
+        background-image: url('/util/resimler/otogar.jpg');
+        background-size: cover;
+        background-position: right center;
+        background-repeat: no-repeat;
+        height: 100vh;
+        margin-top: -80px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding-left: 60px;
+        padding-right: 60px;
+        z-index: 1;
+     ">
+    <!-- Opak overlay -->
+    <div style="
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background-color: rgba(0,0,0,0.5);
+        z-index: -1;
+    "></div>
+
+    <div class="container">
+        <div class="row justify-content-center align-items-center">
+            <div class="col-lg-9">
+                <h1 class="display-4 fw-bold" data-aos="fade-up" style="color: #f5f5dc;">
+                    Güvenilir Biletin Adresi
+                </h1>
+                <h2 data-aos="fade-up" style="color: #007bff; font-weight: 700; font-size: 4rem; text-align: right;">
+                    BuSefer Bilet
+                </h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Form ve Konum Kısmı-->
+
+
+<div class="section">
+    <div class="container">
+        <div class="row">
+            <!-- Sol Taraf: İletişim Bilgileri -->
+            <div class="col-lg-4 mb-5 mb-lg-0"
+                 data-aos="fade-up"
+                 data-aos-delay="100">
+                <div class="contact-info">
+                    <div class="address mt-2">
+                        <i class="icon-room"></i>
+                        <h4 class="mb-2">Konum:</h4>
+                        <p>
+                            Esenler Otogarı Ofisi,<br />
+                            İstanbul, Türkiye
+                        </p>
+                    </div>
+
+                    <div class="open-hours mt-4">
+                        <i class="icon-clock-o"></i>
+                        <h4 class="mb-2">Çalışma Saatleri:</h4>
+                        <p>
+                            Pazartesi - Cuma:<br />
+                            10:00 - 17:00
+                        </p>
+                    </div>
+
+                    <div class="email mt-4">
+                        <i class="icon-envelope"></i>
+                        <h4 class="mb-2">E-posta:</h4>
+                        <p>busefer@bilet.com</p>
+                    </div>
+
+                    <div class="phone mt-4">
+                        <i class="icon-phone"></i>
+                        <h4 class="mb-2">Telefon:</h4>
+                        <p>0212 21 21 000</p>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- Sağ Taraf: Şikayet ve İletişim Formu -->
+            <div class="col-lg-8" data-aos="fade-up" data-aos-delay="200">
+                <h2 class="mb-4 text-primary">Şikayet ve İletişim Formu</h2>
+                <form id="contactForm" method="post" action="/iletisim/gonder">
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="name" class="form-label">Adınız Soyadınız</label>
+                            <input type="text" class="form-control" id="name" name="name" placeholder="Adınızı yazınız" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="email" class="form-label">E-posta Adresiniz</label>
+                            <input type="email" class="form-control" id="email" name="email" placeholder="E-posta adresinizi yazınız" required>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label for="phone" class="form-label">Telefon (Opsiyonel)</label>
+                            <input type="tel" class="form-control" id="phone" name="phone" placeholder="Telefon numaranızı yazabilirsiniz">
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label for="subject" class="form-label">Konu</label>
+                            <select class="form-select" id="subject" name="subject" required>
+                                <option value="" selected disabled>Konu seçiniz</option>
+                                <option value="sikayet">Şikayet</option>
+                                <option value="oneri">Öneri</option>
+                                <option value="destek">Destek</option>
+                                <option value="diger">Diğer</option>
+                            </select>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <label for="message" class="form-label">Mesajınız / Şikayetiniz</label>
+                            <textarea class="form-control" id="message" name="message" rows="5" placeholder="Detaylı şikayet veya mesajınızı buraya yazınız" required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary w-100">Gönder</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+

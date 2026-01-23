@@ -1,0 +1,195 @@
+﻿
+@{
+    
+    
+
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yeni Kayıt Ol - BuSefer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            height: 100vh;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+        }
+
+        .register-container {
+            background-color: #fff;
+            padding: 40px 35px;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+            width: 450px;
+            max-width: 90%;
+        }
+
+        .register-container h2 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+            font-size: 24px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 18px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+            flex: 1;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #444;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            box-sizing: border-box;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .register-button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .register-button:hover {
+            transform: translateY(-2px);
+        }
+
+        .login-link {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .login-link a {
+            text-decoration: none;
+            color: #667eea;
+            font-weight: 500;
+        }
+
+        .login-link a:hover {
+            text-decoration: underline;
+        }
+
+        .alert {
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+    </style>
+</head>
+<body>
+    <form class="register-container" method="post" action="/Login/KayitOl">
+        <h2>🚌 BuSefer'e Kayıt Ol</h2>
+
+        @if (ViewBag.Hata != null)
+        {
+            <div class="alert alert-danger">
+                <strong>Hata:</strong> @ViewBag.Hata
+            </div>
+        }
+
+        @if (ViewBag.Basarili != null)
+        {
+            <div class="alert alert-success">
+                <strong>Başarılı!</strong> @ViewBag.Basarili
+            </div>
+        }
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="ad">Ad</label>
+                <input type="text" id="ad" name="Ad" required placeholder="Adınız">
+            </div>
+            <div class="form-group">
+                <label for="soyad">Soyad</label>
+                <input type="text" id="soyad" name="Soyad" required placeholder="Soyadınız">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="telefon">Telefon</label>
+            <input type="tel" id="telefon" name="Telefon" required placeholder="05xx xxx xx xx" maxlength="11">
+        </div>
+
+        <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="Email" required placeholder="ornek@email.com">
+        </div>
+
+        <div class="form-group">
+            <label for="kullaniciAdi">Kullanıcı Adı</label>
+            <input type="text" id="kullaniciAdi" name="KullaniciAdi" required placeholder="Kullanıcı adınız">
+        </div>
+
+        <div class="form-group">
+            <label for="sifre">Şifre</label>
+            <input type="password" id="sifre" name="Sifre" required placeholder="Şifreniz" minlength="6">
+        </div>
+
+        <button type="submit" class="register-button">Kayıt Ol</button>
+
+        <div class="login-link">
+            Zaten hesabınız var mı? <a href="/Login/Index">Giriş Yap</a>
+        </div>
+    </form>
+
+    <script>
+        // Telefon formatı kontrolü
+        document.getElementById('telefon').addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            if (value.length > 11) {
+                value = value.slice(0, 11);
+            }
+            e.target.value = value;
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1302 @@
+﻿
+@{
+    
+    
+    Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+}
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+
+
+        .hero-slider-container {
+            position: relative;
+            width: 100vw;
+            max-width: 100vw;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            margin-top: 0;
+        }
+
+        .hero-img {
+            width: 100vw;
+            max-width: 100vw;
+            height: 500px;
+            object-fit: cover;
+            object-position: center;
+            display: block;
+            margin: 0 auto;
+            background: #000;
+        }
+
+        .search-overlay-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .search-overlay-content {
+            background: rgba(255,255,255,0.92);
+            border-radius: 32px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+            padding: 40px 32px 32px 32px;
+            max-width: 900px;
+            width: 100%;
+            text-align: center;
+            pointer-events: auto;
+        }
+
+        .search-container {
+            background: none;
+            box-shadow: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .form-control {
+            border-radius: 50px !important;
+            border: 2px solid #e2e8f0;
+            padding: 12px 20px;
+            font-size: 16px;
+            height: 50px;
+            transition: all 0.3s ease;
+        }
+
+            .form-control:focus {
+                border-color: #3b82f6;
+                box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            }
+
+        .search-label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .autocomplete-box {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background-color: #fff8e1;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+            max-height: 200px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            margin-top: 2px;
+        }
+
+        .autocomplete-box div {
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background-color: #fff8e1;
+            text-align: left;
+            color: #333;
+            font-weight: 500;
+            font-size: 15px;
+            border-bottom: 1px solid #f0f0f0;
+            position: relative;
+        }
+
+        .autocomplete-box div:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-box div:hover {
+            background-color: #f1f5f9;
+            transform: translateX(5px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .autocomplete-box div:active {
+            background-color: #e2e8f0;
+            transform: translateX(3px);
+        }
+
+        .autocomplete-box div.selected {
+            background-color: #3b82f6;
+            color: white;
+            transform: translateX(5px);
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        }
+
+        .swap-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+        }
+
+            .swap-btn:hover {
+                background: #2563eb;
+                transform: scale(1.1) rotate(180deg);
+            }
+
+        .search-btn {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            font-weight: 600;
+            font-size: 18px;
+            padding: 15px 40px;
+            min-width: 200px;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
+        }
+
+            .search-btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 12px 35px rgba(59, 130, 246, 0.4);
+            }
+
+            .search-btn:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+                transform: none;
+            }
+
+        @@media (max-width: 991px) {
+            .hero-img {
+                height: 320px;
+            }
+
+            .search-overlay-content {
+                padding: 20px 8px 16px 8px;
+            }
+        }
+
+
+
+
+        .box-feature {
+            background-color: #f8f9fa;
+            border-radius: 20px;
+            padding: 25px;
+            text-align: center;
+            height: 270px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s;
+        }
+
+            .box-feature:hover {
+                transform: translateY(-5px);
+            }
+
+            .box-feature span {
+                font-size: 50px;
+                color: #007bff;
+                margin-bottom: 15px;
+                display: inline-block;
+            }
+
+        .features-1 {
+            background-color: #f5f1e9; /* Daha mat, az parlak krem-bej tonu */
+            padding-top: 50px;
+            padding-bottom: 60px;
+            min-height: 480px; /* Dış kapsayıcıyı uzatmak için */
+        }
+
+        .mb-3 {
+            margin-bottom: 1rem !important;
+        }
+
+        .feature-title {
+            font-weight: 600;
+        }
+
+
+
+        .wrap-icon {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 48px; /* çember çapı */
+            height: 48px;
+            border-radius: 50%;
+            background-color: #3b82f6; /* çember rengi */
+            color: white;
+            font-size: 24px; /* ikon boyutu */
+        }
+        /* Sonradan Eklediklerim*/
+        .hero {
+            position: relative;
+            height: 600px; /* Slider yüksekliğini ihtiyaçla ayarla */
+            overflow: hidden;
+        }
+
+        .hero-slide {
+            height: 100%;
+            position: relative;
+        }
+
+            .hero-slide .img.overlay {
+                width: 100%;
+                height: 100%; /* tüm alanı kaplasın */
+                background-position: center 20%; /* yukarı kaydırmak için yüzde ile oynuyoruz */
+                background-repeat: no-repeat;
+                background-size: cover;
+                transition: opacity 0.5s ease-in-out;
+            }
+        /* Şehir Tanıtım*/
+
+        /* Kart yüksekliğini azalt */
+        .property-item {
+            min-height: 400px !important; /* Öncekinden biraz daha kısa */
+            padding-top: 20px; /* İçerik biraz aşağıdan başlasın */
+        }
+
+            /* Resim yüksekliğini de azalt */
+            .property-item .img img {
+                height: 300px;
+                width: 100%;
+                object-fit: cover;
+                border-radius: 8px;
+            }
+        /* Prev ve next*/
+
+        /* Butonların görünür kalması için container relative ve padding */
+        .property-slider-wrap {
+            position: relative;
+            padding-top: 50px; /* İstersen arttır, butonlar üstte rahat görünür */
+        }
+
+        section {
+            padding-top: 20px; /* Fazlaysa düşür */
+            padding-bottom: 20px;
+        }
+
+        .container {
+            margin-top: 0; /* Gerekirse sıfırla */
+            margin-bottom: 0;
+        }
+
+        .row {
+            margin-top: 0;
+            margin-bottom: 0;
+        }
+
+        /*İlk Bilet İNDİRİM*/
+
+        .section-4 .heading {
+            font-size: 2.5rem; /* Başlık için ideal büyüklük */
+            color: #0d6efd; /* Bootstrap’in mavi rengi veya istediğin başka mavi */
+            font-weight: 700;
+            margin-bottom: 1rem;
+            font-size: 2rem; /* 2.5rem'den biraz küçük */
+        }
+
+        .section-4 p {
+            font-size: 1rem; /* Paragraf için okunaklı normal boyut */
+            color: #212529; /* Siyahın biraz yumuşatılmış hali */
+            max-width: 450px; /* Çok geniş olmaması için */
+            margin: 0 auto; /* Ortalamak için */
+            line-height: 1.3; /* default 1.5 ise azalt */
+            font-size: 0.9rem; /* biraz küçült */
+        }
+
+        .section-4 .container {
+            padding-top: 20px; /* default 40px ise düşür */
+            padding-bottom: 20px;
+        }
+
+        .section-4 .row {
+            margin-bottom: 20px; /* default 30-50px ise düşür */
+        }
+        /* En alt Sıkça Sorulan*/
+        .section-5 {
+            background-color: #333; /* Krem tonu */
+            padding-top: 60px;
+            padding-bottom: 60px;
+            border-top: 1px solid #e0dcd3; /* yumuşak geçiş için çizgi */
+        }
+
+        .section-sss {
+            background-color: #fdf6ec; /* krem rengi */
+            padding-top: 60px;
+            padding-bottom: 60px;
+        }
+
+    </style>
+
+}
+
+<!-- Şimdi Sıkıntılara Gelelim-->
+
+<!-- 1 Arama butonunda istenilen gibi değil-->
+<!-- 2 şehir görüntülerken  orda istenilen gibi prev next gözükmüyor-->
+<!--istediğim gibi bu sıkça sorulan rengifarklı değil-->
+
+<!--Sıkıntı Bitii-->
+
+<div class="hero">
+    <div class="hero-slide">
+        <div class="img overlay"
+             style="background-image: url('/util/resimler/Foto1.png')"></div>
+        <div class="img overlay"
+             style="background-image: url('/util/resimler/Foto2.png')"></div>
+        <div class="img overlay"
+             style="background-image: url('/util/resimler/Foto3.png')"></div>
+    </div>
+
+    <!-- Ortalanmış Arama Kutusu -->
+    <div class="search-overlay-container">
+        <div class="search-overlay-content">
+            @if (TempData["Mesaj"] != null)
+            {
+                <div class="alert alert-warning alert-dismissible fade show mb-3" role="alert">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    @TempData["Mesaj"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+            
+
+            <div class="search-container">
+                <h2 class="mb-4">Otobüs Bileti Ara</h2>
+                <form id="searchForm" method="get" action="/Sefer/Arama">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-4 position-relative">
+                            <label class="search-label">Nereden</label>
+                            <input type="text" id="fromInput" name="Nereden" class="form-control" placeholder="Şehir seçin" required>
+                            <div id="fromResults" class="autocomplete-box d-none"></div>
+                        </div>
+                        <div class="col-md-1 d-flex justify-content-center">
+                            <button type="button" class="swap-btn" id="swapBtn">
+                                <i class="fas fa-exchange-alt"></i>
+                            </button>
+                        </div>
+                        <div class="col-md-4 position-relative">
+                            <label class="search-label">Nereye</label>
+                            <input type="text" id="toInput" name="Nereye" class="form-control" placeholder="Şehir seçin" required>
+                            <div id="toResults" class="autocomplete-box d-none"></div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="search-label">Tarih</label>
+                            <input type="date" id="dateInput" name="Tarih" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="text-center mt-4">
+                        <button type="submit" class="search-btn" id="searchButton">
+                            <i class="fas fa-search me-2"></i>Bilet Ara
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+<!--Arama Kutusu-->
+<div class="section">
+    <div class="container">
+
+        <div class="row">
+            <div class="col-12">
+                <div class="property-slider-wrap">
+                    <div class="property-slider">
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/property-single.html" class="img">
+                                <img src="/util/resimler/hattutaşaş.jpg" alt="Hattuşaş" class="img-fluid" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Hattuşaş Otobüs Seferleri</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Hattuşaş, Çorum’da Hititlerin başkenti olarak bilinen,
+                                        tarihi ve kültürel açıdan büyük öneme sahip bir arkeolojik alanıdır.
+                                        Bölgeye düzenlenen otobüs seferlerimizle kolayca ulaşabilir,
+                                        zengin tarih ve kültürü keşfedebilirsiniz.
+                                    </span>
+                                    <span class="city d-block mb-3">İç Anadolu Bölgesi - Çorum</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bed me-2"></span>
+                                            <span class="caption">Aslanlı Kapı: Hititlerin anıtsal giriş kapısı.</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bath me-2"></span>
+                                            <span class="caption">Yazılıkaya Açıkhava Tapınağı: Kayalara işlenmiş kaya kabartmaları.</span>
+                                        </span>
+                                    </div>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bath me-2"></span>
+                                            <span class="caption">Büyük Tapınak ve Kral Kapısı: Dini ve idari merkezler.</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <span class="icon-bed me-2"></span>
+                                            <span class="caption">Hiyeroglifli Oda: II. Şuppiluliuma döneminden yazıtlar.</span>
+                                        </span>
+                                    </div>
+
+                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- .item -->
+
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/resimler/nemrut.jpg" class="img">
+                                <img src="/util/resimler/nemrut.jpg" alt="Nemrut Dağı" class="img-fluid" style="object-fit: cover; height: 300px; width: 100%;" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Adıyaman - Nemrut Dağı Turları</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Nemrut Dağı, Kommagene Krallığı'nın devasa heykelleri ve anıt mezarları ile tarihi bir hazinedir. UNESCO Dünya Mirası listesindedir ve gün doğumu manzarasıyla ünlüdür.
+                                    </span>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Tur kapsamında Adıyaman şehir merkezi, Eski Kahta ve Cendere Köprüleri ile Arsemia Antik Kenti de ziyaret edilmektedir.
+                                    </span>
+                                    <span class="city d-block mb-3">Adıyaman, Türkiye</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-map-marker-alt me-2"></span>
+                                            <span class="caption">Tarih & Doğa Turizmi</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <span class="icon-bus me-2"></span>
+                                            <span class="caption">Konforlu Otobüs Turları</span>
+                                        </span>
+                                    </div>
+
+                                    <p>
+                                        Biletinizi alın, Kommagene'nin gizemli dünyasını keşfedin. Detaylar için tıklayın.
+                                    </p>
+
+                                    <a href="/turlar/nemrut-dagi" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- .item -->
+
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/property-single.html" class="img">
+                                <img src="/util/resimler/uludag.jpg" alt="Uludağ Manzarası" class="img-fluid" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Uludağ Turu</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Uludağ, Türkiye'nin en gözde kış sporları merkezi ve doğa harikasıdır.
+                                        Kayak ve snowboard tutkunları için ideal pistler sunarken, doğa yürüyüşleri ve temiz havasıyla aileler için de mükemmel bir kaçış noktasıdır.
+                                        Bursa şehir merkezine sadece 40 km mesafede, kolay ulaşılabilir bir cennettir.
+                                    </span>
+                                    <span class="city d-block mb-3">Bursa, Türkiye</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <i class="fas fa-snowflake me-2"></i>
+
+                                            <span class="caption">Kış Sporları & Doğa</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <i class="fas fa-users me-2"></i>
+                                            <span class="caption">Aile Dostu Aktiviteler</span>
+                                        </span>
+                                    </div>
+
+                                    <p>
+                                        Konforlu ve ekonomik otobüs seferlerimizle Uludağ’a kolayca ulaşabilir,
+                                        kışın beyaz örtüsünde unutulmaz anlar yaşayabilirsiniz.
+                                        Rezervasyon ve detaylı tur bilgileri için tıklayın.
+                                    </p>
+
+                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- .item -->
+
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/property-single.html" class="img">
+                                <img src="/util/resimler/pamukkale-travertenleri.jpg" alt="Pamukkale Travertenleri" class="img-fluid" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Denizli ve Çevresi Turu</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Denizli’nin eşsiz doğal harikası Pamukkale travertenleri ile başlayın.
+                                        Termal suların şifalı etkisini hissedip, antik Hierapolis kenti kalıntılarında tarihe yolculuk yapabilirsiniz.
+                                        Ayrıca yakınlardaki Laodikya antik kenti ve Kaklık Mağarası da mutlaka ziyaret edilmesi gereken yerler arasında.
+                                        Konforlu otobüs seferlerimizle bu büyüleyici rotayı keşfedin.
+                                    </span>
+                                    <span class="city d-block mb-3">Denizli, Türkiye</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bed me-2"></span>
+                                            <span class="caption">Doğa & Tarih Keşfi</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <span class="icon-bath me-2"></span>
+                                            <span class="caption">Konforlu Ulaşım</span>
+                                        </span>
+                                    </div>
+
+                                    <p>
+                                        Biletinizi hemen alın, termal suların şifası ve antik kentlerin büyüsüyle unutulmaz bir yolculuğa çıkın.
+                                        Daha fazla detay ve tur programları için tıklayın.
+                                    </p>
+
+                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- .item -->
+
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/property-single.html" class="img">
+                                <img src="/util/resimler/halfeti.png" alt="Halfeti" class="img-fluid" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Halfeti Turu</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Eşsiz siyah gülleriyle dünyaca ünlü Halfeti, Fırat Nehri'nin serin sularında saklı cenneti keşfetmeye hazır olun.
+                                        Sular altında kalan tarihi köy kalıntıları, tekne turları ve doğal güzellikleriyle unutulmaz bir deneyim sunuyor.
+                                        Konforlu otobüslerimizle Şanlıurfa’dan kolayca ulaşabilir, hem doğanın hem tarihin büyüsüne kapılabilirsiniz.
+                                    </span>
+                                    <span class="city d-block mb-3">Şanlıurfa, Güneydoğu Anadolu Bölgesi</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bed me-2"></span>
+                                            <span class="caption">Benzersiz Doğa</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <span class="icon-bath me-2"></span>
+                                            <span class="caption">Tarihi Atmosfer</span>
+                                        </span>
+                                    </div>
+
+                                    <p>
+                                        Halfeti’nin büyülü atmosferinde huzurlu bir yolculuk sizi bekliyor.
+                                        Şimdi biletinizi alın, doğa ve tarihin iç içe geçtiği bu özel rotayı keşfedin.
+                                    </p>
+
+                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- .item -->
+
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/property-single.html" class="img">
+                                <img src="/util/resimler/marmaris.jpg" alt="Marmaris" class="img-fluid" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Marmaris Turu</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Ege'nin incisi Marmaris, berrak denizi, yemyeşil ormanları ve tarihi kaleleriyle benzersiz bir tatil cenneti.
+                                        Uzun sahil şeridi, gece hayatı ve doğal koyları ile yıl boyunca yerli ve yabancı turistlerin gözdesi.
+                                        Marmaris Kalesi, İçmeler Plajı ve Dalyan gibi popüler destinasyonlara konforlu otobüs seferlerimizle kolayca ulaşabilirsiniz.
+                                        Muğla il merkezine yaklaşık 90 km uzaklıkta, deniz ve doğa severler için mükemmel bir rota.
+                                    </span>
+                                    <span class="city d-block mb-3">Muğla, Ege Bölgesi</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bed me-2"></span>
+                                            <span class="caption">Doğa & Deniz Keyfi</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <span class="icon-bath me-2"></span>
+                                            <span class="caption">Tarihi Mekanlar</span>
+                                        </span>
+                                    </div>
+
+                                    <p>
+                                        Marmaris'in güzelliklerini keşfetmek için biletinizi şimdi alın. Detaylı tur ve sefer bilgileri için tıklayın.
+                                    </p>
+
+                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- .item -->
+
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/property-single.html" class="img">
+                                <img src="/util/resimler/peri-bacalari.jpg" alt="Peri Bacaları" class="img-fluid" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Kapadokya - Peri Bacaları Turları</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Peri Bacaları, Kapadokya'nın en ikonik doğal oluşumlarıdır.
+                                        Binlerce yılın erozyonuyla şekillenmiş bu ilginç kaya yapıları, tarih ve doğanın eşsiz birleşimini sunar.
+                                        Balon turları, yer altı şehirleri ve vadilerle zenginleşen Kapadokya deneyimini yaşamak için bizden konforlu ve güvenli otobüs seferleriyle kolayca ulaşabilirsiniz.
+                                        Nevşehir il merkezine yaklaşık 15 km uzaklıkta bulunan bu eşsiz güzellikleri keşfedin.
+                                    </span>
+                                    <span class="city d-block mb-3">Nevşehir, İç Anadolu Bölgesi</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bed me-2"></span>
+                                            <span class="caption">Doğal ve Tarihi Miras</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <span class="icon-bath me-2"></span>
+                                            <span class="caption">Balon ve Vadiler Turları</span>
+                                        </span>
+                                    </div>
+
+                                    <p>
+                                        Peri Bacaları ve Kapadokya turları hakkında daha fazla bilgi için detaylara göz atabilirsiniz.
+                                    </p>
+
+                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- .item -->
+
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/property-single.html" class="img">
+                                <img src="/util/resimler/Kazdaglari.jpg" alt="Kazdağları" class="img-fluid" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Kazdağları ve Balıkesir Turları</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Kazdağları, doğa tutkunları için eşsiz bir cennettir.
+                                        Zengin bitki örtüsü ve tertemiz havasıyla hem ruhunuzu hem bedeninizi dinlendirin.
+                                        Tarih boyunca efsanelere konu olmuş bu dağlar, mitolojide İda Dağı olarak da anılır.
+                                        Şelaleleri, yürüyüş parkurları ve köyleriyle Balıkesir’in saklı güzelliklerini keşfedin.
+                                        İstanbul’a yaklaşık 300 km mesafede olması sebebiyle kolay ulaşım imkânı sunuyoruz.
+                                        Doğa yürüyüşleri ve kültürel keşifler için Kazdağları en doğru adres.
+                                    </span>
+                                    <span class="city d-block mb-3">Balıkesir, Marmara Bölgesi</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bed me-2"></span>
+                                            <span class="caption">Doğa ve Tarih İç İçe</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <span class="icon-bath me-2"></span>
+                                            <span class="caption">Yürüyüş ve Şelale Turları</span>
+                                        </span>
+                                    </div>
+
+                                    <p>
+                                        Kazdağları hakkında daha fazla bilgi ve Balıkesir turlarımız için detayları inceleyin.
+                                    </p>
+
+                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- .item -->
+
+                        <div class="property-item" style="min-height: 550px;">
+                            <a href="/util/property-single.html" class="img">
+                                <img src="/util/resimler/dicle.jpg" alt="Dicle Nehri" class="img-fluid" />
+                            </a>
+
+                            <div class="property-content">
+                                <div class="price mb-2"><span>Dicle Nehri ve Diyarbakır Turları</span></div>
+                                <div>
+                                    <span class="d-block mb-2 text-black-50">
+                                        Dicle Nehri, Diyarbakır’ın kalbinden geçen eşsiz bir doğal güzelliktir.
+                                        Tarih boyunca birçok medeniyete ev sahipliği yapan Diyarbakır,
+                                        taş işçiliğiyle ünlü surları ve mistik atmosferiyle sizi büyüleyecek.
+                                        Hz. İsa'nın havarilerinden biri olarak bilinen St. Thomas Kilisesi,
+                                        Ulu Camii ve Hevsel Bahçeleri UNESCO Dünya Mirası listesinde yer almaktadır.
+                                        Dicle kenarında yapacağınız keyifli yürüyüşler ve yöresel lezzetlerle dolu
+                                        bir seyahat için bizi tercih edin!
+                                    </span>
+                                    <span class="city d-block mb-3">Diyarbakır, Güneydoğu Anadolu Bölgesi</span>
+
+                                    <div class="specs d-flex mb-4">
+                                        <span class="d-block d-flex align-items-center me-3">
+                                            <span class="icon-bed me-2"></span>
+                                            <span class="caption">Tarihi Diyarbakır Surları</span>
+                                        </span>
+                                        <span class="d-block d-flex align-items-center">
+                                            <span class="icon-bath me-2"></span>
+                                            <span class="caption">Hevsel Bahçeleri ve Doğal Güzellikler</span>
+                                        </span>
+                                    </div>
+
+                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                        Daha fazla detay
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- .item -->
+                    </div>
+
+                    <div id="property-nav" class="controls" tabindex="0" aria-label="Carousel Navigation">
+                        <span class="prev" data-controls="prev" aria-controls="property" tabindex="-1">Prev</span>
+                        <span class="next" data-controls="next" aria-controls="property" tabindex="-1">Next</span>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Özellik Değiştirme -->
+<section class="features-1">
+    <div class="container">
+        <div class="row g-4">
+            <!-- 1 -->
+            <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="300">
+                <div class="box-feature h-100">
+                    <span class="fas fa-headset fa-3x"></span>
+                    <h3 class="mb-3">7/24 Müşteri Hizmeti</h3>
+                    <p>
+                        Her zaman yanınızdayız! 7/24 müşteri hizmeti ile sorularınızı yanıtlıyor,
+                        her türlü yardımı sağlıyoruz.
+                    </p>
+                </div>
+            </div>
+            <!-- 2 -->
+            <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="400">
+                <div class="box-feature h-100">
+                    <span class="fas fa-building fa-3x"></span>
+                    <h3 class="mb-3">Tecrübeli Firmalar</h3>
+                    <p>
+                        Türkiye'nin en güvenilir otobüs firmaları ile çalışıyor,
+                        kaliteli hizmet garantisi veriyoruz.
+                    </p>
+                </div>
+            </div>
+            <!-- 3 -->
+            <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="500">
+                <div class="box-feature h-100">
+                    <span class="fas fa-search fa-3x"></span>
+                    <h3 class="mb-3">Hızlı Bilet Bulma</h3>
+                    <p>
+                        Gelişmiş arama sistemi ile en uygun biletleri saniyeler içinde bulun,
+                        zaman kaybetmeyin.
+                    </p>
+                </div>
+            </div>
+            <!-- 4 -->
+            <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="600">
+                <div class="box-feature h-100">
+                    <span class="fas fa-shield-alt fa-3x"></span>
+                    <h3 class="mb-3">Güvenli Ödeme</h3>
+                    <p>
+                        SSL sertifikalı güvenli ödeme sistemi ile biletlerinizi
+                        güvenle satın alın.
+                    </p>
+                </div>
+            </div>
+            <!-- 5 -->
+            <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="700">
+                <div class="box-feature h-100">
+                    <span class="fas fa-percent fa-3x"></span>
+                    <h3 class="mb-3">İndirim Kampanyaları</h3>
+                    <p>
+                        Dönemsel kampanyalar ve indirim fırsatları ile
+                        biletlerinizi daha uygun fiyata alın.
+                    </p>
+                </div>
+            </div>
+            <!-- 6 -->
+            <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="800">
+                <div class="box-feature h-100">
+                    <span class="fas fa-couch fa-3x"></span>
+                    <h3 class="mb-3">Konforlu Ulaşım</h3>
+                    <p>
+                        Geniş koltuklar, TV, klima, internet ve daha fazlasıyla
+                        keyifli bir yolculuk deneyimi.
+                    </p>
+                </div>
+            </div>
+            <!-- 7 -->
+            <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="900">
+                <div class="box-feature h-100">
+                    <span class="fas fa-coffee fa-3x"></span>
+                    <h3 class="mb-3">İkram Hizmetleri</h3>
+                    <p>
+                        Yolculuk boyunca sıcak-soğuk içecekler ve atıştırmalıklarla
+                        konforunuzu artırıyoruz.
+                    </p>
+                </div>
+            </div>
+            <!-- 8 -->
+            <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="1000">
+                <div class="box-feature h-100">
+                    <span class="fas fa-route fa-3x"></span>
+                    <h3 class="mb-3">Geniş Rota Ağı</h3>
+                    <p>
+                        Türkiye’nin dört bir yanına ulaşan geniş rota seçenekleri ile
+                        dilediğiniz yere kolayca ulaşın.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+
+<!-- Özellik değiştirme-->
+
+
+
+<div class="section section-4 bg-light">
+    <div class="container">
+        <div class="row justify-content-center text-center mb-5">
+            <div class="col-lg-5">
+                <h2 class="heading">
+                    İlk yolculuk sizden, indirimi bizden
+                </h2>
+                <p>
+                    İlk üye girişinizde sistem tarafından mailinize %50 indirimli bir seferlik kupon tanımlanacaktır. Tek yapmanız gereken sisteme kayıt olmak!
+                </p>
+            </div>
+        </div>
+
+
+
+
+
+
+
+
+<div class="row justify-content-between mb-5">
+    <div class="col-lg-7 mb-5 mb-lg-0 order-lg-2">
+        <div class="img-about dots">
+            <img src="~/util/resimler/indirimli.png" alt="Image" class="img-fluid" />
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="d-flex feature-h">
+            <span class="wrap-icon me-3">
+                <span class="fas fa-ticket-alt"></span>
+            </span>
+            <div class="feature-text">
+                <h3 class="heading">Kullanıcı Dostu İndirimler</h3>
+                <p class="text-black-50">
+                    Üyelerimize özel kolay kampanyalar ve indirimler.
+                </p>
+            </div>
+        </div>
+   
+
+        <div class="d-flex feature-h">
+            <span class="wrap-icon me-3">
+                <span class="fas fa-suitcase-rolling"></span>
+            </span>
+            <div class="feature-text">
+                <h3 class="heading">Geniş ve Ekonomik Bagaj Hakkı</h3>
+                <p class="text-black-50">
+                    Ağır yük yok, geniş bagaj hakkı var! Eşyalarınızı rahatça taşıyabilir, ekstra ücret derdi olmadan seyahat edebilirsiniz..
+                </p>
+            </div>
+        </div>
+
+        <div class="d-flex feature-h">
+            <span class="wrap-icon me-3">
+                <span class="fas fa-wallet"></span>
+            </span>
+            <div class="feature-text">
+                <h3 class="heading">Esnek Abonman Seçenekleri</h3>
+                <p class="text-black-50">
+                    Yarım dönemlik abonmanlarla uygun fiyatlara 5 hakka kadar yolculuk yapabilir, bütçenizi koruyarak ekonomik seyahat edebilirsiniz.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row section-counter mt-5">
+    <div class="col-6 col-sm-6 col-md-6 col-lg-3"
+         data-aos="fade-up"
+         data-aos-delay="300">
+        <div class="counter-wrap mb-5 mb-lg-0">
+            <span class="number"><span class="countup text-primary">15000</span></span>
+            <span class="caption text-black-50">#Kayıtlı Kullanıcı</span>
+        </div>
+    </div>
+    <div class="col-6 col-sm-6 col-md-6 col-lg-3"
+         data-aos="fade-up"
+         data-aos-delay="400">
+        <div class="counter-wrap mb-5 mb-lg-0">
+            <span class="number"><span class="countup text-primary">120+</span></span>
+            <span class="caption text-black-50"># Anlaşmalı Otobüs Firması</span>
+        </div>
+    </div>
+    <div class="col-6 col-sm-6 col-md-6 col-lg-3"
+         data-aos="fade-up"
+         data-aos-delay="500">
+        <div class="counter-wrap mb-5 mb-lg-0">
+            <span class="number"><span class="countup text-primary">250+</span></span>
+            <span class="caption text-black-50"># Şehirler Arası Rota</span>
+        </div>
+    </div>
+    <div class="col-6 col-sm-6 col-md-6 col-lg-3"
+         data-aos="fade-up"
+         data-aos-delay="600">
+        <div class="counter-wrap mb-5 mb-lg-0">
+            <span class="number"><span class="countup text-primary">98%</span></span>
+            <span class="caption text-black-50">Müşteri Memnuniyeti</span>
+        </div>
+    </div>
+</div>
+    </div>
+</div>
+
+
+
+<div class="section section-5 bg-light">
+    <div class="section section-6 bg-light">
+        <div class="container">
+            <div class="row justify-content-center text-center mb-5">
+                <div class="col-lg-6 mb-5">
+                    <h2 class="font-weight-bold heading text-primary mb-4">
+                        Sıkça Sorulan Sorular
+                    </h2>
+                    <p class="text-black-50">
+                        Aşağıdaki sorular sıkça karşılaştığımız konulara dair açıklamalar içermektedir.
+                    </p>
+                </div>
+            </div>
+            <div class="row justify-content-center">
+                <div class="col-lg-10">
+                    <div class="accordion" id="accordionExample">
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingOne">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
+                                    Bilet nasıl satın alabilirim?
+                                </button>
+                            </h2>
+                            <div id="collapseOne" class="accordion-collapse collapse show"
+                                 aria-labelledby="headingOne" data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Sistemde önce güzergâh (nereden nereye), tarih ve saat seçimi yaparsınız. Sonrasında karşınıza çıkan aktif seferlerden size uygun otobüsü seçersiniz. Otobüs seçtikten sonra koltuk seçimi yaparak ödeme adımına geçersiniz. Ödeme ekranında kredi kartı ile güvenli bir şekilde biletinizi satın alabilirsiniz.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingTwo">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                                    Bilet iptali ne zamana kadar yapılabilir?
+                                </button>
+                            </h2>
+                            <div id="collapseTwo" class="accordion-collapse collapse"
+                                 aria-labelledby="headingTwo" data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Biletinizi, seyahatten en geç 1 gün önce iptal edebilirsiniz. Bunun için firmayı arayabilir ya da sistemde yer alan “İptal Et” seçeneğine tıklayarak kolayca iptal talebi oluşturabilirsiniz.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingThree">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
+                                    Biletimi iptal ettiğimde param ne zaman hesabıma geçer?
+                                </button>
+                            </h2>
+                            <div id="collapseThree" class="accordion-collapse collapse"
+                                 aria-labelledby="headingThree" data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Biletinizi iptal ettiğinizde, ücretiniz 7 iş günü içerisinde bilet alırken kullandığınız banka hesabına otomatik olarak aktarılır. Süreç, bankanızın işlem yoğunluğuna göre değişiklik gösterebilir.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingFour">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseFour" aria-expanded="false" aria-controls="collapseFour">
+                                    İnternetten veya firma yazıhanesinden alınan biletler arasında fiyat farkı var mı?
+                                </button>
+                            </h2>
+                            <div id="collapseFour" class="accordion-collapse collapse"
+                                 aria-labelledby="headingFour" data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Genel olarak internetten ve yazıhaneden alınan bilet fiyatları aynıdır. Ancak bazı firmalar kendi satış politikalarına göre komisyon ya da hizmet bedeli gibi küçük farklar uygulayabilir. Bu nedenle fiyatlar firmaya göre değişiklik gösterebilir.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingFive">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseFive" aria-expanded="false" aria-controls="collapseFive">
+                                    Firma ile ilgili bir sorunum olduğunda kime bildirebilirim? Şikayetleri iletmede aracı oluyor musunuz?
+                                </button>
+                            </h2>
+                            <div id="collapseFive" class="accordion-collapse collapse"
+                                 aria-labelledby="headingFive" data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Evet, sistemimiz şikayetlerinizi doğrudan ilgili firmaya iletmekte aracıdır. İletişim sayfasında “Şikayet Talebi Oluştur” seçeneğini kullanarak sistem üzerinden şikayetinizi oluşturabilirsiniz. Bildiriminiz, firma yetkililerine doğrudan iletilir ve ilgili personel ya da durumla ilgili mağduriyetinizin çözülmesi için süreç başlatılır.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingSix">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseSix" aria-expanded="false" aria-controls="collapseSix">
+                                    Abonman seçeneğini nasıl kullanabilirim?
+                                </button>
+                            </h2>
+                            <div id="collapseSix" class="accordion-collapse collapse"
+                                 aria-labelledby="headingSix" data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Abonman sistemi, düzenli olarak aynı güzergâhı kullanan yolcular için geliştirilmekte olan bir hizmettir. Bu özellik sayesinde, belirli şartları sağlayan yolculara belirli güzergâhlarda indirimli ya da sınırsız geçiş hakkı tanımlanacaktır.
+                                    Geliştirme süreci tamamlandığında sistemde yer alacak "Abonman Talebi Oluştur" alanı üzerinden başvurular yapılabilecek ve abonman hakları online olarak yönetilebilecektir.
+
+                                    Şu an için abonman kullanımı aktif olmasa da, en kısa sürede devreye alınarak kullanıcılarımızın hizmetine sunulacaktır.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingSeven">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseSeven" aria-expanded="false" aria-controls="collapseSeven">
+                                    Otobüs bileti alırken sistem üzerinden kampanya var mı?
+                                </button>
+                            </h2>
+                            <div id="collapseSeven" class="accordion-collapse collapse"
+                                 aria-labelledby="headingSeven" data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Evet, sistemimizde toplam yaptığınız sefer süresi ve kullanımınıza göre kişiye özel indirim kuponları tanımlanmaktadır. Seyahat geçmişinize bağlı olarak sistem, size özel kampanyalar sunar ve hesabınıza indirim kuponları ekler.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingEight">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseEight" aria-expanded="false" aria-controls="collapseEight">
+                                    Sefer turları ile ilgili bilgi alabilir miyim?
+                                </button>
+                            </h2>
+                            <div id="collapseEight" class="accordion-collapse collapse"
+                                 aria-labelledby="headingEight" data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Sistemimizde bazı turistik şehirler arasında, anlaşmalı firmalar tarafından özel seyahat turları organize edilmektedir.
+                                    Bunların yanı sıra, rehber eşliğinde, konaklama ve diğer tüm hizmetlerin dahil olduğu hazır paket turlar da sunulmaktadır. Böylece yolcular, tüm detaylarla uğraşmak zorunda kalmadan, rahat ve planlı bir seyahat deneyimi yaşayabilirler.
+                                    Bu özel turlar sistemimiz üzerinden kolayca görüntülenip satın alınabilir.
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section Scripts{
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script>
+        
+        const cities = ["Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Amasya", "Ankara", "Antalya", "Artvin", "Aydın", "Balıkesir", "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa", "Çanakkale", "Çankırı", "Çorum", "Denizli", "Diyarbakır", "Düzce", "Edirne", "Elazığ", "Erzincan", "Erzurum", "Eskişehir", "Gaziantep", "Giresun", "Gümüşhane", "Hakkari", "Hatay", "Iğdır", "Isparta", "İstanbul", "İzmir", "Kahramanmaraş", "Karabük", "Karaman", "Kars", "Kastamonu", "Kayseri", "Kırıkkale", "Kırklareli", "Kırşehir", "Kilis", "Kocaeli", "Konya", "Kütahya", "Malatya", "Manisa", "Mardin", "Mersin", "Muğla", "Muş", "Nevşehir", "Niğde", "Ordu", "Osmaniye", "Rize", "Sakarya", "Samsun", "Siirt", "Sinop", "Sivas", "Şanlıurfa", "Şırnak", "Tekirdağ", "Tokat", "Trabzon", "Tunceli", "Uşak", "Van", "Yalova", "Yozgat", "Zonguldak"];
+
+        // Autocomplete fonksiyonu - şehir arama ve öneri gösterme
+        function setupAutocomplete(inputId, resultId) {
+            const input = document.getElementById(inputId);
+            const resultBox = document.getElementById(resultId);
+
+            input.addEventListener('input', function () {
+                const val = this.value.toLowerCase();
+                const matches = cities.filter(city => city.toLowerCase().startsWith(val)).slice(0, 5);
+
+                resultBox.innerHTML = '';
+                if (val && matches.length > 0) {
+                    matches.forEach(city => {
+                        const div = document.createElement('div');
+                        div.textContent = city;
+                        div.onclick = () => {
+                            input.value = city;
+                            resultBox.classList.add('d-none');
+                            checkForm();
+                            // Seçim yapıldığında input'a focus ver
+                            input.focus();
+                        };
+                        resultBox.appendChild(div);
+                    });
+                    resultBox.classList.remove('d-none');
+                } else {
+                    resultBox.classList.add('d-none');
+                }
+            });
+
+            // Input'a focus olduğunda eğer değer varsa önerileri göster
+            input.addEventListener('focus', function() {
+                const val = this.value.toLowerCase();
+                if (val) {
+                    const matches = cities.filter(city => city.toLowerCase().startsWith(val)).slice(0, 5);
+                    if (matches.length > 0) {
+                        resultBox.innerHTML = '';
+                        matches.forEach(city => {
+                            const div = document.createElement('div');
+                            div.textContent = city;
+                            div.onclick = () => {
+                                input.value = city;
+                                resultBox.classList.add('d-none');
+                                checkForm();
+                                input.focus();
+                            };
+                            resultBox.appendChild(div);
+                        });
+                        resultBox.classList.remove('d-none');
+                    }
+                }
+            });
+
+            // Dışarı tıklandığında önerileri gizle
+            document.addEventListener('click', e => {
+                if (!input.contains(e.target) && !resultBox.contains(e.target)) {
+                    resultBox.classList.add('d-none');
+                }
+            });
+
+            // Klavye navigasyonu için
+            input.addEventListener('keydown', function(e) {
+                const visibleItems = resultBox.querySelectorAll('div:not(.d-none)');
+                const currentIndex = Array.from(visibleItems).findIndex(item => item.classList.contains('selected'));
+                
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (currentIndex < visibleItems.length - 1) {
+                        visibleItems.forEach(item => item.classList.remove('selected'));
+                        visibleItems[currentIndex + 1].classList.add('selected');
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (currentIndex > 0) {
+                        visibleItems.forEach(item => item.classList.remove('selected'));
+                        visibleItems[currentIndex - 1].classList.add('selected');
+                    }
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const selectedItem = resultBox.querySelector('div.selected');
+                    if (selectedItem) {
+                        input.value = selectedItem.textContent;
+                        resultBox.classList.add('d-none');
+                        checkForm();
+                    }
+                }
+            });
+        }
+
+        // Form validasyonu - tüm alanlar dolu mu kontrol eder
+        function checkForm() {
+            const isValid = document.getElementById('fromInput').value &&
+                document.getElementById('toInput').value &&
+                document.getElementById('dateInput').value;
+            document.getElementById('searchButton').disabled = !isValid;
+        }
+
+        // Sayfa yüklendiğinde çalışacak ana fonksiyon
+        document.addEventListener('DOMContentLoaded', function () {
+            setupAutocomplete('fromInput', 'fromResults');
+            setupAutocomplete('toInput', 'toResults');
+
+            // Nereden-Nereye değiştirme butonu
+            document.getElementById('swapBtn').onclick = () => {
+                const from = document.getElementById('fromInput');
+                const to = document.getElementById('toInput');
+                [from.value, to.value] = [to.value, from.value];
+                checkForm();
+            };
+
+            // Tarih alanına bugünden önceki tarihleri engelle
+            document.getElementById('dateInput').min = new Date().toISOString().split('T')[0];
+
+            // Form validasyonu - sadece buton durumunu kontrol et
+            document.getElementById('searchForm').onsubmit = e => {
+                const from = document.getElementById('fromInput').value;
+                const to = document.getElementById('toInput').value;
+                const date = document.getElementById('dateInput').value;
+                
+                if (!from || !to || !date) {
+                    e.preventDefault();
+                    alert('Lütfen tüm alanları doldurun!');
+                    return false;
+                }
+                
+                // Form geçerliyse submit et
+                console.log('Form gönderiliyor:', { from, to, date });
+                return true;
+            };
+
+            // Tüm input alanlarına change event listener ekle
+            ['fromInput', 'toInput', 'dateInput'].forEach(id =>
+                document.getElementById(id).addEventListener('input', checkForm)
+            );
+
+            // Sayfa yüklendiğinde form durumunu kontrol et
+            checkForm();
+        });
+    </script>
+
+
+
+
+}

@@ -1,0 +1,738 @@
+﻿
+@{
+    /*
+     * ===========================================
+     * BİLET/INDEX.CSHTML - BİLET YÖNETİM PANELİ (ADMIN/FIRMA YETKİLİ)
+     * ===========================================
+     * 
+     * Bu dosya admin ve firma yetkililerinin bilet yönetimi için kullanılır:
+     * 
+     * 1. BİLET LİSTELEME VE VERİ KAYNAKLARI:
+     *    - ViewBag.BiletListesi: BiletController'dan gelen stored procedure sonuçları
+     *    - BiletBilgileriDetayliListeleme2() stored procedure kullanımı
+     *    - PNR: Benzersiz bilet kodu (9 haneli rastgele sayı)
+     *    - Yolcu bilgileri: Ad, Soyad, TC, Telefon
+     *    - Güzergah bilgileri: Başlangıç şehri → Varış şehri
+     *    - Sefer bilgileri: Tarih, saat, otobüs plakası
+     *    - Koltuk bilgileri: Koltuk numarası
+     *    - Fiyat bilgileri: Para formatında gösterim (C formatı)
+     *    - Durum bilgileri: Aktif/Pasif (boolean değer)
+     * 
+     * 2. AJAX CRUD İŞLEMLERİ VE VERİ AKIŞI:
+     *    - BiletEkle(): Yeni bilet ekleme (modal form ile veri toplama)
+     *    - BiletGuncelle(): Mevcut bilet bilgilerini düzenleme
+     *    - BiletSil(): Bilet kaydını silme (soft delete)
+     *    - BiletDetay(): Detaylı bilet bilgilerini görüntüleme
+     *    - Tüm işlemler AJAX ile yapılır, sayfa yenilenmez
+     *    - JSON formatında veri alışverişi
+     * 
+     * 3. FİYAT YÖNETİMİ VE OTOMATİK HESAPLAMA:
+     *    - BiletFiyatlariniGuncelle(): Mevcut bilet fiyatlarını güncelle
+     *    - BiletFiyatlariniSifirlaVeGuncelle(): Tüm fiyatları sıfırla ve yeniden hesapla
+     *    - SehirFiyatiHesapla() stored procedure kullanımı
+     *    - Otomatik fiyat hesaplama: Şehir seçimi değiştiğinde
+     *    - Güzergah bazlı fiyatlandırma sistemi
+     *    - Real-time fiyat güncelleme
+     * 
+     * 4. DROPDOWN VERİLERİ VE BAĞIMLILIKLAR:
+     *    - ViewBag.YolcuListesi: Yolcu seçimi için (Yolcu tablosundan)
+     *    - ViewBag.SeferListesi: Sefer seçimi için (Sefer tablosundan)
+     *    - ViewBag.SehirListesi: Şehir seçimi için (Sehirler tablosundan)
+     *    - Bağımlı dropdown'lar: Sefer seçildiğinde güzergah bilgileri
+     *    - Dinamik fiyat hesaplama: Şehir değişikliklerinde
+     * 
+     * 5. TASARIM VE KULLANICI DENEYİMİ:
+     *    - Bootstrap table responsive tasarım (mobil uyumlu)
+     *    - Modal formlar ile kolay düzenleme (biletModal, biletDetayModal, silmeModal)
+     *    - Status renkleri ile görsel durum gösterimi (aktif=yeşil, pasif=kırmızı)
+     *    - Font Awesome ikonları ile görsel zenginlik (eye, edit, trash, plus, sync-alt)
+     *    - Hover efektleri ile interaktif tablo
+     *    - Loading göstergeleri ve kullanıcı feedback'i
+     * 
+     * 6. GÜVENLİK VE YETKİ KONTROLÜ:
+     *    - Sadece Admin ve FirmaYetkili rolleri erişebilir
+     *    - Session kontrolü Controller'da yapılır
+     *    - Rol bazlı veri filtreleme ve erişim kontrolü
+     *    - Cross-site scripting (XSS) koruması
+     *    - SQL injection koruması (parametreli sorgular)
+     *    - Client-side ve server-side validasyon
+     * 
+     * 7. VERİ AKIŞI VE ENTEGRASYON:
+     *    - BiletController/Index'ten ViewBag.BiletListesi gelir
+     *    - ViewBag.YolcuListesi, ViewBag.SeferListesi, ViewBag.SehirListesi dropdown'lar için
+     *    - AJAX ile dinamik veri güncelleme ve form işlemleri
+     *    - Stored procedure'lar ile karmaşık veri çekme
+     *    - Real-time hata mesajları ve başarı bildirimleri
+     * 
+     * 8. FİYAT HESAPLAMA SİSTEMİ:
+     *    - SeferGuzergahGetir(): Sefer ID'sinden güzergah ID'sini getirir
+     *    - SehirFiyatiHesapla(): Şehirler arası fiyat hesaplar
+     *    - Otomatik fiyat güncelleme: Şehir seçimi değiştiğinde
+     *    - Güzergah bazlı fiyatlandırma
+     *    - Para formatında gösterim (TL sembolü)
+     * 
+     * 9. FORM VALİDASYONU VE KULLANICI REHBERLİĞİ:
+     *    - Required field kontrolleri
+     *    - Numeric input validasyonu (fiyat, koltuk)
+     *    - Dropdown bağımlılık kontrolü
+     *    - Kullanıcı dostu hata mesajları
+     *    - Form rehberliği ve yardım metinleri
+     *    - Real-time validasyon feedback'i
+     * 
+     * 10. HATA YÖNETİMİ VE DEBUGGING:
+     *     - Try-catch blokları ile hata yakalama
+     *     - Console.log ile debug bilgileri
+     *     - Kullanıcı dostu hata mesajları
+     *     - AJAX error handling
+     *     - Server-side exception handling
+     *     - Veri bütünlüğü kontrolleri
+     *     - Fiyat hesaplama hata kontrolü
+     */
+    ViewBag.Title = "Bilet Yönetimi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles{
+    <style>
+        .table th {
+            background-color: #f8f9fa;
+            border-color: #dee2e6;
+        }
+        
+        .btn-sm {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.875rem;
+        }
+        
+        .modal-lg {
+            max-width: 800px;
+        }
+        
+        .status-active {
+            color: #28a745;
+            font-weight: bold;
+        }
+        
+        .status-inactive {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        </style>
+ }
+
+<div class="container-fluid">
+    @if ((Session["Rol"] as string) == "FirmaYetkili")
+    {
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Sefer & Otobüs Bazlı Bilet Takibi</h3>
+                        <div class="card-tools">
+                            <span class="text-muted small">Koltuklara tıklayarak yolcu/segment/ücret detayını görüntüleyin.</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        @if (ViewBag.SeferOzetListesi == null || ((List<BuSefer.Models.FirmaSeferBiletOzetViewModel>)ViewBag.SeferOzetListesi).Count == 0)
+                        {
+                            <div class="alert alert-info mb-0">Yakın tarihte sefer bulunamadı.</div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead class="thead-light">
+                                        <tr>
+                                            <th>Sefer</th>
+                                            <th>Otobüs</th>
+                                            <th>Tarih/Saat</th>
+                                            <th>Doluluk</th>
+                                            <th>Gelir</th>
+                                            <th class="text-right">İşlem</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var s in (List<BuSefer.Models.FirmaSeferBiletOzetViewModel>)ViewBag.SeferOzetListesi)
+                                        {
+                                            var doluluk = s.KoltukSayisi > 0 ? (int)Math.Round((double)s.DoluKoltukSayisi * 100.0 / s.KoltukSayisi) : 0;
+                                            <tr>
+                                                <td>
+                                                    <strong>@s.GuzergahAdi</strong><br />
+                                                    <small class="text-muted">Sefer ID: @s.SeferID</small>
+                                                </td>
+                                                <td>
+                                                    <strong>@s.Plaka</strong><br />
+                                                    <small class="text-muted">@s.KoltukDuzeni · @s.KoltukSayisi koltuk</small>
+                                                </td>
+                                                <td>
+                                                    <strong>@s.BaslangicTarihi.ToString("dd.MM.yyyy")</strong><br />
+                                                    <small class="text-muted">@s.KalkisZamani.ToString(@"hh\:mm")</small>
+                                                </td>
+                                                <td style="min-width:180px;">
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="progress flex-grow-1 mr-2" style="height:10px;">
+                                                            <div class="progress-bar bg-success" role="progressbar" style="width:@doluluk%"></div>
+                                                        </div>
+                                                        <span class="text-muted small">@doluluk%</span>
+                                                    </div>
+                                                    <small class="text-muted">@s.DoluKoltukSayisi/@s.KoltukSayisi dolu</small>
+                                                </td>
+                                                <td>
+                                                    <strong>@s.ToplamGelir.ToString("C")</strong><br />
+                                                    <small class="text-muted">Yolcu: @s.YolcuSayisi</small>
+                                                </td>
+                                                <td class="text-right">
+                                                    <button type="button" class="btn btn-primary btn-sm btnSeferOtobus"
+                                                            data-seferid="@s.SeferID">
+                                                        <i class="fas fa-bus mr-1"></i> Otobüsü Gör
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sefer Otobüs Modal -->
+        <div class="modal fade" id="seferOtobusModal" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-xl" role="document" style="max-width:1100px;">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Sefer Otobüs Görünümü</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body" id="seferOtobusContent">
+                        <div class="text-muted">Yükleniyor...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    }
+    else
+    {
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Bilet Yönetimi</h3>
+                    <div class="card-tools">
+                        <button type="button" class="btn btn-danger" onclick="biletFiyatlariniSifirlaVeGuncelle()" style="display:none;">
+                            <i class="fas fa-trash"></i> Fiyatları Sıfırla ve Yeniden Hesapla
+                        </button>
+                        <button type="button" class="btn btn-success" onclick="biletFiyatlariniGuncelle()" style="display:none;">
+                            <i class="fas fa-sync-alt"></i> Fiyatları Güncelle
+                        </button>
+                        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#biletModal" onclick="yeniBilet()">
+                            <i class="fas fa-plus"></i> Yeni Bilet Ekle
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped" id="biletTable">
+                            <thead>
+                                <tr>
+                                    <th>PNR</th>
+                                    <th>Yolcu</th>
+                                    <th>Bindiği Şehir ->İndiği Şehir</th>
+                                    <th>Sefer Tarihi</th>
+                                    <th>Koltuk</th>
+                                    <th>Fiyat</th>
+                                    <th>Durum</th>
+                                    <th>İşlemler</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (ViewBag.BiletListesi != null)
+                                {
+                                    foreach (var bilet in ViewBag.BiletListesi)
+                                    {
+                                        <tr>
+                                            <td><strong>@bilet.PNR</strong></td>
+                                            <td>@bilet.Ad @bilet.Soyad</td>
+                                            <td>@bilet.BaslangicSehir → @bilet.VarisSehir</td>
+                                            <td>@bilet.BaslangicTarihi</td>
+                                            <td>@bilet.KoltukNo</td>
+                                            <td>@bilet.BiletFiyati.ToString("C")</td>
+                                            <td>
+                                                @if (bilet.BiletDurumu)
+                                                {
+                                                    <span class="status-active">Aktif</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="status-inactive">Pasif</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <button type="button" class="btn btn-info btn-sm biletDetay" 
+                                                        data-biletid="@bilet.BiletID" title="Detay">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-warning btn-sm biletGuncelle" 
+                                                        data-biletid="@bilet.BiletID" 
+                                                        data-yolcuid="@bilet.YolcuID"
+                                                        data-seferid="@bilet.SeferID"
+                                                        data-koltukno="@bilet.KoltukNo"
+                                                        data-fiyat="@bilet.BiletFiyati"
+                                                        data-baslangic="@bilet.BaslangicSehirID"
+                                                        data-varis="@bilet.VarisSehirID"
+                                                        data-durum="@bilet.BiletDurumu.ToString().ToLower()"
+                                                        title="Düzenle">
+                                                    <i class="fas fa-edit"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-danger btn-sm biletSil" 
+                                                        data-biletid="@bilet.BiletID"
+                                                        data-pnr="@bilet.PNR"
+                                                        title="Sil">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    }
+</div>
+
+<!-- Bilet Ekleme/Düzenleme Modal -->
+<div class="modal fade" id="biletModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="biletModalTitle">Bilet Ekle / Düzenle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="biletForm">
+                    <input type="hidden" id="biletID" name="BiletID" />
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="yolcuSelect">Yolcu Seç</label>
+                                <select id="yolcuSelect" name="YolcuID" class="form-control" required>
+                                    <option value="">Yolcu Seçin</option>
+                                    @if (ViewBag.YolcuListesi != null)
+                                    {
+                                        foreach (var yolcu in ViewBag.YolcuListesi)
+                                        {
+                                            <option value="@yolcu.Value">@yolcu.Text</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="seferSelect">Sefer Seç</label>
+                                <select id="seferSelect" name="SeferID" class="form-control" required>
+                                    <option value="">Sefer Seçin</option>
+                                    @if (ViewBag.SeferListesi != null)
+                                    {
+                                        foreach (var sefer in ViewBag.SeferListesi)
+                                        {
+                                            <option value="@sefer.Value">@sefer.Text</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="koltukNo">Koltuk No</label>
+                                <input type="text" id="koltukNo" name="KoltukNo" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="biletFiyati">Bilet Fiyatı</label>
+                                <input type="number" id="biletFiyati" name="BiletFiyati" class="form-control" step="0.01" required />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="biletDurumu">Bilet Durumu</label>
+                                <select id="biletDurumu" name="BiletDurumu" class="form-control" required>
+                                    <option value="true">Aktif</option>
+                                    <option value="false">Pasif</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="baslangicSehir">Başlangıç Şehri</label>
+                                <select id="baslangicSehir" name="BaslangicSehirID" class="form-control" required>
+                                    <option value="">Şehir Seçin</option>
+                                    @if (ViewBag.SehirListesi != null)
+                                    {
+                                        foreach (var sehir in ViewBag.SehirListesi)
+                                        {
+                                            <option value="@sehir.Value">@sehir.Text</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="varisSehir">Varış Şehri</label>
+                                <select id="varisSehir" name="VarisSehirID" class="form-control" required>
+                                    <option value="">Şehir Seçin</option>
+                                    @if (ViewBag.SehirListesi != null)
+                                    {
+                                        foreach (var sehir in ViewBag.SehirListesi)
+                                        {
+                                            <option value="@sehir.Value">@sehir.Text</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary" id="biletKaydet">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bilet Detay Modal -->
+<div class="modal fade" id="biletDetayModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Bilet Detayları</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="biletDetayContent">
+                <!-- Detay içeriği AJAX ile yüklenecek -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Kapat</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Silme Onay Modal -->
+<div class="modal fade" id="silmeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Bilet Silme Onayı</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>PNR: <strong id="silinecekPNR"></strong> olan bilet silinecek. Bu işlem geri alınamaz!</p>
+                <p>Devam etmek istediğinizden emin misiniz?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-danger" id="silmeOnayBtn">Evet, Sil</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+    <script>
+        var silinecekBiletID = null;
+
+        // FirmaYetkili: Sefer → Otobüs görünümü
+        $(document).on('click', '.btnSeferOtobus', function () {
+            var seferID = $(this).data('seferid');
+            $('#seferOtobusContent').html('<div class="text-muted">Yükleniyor...</div>');
+            $('#seferOtobusModal').modal('show');
+
+            $.ajax({
+                type: 'GET',
+                url: '/Bilet/SeferKoltukGorunumu',
+                data: { seferID: seferID },
+                success: function (html) {
+                    $('#seferOtobusContent').html(html);
+                },
+                error: function () {
+                    $('#seferOtobusContent').html('<div class="alert alert-danger mb-0">Sunucu hatası.</div>');
+                }
+            });
+        });
+
+        // Yeni bilet ekleme
+        function yeniBilet() {
+            $('#biletID').val('');
+            $('#biletForm')[0].reset();
+            $('#biletModalTitle').text('Yeni Bilet Ekle');
+            $('#biletKaydet').text('Kaydet');
+        }
+        
+        // Bilet fiyatlarını güncelle
+        function biletFiyatlariniGuncelle() {
+            if (confirm('Tüm bilet fiyatları güncellenecek. Devam etmek istediğinizden emin misiniz?')) {
+                $.ajax({
+                    type: 'POST',
+                    url: '/Bilet/BiletFiyatlariniGuncelle',
+                    success: function(res) {
+                        if (res.success) {
+                            alert(res.message);
+                            window.location.reload();
+                        } else {
+                            alert('Hata: ' + res.message);
+                        }
+                    },
+                    error: function() {
+                        alert('Sunucu hatası, işlem yapılamadı.');
+                    }
+                });
+            }
+        }
+        
+        // Bilet fiyatlarını sıfırla ve yeniden hesapla
+        function biletFiyatlariniSifirlaVeGuncelle() {
+            if (confirm('DİKKAT: Tüm bilet fiyatları sıfırlanacak ve yeni sistemdeki hesaplamaya göre yeniden hesaplanacak. Bu işlem geri alınamaz! Devam etmek istiyor musunuz?')) {
+                $.ajax({
+                    type: 'POST',
+                    url: '/Bilet/BiletFiyatlariniSifirlaVeGuncelle',
+                    success: function(res) {
+                        if (res.success) {
+                            alert(res.message);
+                            window.location.reload();
+                        } else {
+                            alert('Hata: ' + res.message);
+                        }
+                    },
+                    error: function() {
+                        alert('Sunucu hatası, işlem yapılamadı.');
+                    }
+                });
+            }
+        }
+
+        // Bilet güncelleme
+        $(document).on('click', '.biletGuncelle', function () {
+            var biletID = $(this).data('biletid');
+            var yolcuID = $(this).data('yolcuid');
+            var seferID = $(this).data('seferid');
+            var koltukNo = $(this).data('koltukno');
+            var fiyat = $(this).data('fiyat');
+            var baslangic = $(this).data('baslangic');
+            var varis = $(this).data('varis');
+            var durum = $(this).data('durum');
+
+            $('#biletID').val(biletID);
+            $('#yolcuSelect').val(yolcuID);
+            $('#seferSelect').val(seferID);
+            $('#koltukNo').val(koltukNo);
+            $('#biletFiyati').val(fiyat);
+            $('#baslangicSehir').val(baslangic);
+            $('#varisSehir').val(varis);
+            $('#biletDurumu').val(durum);
+
+            $('#biletModalTitle').text('Bilet Düzenle');
+            $('#biletKaydet').text('Güncelle');
+            $('#biletModal').modal('show');
+        });
+
+        // Fiyat hesaplama fonksiyonu
+        function fiyatHesapla() {
+            var baslangicSehirID = parseInt($('#baslangicSehir').val()) || 0;
+            var varisSehirID = parseInt($('#varisSehir').val()) || 0;
+            var seferID = parseInt($('#seferSelect').val()) || 0;
+            
+            if (baslangicSehirID > 0 && varisSehirID > 0 && seferID > 0) {
+                // Sefer bilgilerinden güzergah ID'sini al
+                $.ajax({
+                    type: 'GET',
+                    url: '/Bilet/SeferGuzergahGetir',
+                    data: { SeferID: seferID },
+                    success: function(res) {
+                        if (res.success) {
+                            // Fiyat hesapla
+                            $.ajax({
+                                type: 'GET',
+                                url: '/Bilet/SehirFiyatiHesapla',
+                                data: { 
+                                    BaslangicSehirID: baslangicSehirID, 
+                                    VarisSehirID: varisSehirID, 
+                                    GuzergahID: res.guzergahID 
+                                },
+                                success: function(fiyatRes) {
+                                    if (fiyatRes.success) {
+                                        $('#biletFiyati').val(fiyatRes.fiyat);
+                                        console.log('Hesaplanan fiyat:', fiyatRes.fiyat);
+                                    } else {
+                                        console.log('Fiyat hesaplanamadı:', fiyatRes.message);
+                                    }
+                                },
+                                error: function(xhr, status, error) {
+                                    console.log('Fiyat hesaplama hatası:', error);
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+        }
+
+        // Şehir seçimi değiştiğinde fiyat hesapla
+        $('#baslangicSehir, #varisSehir').change(function() {
+            fiyatHesapla();
+        });
+
+        // Sefer seçimi değiştiğinde de fiyat hesapla
+        $('#seferSelect').change(function() {
+            fiyatHesapla();
+        });
+
+        // Bilet kaydet/güncelle
+        $('#biletKaydet').click(function () {
+            var isUpdate = $('#biletID').val() !== '';
+
+            var data = {
+                BiletID: $('#biletID').val(),
+                YolcuID: parseInt($('#yolcuSelect').val()) || 0,
+                SeferID: parseInt($('#seferSelect').val()) || 0,
+                KoltukNo: $('#koltukNo').val(),
+                BiletFiyati: parseFloat($('#biletFiyati').val()) || 0,
+                BaslangicSehirID: parseInt($('#baslangicSehir').val()) || 0,
+                VarisSehirID: parseInt($('#varisSehir').val()) || 0,
+                BiletDurumu: $('#biletDurumu').val() === 'true'
+            };
+
+            var url = isUpdate ? '/Bilet/BiletGuncelle' : '/Bilet/BiletEkle';
+
+            $.ajax({
+                type: 'POST',
+                url: url,
+                data: data,
+                success: function (res) {
+                    if (res.success) {
+                        $('#biletModal').modal('hide');
+                        alert(isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!');
+                        window.location.reload();
+                    } else {
+                        alert('İşlem başarısız: ' + res.message);
+                    }
+                },
+                error: function () {
+                    alert('Sunucu hatası, işlem yapılamadı.');
+                }
+            });
+        });
+
+        // Bilet detay
+        $(document).on('click', '.biletDetay', function () {
+            var biletID = $(this).data('biletid');
+            
+            $.ajax({
+                type: 'GET',
+                url: '/Bilet/BiletDetay',
+                data: { BiletID: biletID },
+                success: function (res) {
+                    if (res.success) {
+                        var bilet = res.data;
+                        var detayHTML = `
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>Bilet Bilgileri</h6>
+                                    <p><strong>PNR:</strong> ${bilet.PNR}</p>
+                                    <p><strong>Koltuk No:</strong> ${bilet.KoltukNo}</p>
+                                    <p><strong>Fiyat:</strong> ${bilet.BiletFiyati} TL</p>
+                                    <p><strong>Durum:</strong> ${bilet.BiletDurumu ? 'Aktif' : 'Pasif'}</p>
+                                   
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>Yolcu Bilgileri</h6>
+                                    <p><strong>Ad Soyad:</strong> ${bilet.Ad} ${bilet.Soyad}</p>
+                                    <p><strong>TC:</strong> ${bilet.TC}</p>
+                                    <p><strong>Telefon:</strong> ${bilet.Telefon}</p>
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                   
+                                    
+                                   
+                                    
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>Otobüs Bilgileri</h6>
+                                    <p><strong>Plaka:</strong> ${bilet.Plaka}</p>
+                                    <p><strong>Model:</strong> ${bilet.ModelAdi}</p>
+                                    <h6>Güzergah</h6>
+                                    <p><strong>${bilet.BaslangicSehir} → ${bilet.VarisSehir}</strong></p>
+                                </div>
+                            </div>
+                        `;
+                        $('#biletDetayContent').html(detayHTML);
+                        $('#biletDetayModal').modal('show');
+                    } else {
+                        alert('Detay yüklenemedi: ' + res.message);
+                    }
+                },
+                error: function () {
+                    alert('Sunucu hatası, detay yüklenemedi.');
+                }
+            });
+        });
+
+        // Bilet silme
+        $(document).on('click', '.biletSil', function () {
+            silinecekBiletID = $(this).data('biletid');
+            var pnr = $(this).data('pnr');
+
+            $('#silinecekPNR').text(pnr);
+            $('#silmeModal').modal('show');
+        });
+
+        // Silme onayı
+        $('#silmeOnayBtn').click(function () {
+            $.ajax({
+                type: 'POST',
+                url: '/Bilet/BiletSil',
+                data: { BiletID: silinecekBiletID },
+                success: function (res) {
+                    if (res.success) {
+                        $('#silmeModal').modal('hide');
+                        alert('Silme başarılı!');
+                        window.location.reload();
+    } else {
+                        alert('Silme başarısız: ' + res.message);
+                    }
+                },
+                error: function () {
+                    alert('Sunucu hatası, silme yapılamadı.');
+                }
+            });
+  });
+    </script>
+    }

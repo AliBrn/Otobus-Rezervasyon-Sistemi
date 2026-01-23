@@ -1,0 +1,203 @@
+﻿@{
+     
+     
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Giriş Yap</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            height: 100vh;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+        }
+
+        .login-container {
+            background-color: #fff;
+            padding: 30px 35px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            width: min(520px, 92vw);   /* Daha geniş ama mobilde taşmaz */
+            max-width: 520px;
+        }
+
+            .login-container h2 {
+                text-align: center;
+                margin-bottom: 25px;
+                color: #333;
+            }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+            .form-group label {
+                display: block;
+                margin-bottom: 6px;
+                color: #444;
+            }
+
+            .form-group input {
+                width: 100%;
+                padding: 10px;
+                border: 1px solid #ccc;
+                border-radius: 5px;
+            }
+
+        .login-button {
+            width: 100%;
+            padding: 10px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+            .login-button:hover {
+                background-color: #2980b9;
+            }
+
+        .options {
+            margin-top: 15px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+            .options a {
+                text-decoration: none;
+                color: #3498db;
+            }
+
+                .options a:hover {
+                    text-decoration: underline;
+                }
+
+        /* Başarı popup (ekran ortası) */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 16px;
+        }
+
+        .popup {
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 14px 40px rgba(0,0,0,0.2);
+            width: min(520px, 94vw);
+            padding: 18px 18px 14px 18px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .popup-title {
+            margin: 0 0 8px 0;
+            font-size: 18px;
+            font-weight: 800;
+            color: #145a2d;
+        }
+
+        .popup-msg {
+            margin: 0 0 14px 0;
+            font-size: 14px;
+            color: #333;
+            line-height: 1.45;
+        }
+
+        .popup-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .popup-btn {
+            padding: 9px 14px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .popup-btn.ok {
+            background: #22c55e;
+            color: #fff;
+        }
+
+        .popup-btn.ok:hover {
+            background: #16a34a;
+                }
+    </style>
+</head>
+<body>
+
+    @if (TempData["Basarili"] != null)
+    {
+        <div class="overlay" id="successOverlay" role="dialog" aria-modal="true" aria-labelledby="successTitle">
+            <div class="popup">
+                <div class="popup-title" id="successTitle">Şifreniz başarıyla değişti</div>
+                <p class="popup-msg">@TempData["Basarili"]</p>
+                <div class="popup-actions">
+                    <button type="button" class="popup-btn ok" onclick="closeSuccessOverlay()">Tamam</button>
+                </div>
+            </div>
+        </div>
+        <script>
+            function closeSuccessOverlay() {
+                var el = document.getElementById('successOverlay');
+                if (el) el.style.display = 'none';
+            }
+            // Arka plana tıklayınca kapat
+            document.addEventListener('click', function (e) {
+                var overlay = document.getElementById('successOverlay');
+                if (!overlay) return;
+                if (e.target === overlay) closeSuccessOverlay();
+            });
+            // İstersen otomatik kapansın (3 sn)
+            setTimeout(closeSuccessOverlay, 3000);
+        </script>
+    }
+
+    <form class="login-container" method="post" action="/Login/Login">
+        <h2>Giriş Yap</h2>
+
+        @if (ViewBag.Hata != null)
+        {
+            <div style="background:#ffecec;border:1px solid #ffb4b4;color:#7a1f1f;padding:10px;border-radius:6px;margin-bottom:12px;font-size:14px;">
+                @ViewBag.Hata
+            </div>
+        }
+
+        <div class="form-group">
+            <label for="username">Kullanıcı Adı</label>
+            <input type="text" id="username" name="KullaniciAdi" required placeholder="Kullanıcı adınızı girin">
+        </div>
+
+        <div class="form-group">
+            <label for="password">Şifre</label>
+            <input type="password" id="password" name="Sifre" required placeholder="Şifrenizi girin">
+        </div>
+
+        <button type="submit" class="login-button">Giriş Yap</button>
+
+        <div class="options">
+            <a href="/Login/KayitOl">Yeni Kayıt Ol</a>
+            <a href="/Login/SifremiUnuttum">Şifremi Unuttum</a>
+        </div>
+    </form>
+
+</body>
+</html>

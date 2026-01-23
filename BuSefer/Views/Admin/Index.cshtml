@@ -1,0 +1,285 @@
+﻿@{
+    /*
+     * ===========================================
+     * ADMIN/INDEX.CSHTML - ADMIN DASHBOARD
+     * ===========================================
+     * 
+     * Bu dosya admin kullanıcılarının sistem geneli dashboard'unu gösterir:
+     * 
+     * 1. MODEL YAPISI:
+     *    - Degerler ViewModel kullanır
+     *    - AdminPanelController'dan gelen istatistikler
+     *    - Toplam firma, çalışan, otobüs, sefer, bilet sayıları
+     * 
+     * 2. DASHBOARD KARTLARI:
+     *    - 8 farklı istatistik kartı
+     *    - Renk kodlu kategoriler (primary, success, info, warning, danger)
+     *    - Font Awesome ikonları
+     *    - Hover animasyonları
+     * 
+     * 3. İSTATİSTİKLER:
+     *    - Toplam Firma: Sistemdeki firma sayısı
+     *    - Aktif Çalışan: FirmaPersonel tablosundaki aktif personel
+     *    - Aktif Sefer: Mevcut sefer sayısı
+     *    - Toplam Otobüs: Sistemdeki otobüs sayısı
+     *    - Toplam Güzergah: Mevcut güzergah sayısı
+     *    - Toplam Şehir: Şehir sayısı
+     *    - Toplam Kullanıcı: Kayıtlı kullanıcı sayısı
+     *    - Toplam Bilet: Satılan bilet sayısı
+     * 
+     * 4. TASARIM:
+     *    - Bootstrap grid sistemi
+     *    - Responsive kartlar (col-lg-3 col-md-6)
+     *    - CSS animasyonları
+     *    - Modern dashboard tasarımı
+     * 
+     * 5. GÜVENLİK:
+     *    - Sadece Admin rolü erişebilir
+     *    - Session kontrolü Controller'da
+     * 
+     * 6. VERİ AKIŞI:
+     *    - AdminPanelController/Index'ten Degerler modeli ile gelir
+     *    - LINQ sorguları ile gerçek zamanlı istatistikler
+     */
+    ViewBag.Title = "Admin Dashboard";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@model BuSefer.Models.Degerler
+<style>
+    /* Dashboard Cards */
+    .dashboard-card {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        transition: transform 0.3s ease;
+        border-left: 4px solid;
+        text-align: center;
+    }
+
+    .dashboard-card:hover {
+        transform: translateY(-5px);
+    }
+
+    .card-primary { border-left-color: #007bff; }
+    .card-success { border-left-color: #28a745; }
+    .card-info { border-left-color: #17a2b8; }
+    .card-warning { border-left-color: #ffc107; }
+    .card-danger { border-left-color: #dc3545; }
+    .card-secondary { border-left-color: #6c757d; }
+    .card-dark { border-left-color: #343a40; }
+    .card-purple { border-left-color: #6f42c1; }
+
+    .card-icon {
+        font-size: 2.5rem;
+        margin-bottom: 15px;
+    }
+
+    .card-number {
+        font-size: 2rem;
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+
+    .card-title {
+        color: #6c757d;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+</style>
+<!-- Tamamı aktif değil düzeltcen-->
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2 class="mb-0">
+                <i class="fas fa-tachometer-alt text-primary mr-2"></i>Admin Dashboard
+            </h2>
+            <p class="text-muted">Sistem genel durumu ve istatistikler</p>
+        </div>
+    </div>
+
+    <!-- Dashboard Cards -->
+    <div class="row">
+        <!-- Toplam Firma -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-primary">
+                <div class="card-icon text-primary">
+                    <i class="fas fa-building"></i>
+                </div>
+                <div class="card-number text-primary">@Model.ToplamFirma</div>
+                <div class="card-title">Toplam Firma</div>
+            </div>
+        </div>
+
+        <!-- Toplam Çalışan -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-success">
+                <div class="card-icon text-success">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="card-number text-success">@Model.ToplamCalisan</div>
+                <div class="card-title">Aktif Çalışan</div>
+            </div>
+        </div>
+
+        <!-- Aktif Sefer -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-info">
+                <div class="card-icon text-info">
+                    <i class="fas fa-calendar-check"></i>
+                </div>
+                <div class="card-number text-info">@Model.AktifSefer</div>
+                <div class="card-title">Aktif Sefer</div>
+            </div>
+        </div>
+
+        <!-- Toplam Otobüs -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-warning">
+                <div class="card-icon text-warning">
+                    <i class="fas fa-bus"></i>
+                </div>
+                <div class="card-number text-warning">@Model.ToplamOtobus</div>
+                <div class="card-title">Toplam Otobüs</div>
+            </div>
+        </div>
+
+        <!-- Toplam Kullanıcı -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-danger">
+                <div class="card-icon text-danger">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div class="card-number text-danger">@Model.ToplamKullanici</div>
+                <div class="card-title">Toplam Kullanıcı</div>
+            </div>
+        </div>
+
+        <!-- En Düşük Fiyat -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-secondary">
+                <div class="card-icon text-secondary">
+                    <i class="fas fa-arrow-down"></i>
+                </div>
+                <div class="card-number text-secondary">₺@Model.EnDusukFiyat.ToString("0.##")</div>
+                <div class="card-title">En Düşük Fiyat</div>
+            </div>
+        </div>
+
+        <!-- En Yüksek Fiyat -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-dark">
+                <div class="card-icon text-dark">
+                    <i class="fas fa-arrow-up"></i>
+                </div>
+                <div class="card-number text-dark">₺@Model.EnYuksekFiyat.ToString("0.##")</div>
+                <div class="card-title">En Yüksek Fiyat</div>
+            </div>
+        </div>
+
+        <!-- Toplam Şehir -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-purple">
+                <div class="card-icon text-purple">
+                    <i class="fas fa-city"></i>
+                </div>
+                <div class="card-number text-purple">@Model.ToplamSehir</div>
+                <div class="card-title">Toplam Şehir</div>
+            </div>
+        </div>
+
+        <!-- Toplam Güzergah (Aktif) -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-primary">
+                <div class="card-icon text-primary">
+                    <i class="fas fa-route"></i>
+                </div>
+                <div class="card-number text-primary">@Model.AktifGuzergah</div>
+                <div class="card-title">Toplam Güzergah (Aktif)</div>
+            </div>
+        </div>
+
+        <!-- Toplam Bilet -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-success">
+                <div class="card-icon text-success">
+                    <i class="fas fa-ticket-alt"></i>
+                </div>
+                <div class="card-number text-success">@Model.ToplamBilet</div>
+                <div class="card-title">Toplam Bilet</div>
+            </div>
+        </div>
+
+        <!-- Toplam Personel Harcama -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-info">
+                <div class="card-icon text-info">
+                    <i class="fas fa-money-bill-wave"></i>
+                </div>
+                <div class="card-number text-info">₺@Model.ToplamHarcamaTutar.ToString("0.##")</div>
+                <div class="card-title">Toplam Personel Harcama</div>
+            </div>
+        </div>
+
+        <!-- Gelir Harcama -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-success">
+                <div class="card-icon text-success">
+                    <i class="fas fa-plus-circle"></i>
+                </div>
+                <div class="card-number text-success">₺@Model.ToplamGelir.ToString("0.##")</div>
+                <div class="card-title">Toplam Gelir</div>
+            </div>
+        </div>
+
+        <!-- Toplam Personel Maaş -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-danger">
+                <div class="card-icon text-danger">
+                    <i class="fas fa-money-check-alt"></i>
+                </div>
+                <div class="card-number text-danger">₺@Model.ToplamPersonelMaas.ToString("0.##")</div>
+                <div class="card-title">Toplam Personel Maaş</div>
+            </div>
+        </div>
+
+        <!-- Bugün Kalkan Sefer -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-warning">
+                <div class="card-icon text-warning">
+                    <i class="fas fa-file-invoice"></i>
+                </div>
+                <div class="card-number text-warning">@Model.ToplamFatura</div>
+                <div class="card-title">Bugün Kalkan Sefer</div>
+            </div>
+        </div>
+
+        <!-- Aktif Güzergah -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-info">
+                <div class="card-icon text-info">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="card-number text-info">@Model.AktifGuzergah</div>
+                <div class="card-title">Aktif Güzergah</div>
+            </div>
+        </div>
+
+        <!-- Pasif Güzergah -->
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="dashboard-card card-secondary">
+                <div class="card-icon text-secondary">
+                    <i class="fas fa-pause-circle"></i>
+                </div>
+                <div class="card-number text-secondary">@Model.PasifGuzergah</div>
+                <div class="card-title">Pasif Güzergah</div>
+            </div>
+        </div>
+    </div>
+
+   
+      </div>
+
