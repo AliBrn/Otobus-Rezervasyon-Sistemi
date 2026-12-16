@@ -1,3 +1,7 @@
+﻿@*
+    ÜYE İŞLEMLERİ (yalnızca Admin): kullanıcı listesi ve rol değiştirme (Admin / Firma Yetkili / Kullanıcı),
+    kullanıcıyı pasife alma. Onaylar onayla(), sonuçlar bildir() ile SweetAlert penceresinde gösterilir.
+*@
 @{
     ViewBag.Title = "Üye İşlemleri";
     Layout = "~/Views/Shared/_Layout.cshtml";
@@ -70,9 +74,25 @@
                                     {
                                         <span class="badge badge-dark">Admin</span>
                                     }
-                                    else if (u.Rol == "FirmaYetkili")
+                                    else if (u.Rol == "Yonetici")
                                     {
-                                        <span class="badge badge-info">Firma Yetkili</span>
+                                        <span class="badge badge-info">Firma Yöneticisi</span>
+                                    }
+                                    else if (u.Rol == "Surucu")
+                                    {
+                                        <span class="badge badge-warning">Şoför</span>
+                                    }
+                                    else if (u.Rol == "Yazihane")
+                                    {
+                                        <span class="badge badge-primary">Yazıhane</span>
+                                    }
+                                    else if (u.Rol == "Calisan" || u.Rol == "Personel")
+                                    {
+                                        <span class="badge badge-light border">Çalışan</span>
+                                    }
+                                    else if (u.Rol == "Pasif")
+                                    {
+                                        <span class="badge badge-light border text-muted">Eski personel (pasif)</span>
                                     }
                                     else
                                     {
@@ -89,7 +109,7 @@
                                             Kullanıcı Yap
                                         </button>
                                         <button type="button" class="btn btn-sm btn-outline-info mr-1 mb-1 btnOpenFirmaYetkili" data-id="@u.KullaniciID">
-                                            Firma Yetkili Yap
+                                            Firma Yöneticisi Yap
                                         </button>
                                         <button type="button" class="btn btn-sm btn-outline-dark mb-1 btnSetAdmin" data-id="@u.KullaniciID">
                                             Admin Yap
@@ -126,7 +146,7 @@
                             <option value="@f.Value">@f.Text</option>
                         }
                     </select>
-                    <small class="text-muted">Varsayılan: YetkiTipi=Yönetici, Maaş=0, AktifMi=true</small>
+                    <small class="text-muted">Kişi bu firmada zaten personelse kaydı korunur ve yönetici yapılır; başka firmadaki kaydı geçmişiyle birlikte pasife alınır.</small>
                 </div>
             </div>
             <div class="modal-footer">
@@ -147,14 +167,13 @@
             data: data,
             success: function (res) {
                 if (res && res.success) {
-                    alert(okMsg || res.message || 'İşlem başarılı.');
-                    location.reload();
+                    bildir(true, okMsg || res.message || 'İşlem başarılı.').then(function () { location.reload(); });
                 } else {
-                    alert((res && res.message) ? res.message : 'İşlem başarısız.');
+                    bildir(false, (res && res.message) ? res.message : 'İşlem başarısız.');
                 }
             },
             error: function () {
-                alert('Sunucu hatası.');
+                bildir(false, 'Sunucu hatası.');
             }
         });
     }
@@ -162,22 +181,25 @@
     $(document).on('click', '.btnSetAdmin', function () {
         var id = parseInt($(this).data('id'), 10) || 0;
         if (!id) return;
-        if (!confirm('Bu kullanıcı Admin yapılacak. (Varsa Firma Yetkili kaydı kaldırılır) Devam edilsin mi?')) return;
-        postJson('/KullaniciIslemleri/SetAdmin', { kullaniciId: id }, 'Admin atandı.');
+        onayla('Bu kullanıcı Admin yapılacak. (Varsa Firma Yetkili kaydı kaldırılır) Devam edilsin mi?', 'Evet, Admin yap').then(function (ok) {
+            if (ok) postJson('/KullaniciIslemleri/SetAdmin', { kullaniciId: id }, 'Admin atandı.');
+        });
     });
 
     $(document).on('click', '.btnSilKullanici', function () {
         var id = parseInt($(this).data('id'), 10) || 0;
         if (!id) return;
-        if (!confirm('Bu kullanıcı pasife alınacak ve giriş yapamayacak. Devam edilsin mi?')) return;
-        postJson('/KullaniciIslemleri/Sil', { kullaniciId: id }, 'Kullanıcı pasife alındı.');
+        onayla('Bu kullanıcı pasife alınacak ve giriş yapamayacak. Devam edilsin mi?', 'Evet, pasife al').then(function (ok) {
+            if (ok) postJson('/KullaniciIslemleri/Sil', { kullaniciId: id }, 'Kullanıcı pasife alındı.');
+        });
     });
 
     $(document).on('click', '.btnSetKullanici', function () {
         var id = parseInt($(this).data('id'), 10) || 0;
         if (!id) return;
-        if (!confirm('Bu kullanıcı normal Kullanıcı yapılacak. (Admin/Firma Yetkili kayıtları kaldırılır) Devam edilsin mi?')) return;
-        postJson('/KullaniciIslemleri/SetKullanici', { kullaniciId: id }, 'Rol Kullanıcı yapıldı.');
+        onayla('Bu kullanıcı normal Kullanıcı yapılacak. (Admin/Firma Yetkili kayıtları kaldırılır) Devam edilsin mi?', 'Evet, değiştir').then(function (ok) {
+            if (ok) postJson('/KullaniciIslemleri/SetKullanici', { kullaniciId: id }, 'Rol Kullanıcı yapıldı.');
+        });
     });
 
     $(document).on('click', '.btnOpenFirmaYetkili', function () {
@@ -192,7 +214,7 @@
         var kullaniciId = parseInt($('#fyKullaniciId').val(), 10) || 0;
         var firmaId = parseInt($('#fyFirmaId').val(), 10) || 0;
         if (!kullaniciId) return;
-        if (!firmaId) { alert('Firma seçmelisiniz.'); return; }
+        if (!firmaId) { bildir('uyari', 'Firma seçmelisiniz.'); return; }
 
         postJson('/KullaniciIslemleri/SetFirmaYetkili', { kullaniciId: kullaniciId, firmaId: firmaId }, 'Firma yetkili atandı.');
     });

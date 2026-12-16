@@ -2,9 +2,17 @@ using System;
 using System.Linq;
 using System.Web.Mvc;
 using BuSefer.Models;
+using BuSefer.Infrastructure;
 
 namespace BuSefer.Controllers
 {
+    /*
+     * AYARLAR CONTROLLER - Panel kullanıcılarının hesap ayarları
+     * - Admin, firma yöneticisi, personel (çalışan/şoför) ve yazıhane kendi ad, soyad, telefon,
+     *   e-posta, kullanıcı adı ve şifresini buradan değiştirir.
+     * - Müşteriler (Kullanici rolü) bu sayfayı kullanmaz; Anasayfa/Profilim'e yönlendirilir.
+     * - Şifre değiştirirken mevcut şifre BCrypt ile doğrulanır, yeni şifre hashlenerek kaydedilir.
+     */
     public class AyarlarController : Controller
     {
         private readonly BuSeferEntities db = new BuSeferEntities();
@@ -12,7 +20,7 @@ namespace BuSefer.Controllers
         private bool IsAllowedRole()
         {
             var rol = Session["Rol"] as string;
-            return rol == "Admin" || rol == "FirmaYetkili";
+            return rol == "Admin" || rol == "FirmaYetkili" || rol == "Personel" || rol == "Yazihane";
         }
 
         private int? CurrentUserId()
@@ -23,6 +31,7 @@ namespace BuSefer.Controllers
             return null;
         }
 
+        // Hesap ayarları sayfası: personel/yönetici/admin kendi bilgilerini ve şifresini buradan değiştirir.
         public ActionResult Index()
         {
             if (Session == null || Session["KullaniciID"] == null)
@@ -43,7 +52,7 @@ namespace BuSefer.Controllers
 
             // Firma bilgisi (sadece firma yetkilisi)
             var rolStr = Session["Rol"] as string;
-            if (rolStr == "FirmaYetkili" && Session["FirmaID"] != null)
+            if ((rolStr == "FirmaYetkili" || rolStr == "Personel" || rolStr == "Yazihane") && Session["FirmaID"] != null)
             {
                 int firmaId;
                 if (int.TryParse(Session["FirmaID"].ToString(), out firmaId))
@@ -66,7 +75,7 @@ namespace BuSefer.Controllers
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
+        // CSRF: genel CsrfFiltresi doğrular (form alanı veya başlık)
         public ActionResult ProfilGuncelle(HesapAyarlarViewModel model)
         {
             if (Session == null || Session["KullaniciID"] == null)
@@ -88,31 +97,24 @@ namespace BuSefer.Controllers
                 return RedirectToAction("Index");
             }
 
-            if (string.IsNullOrWhiteSpace(model.Ad) || string.IsNullOrWhiteSpace(model.Soyad))
+            var hata = GirdiDogrulama.KayitHatasi(model.Ad, model.Soyad, model.Telefon, model.Email, k.KullaniciAdi);
+            if (hata != null)
             {
-                TempData["Hata"] = "Ad ve Soyad boş olamaz.";
+                TempData["Hata"] = hata;
                 return RedirectToAction("Index");
             }
 
-            if (!string.IsNullOrWhiteSpace(model.Email))
+            var email = model.Email.Trim().ToLowerInvariant();
+            if (db.Kullanici.Any(x => x.Email == email && x.KullaniciID != k.KullaniciID))
             {
-                var email = model.Email.Trim();
-                var emailKullanan = db.Kullanici.FirstOrDefault(x => x.Email == email && x.KullaniciID != k.KullaniciID);
-                if (emailKullanan != null)
-                {
-                    TempData["Hata"] = "Bu email adresi başka bir kullanıcı tarafından kullanılıyor.";
-                    return RedirectToAction("Index");
-                }
-                k.Email = email;
-            }
-            else
-            {
-                k.Email = null;
+                TempData["Hata"] = "Bu e-posta adresi başka bir kullanıcı tarafından kullanılıyor.";
+                return RedirectToAction("Index");
             }
 
+            k.Email = email;
             k.Ad = model.Ad.Trim();
             k.Soyad = model.Soyad.Trim();
-            k.Telefon = string.IsNullOrWhiteSpace(model.Telefon) ? null : model.Telefon.Trim();
+            k.Telefon = GirdiDogrulama.TelefonNormal(model.Telefon);
 
             db.SaveChanges();
 
@@ -121,7 +123,7 @@ namespace BuSefer.Controllers
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
+        // CSRF: genel CsrfFiltresi doğrular (form alanı veya başlık)
         public ActionResult SifreGuncelle(HesapAyarlarViewModel model)
         {
             if (Session == null || Session["KullaniciID"] == null)
@@ -150,15 +152,24 @@ namespace BuSefer.Controllers
                 return RedirectToAction("Index");
             }
 
-            if (k.Sifre != model.MevcutSifre)
+            var kilit = GirisKilidi.KalanDakika("sifredegistir", k.KullaniciAdi, GirisKilidi.IstemciIp(Request));
+            if (kilit.HasValue)
             {
+                TempData["Hata"] = "Çok sayıda hatalı deneme yapıldı. Lütfen " + kilit + " dakika sonra tekrar deneyin.";
+                return RedirectToAction("Index");
+            }
+
+            if (!SifreServisi.Dogrula(model.MevcutSifre, k.Sifre))
+            {
+                GirisKilidi.HataEkle("sifredegistir", k.KullaniciAdi, GirisKilidi.IstemciIp(Request));
                 TempData["Hata"] = "Mevcut şifre hatalı.";
                 return RedirectToAction("Index");
             }
 
-            if (model.YeniSifre.Length < 6)
+            var kuralHatasi = SifreServisi.KuralHatasi(model.YeniSifre);
+            if (kuralHatasi != null)
             {
-                TempData["Hata"] = "Yeni şifre en az 6 karakter olmalıdır.";
+                TempData["Hata"] = kuralHatasi;
                 return RedirectToAction("Index");
             }
 
@@ -168,7 +179,7 @@ namespace BuSefer.Controllers
                 return RedirectToAction("Index");
             }
 
-            k.Sifre = model.YeniSifre;
+            k.Sifre = SifreServisi.Hashle(model.YeniSifre);
             db.SaveChanges();
 
             TempData["Basarili"] = "Şifreniz güncellendi.";

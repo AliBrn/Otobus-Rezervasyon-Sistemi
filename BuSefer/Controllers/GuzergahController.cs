@@ -1,318 +1,499 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Data.Entity;
-using BuSefer.Models;
 using System.Globalization;
+using System.Linq;
+using System.Web.Mvc;
+using BuSefer.Infrastructure;
+using BuSefer.Models;
 
 namespace BuSefer.Controllers
 {
     /*
-     * ===========================================
-     * GÜZERGAH CONTROLLER - GÜZERGAH YÖNETİMİ
-     * ===========================================
-     * 
-     * Bu controller güzergah (rota) yönetimi için kullanılır:
-     * 
-     * 1. GÜZERGAH LİSTELEME:
-     *    - Index(): GuzergahBilgi() stored procedure ile güzergah listesi
-     * 
-     * 2. ŞEHİR SIRASI:
-     *    - GuzergahSehirSirasi(): AJAX ile güzergahtaki şehir sırasını getirme
-     *    - Stored procedure kullanımı, JSON response döndürme
+     * GÜZERGAH YÖNETİMİ
+     * - Her firma kendi güzergahlarını yönetir (Guzergah.FirmaID). FirmaID NULL olanlar ortak şablondur;
+     *   firma yöneticisi şablonu tek tıkla kendi firmasına kopyalar.
+     * - Güzergah adım adım oluşturulur: başlangıç ili seçilir, sonra sadece bir önceki ile KOMŞU iller eklenebilir
+     *   (Diyarbakır'dan doğrudan İstanbul'a geçilemez; Elazığ, Malatya ... sırayla eklenir).
+     * - Kaydederken ters yön (dönüş) güzergahı otomatik oluşturulur / güncellenir.
+     * - Fiyat: güzergahtaki her komşu il çifti (segment) için firma kendi fiyatını girer;
+     *   girmediği segmentte ortak fiyat kullanılır. Bilet fiyatı = binilen ve inilen il arasındaki segmentlerin toplamı.
      */
     public class GuzergahController : Controller
     {
-        // Entity Framework veritabanı bağlantısı
         BuSeferEntities db = new BuSeferEntities();
 
-        private bool IsAuthorizedAdminOrFirmaYetkili()
+        private string Rol { get { return Session["Rol"] as string; } }
+        private bool YoneticiMi { get { return Session["KullaniciID"] != null && (Rol == "Admin" || Rol == "FirmaYetkili"); } }
+        private bool AdminMi { get { return Session["KullaniciID"] != null && Rol == "Admin"; } }
+        private int? FirmaId { get { return Session["FirmaID"] as int?; } }
+
+        private JsonResult Sonuc(bool basarili, string mesaj, object ek = null)
         {
-            if (Session["KullaniciID"] == null) return false;
-            var rol = Session["Rol"] as string;
-            return rol == "Admin" || rol == "FirmaYetkili";
+            return Json(new { success = basarili, message = mesaj, data = ek }, JsonRequestBehavior.AllowGet);
         }
-        
-        // GET: Guzergah - Güzergah listesi (Stored Procedure kullanır)
+
+        // Düzenleme yetkisi: Admin her şeyi; firma yöneticisi sadece kendi firmasının güzergahını
+        private bool DuzenleyebilirMi(Guzergah g)
+        {
+            if (g == null || !YoneticiMi) return false;
+            if (AdminMi) return true;
+            return g.FirmaID.HasValue && g.FirmaID == FirmaId;
+        }
+
+        private class Durak { public int SehirID; public string Sehir; }
+
+        private Dictionary<int, List<Durak>> DurakHaritasi(ICollection<int> guzergahIds)
+        {
+            return db.GuzergahSehirleri
+                .Where(gs => guzergahIds.Contains(gs.GuzergahID))
+                .OrderBy(gs => gs.SiraNo)
+                .Select(gs => new { gs.GuzergahID, gs.SehirID, gs.Sehirler.Sehir })
+                .ToList()
+                .GroupBy(x => x.GuzergahID)
+                .ToDictionary(g => g.Key, g => g.Select(x => new Durak { SehirID = x.SehirID, Sehir = x.Sehir }).ToList());
+        }
+
+        // Komşu olmayan ardışık durakları döner (boşsa zincir geçerli)
+        private static List<string> KomsuOlmayanlar(List<Durak> duraklar)
+        {
+            var liste = new List<string>();
+            for (int i = 0; i + 1 < duraklar.Count; i++)
+                if (!GeoNeighbors.AreNeighbors(duraklar[i].Sehir, duraklar[i + 1].Sehir))
+                    liste.Add(duraklar[i].Sehir + " → " + duraklar[i + 1].Sehir);
+            return liste;
+        }
+
+        // =========================
+        // LİSTE
+        // =========================
         public ActionResult Index()
         {
-            // GÜVENLİK KONTROLÜ 1: Giriş yapmış mı?
-            if (Session["KullaniciID"] == null)
+            if (Session["KullaniciID"] == null) return RedirectToAction("Index", "Login");
+            if (!YoneticiMi) return RedirectToAction("Index", Rol == "Kullanici" ? "Anasayfa" : "Login");
+
+            // Numarasız güzergahlara numara ver; ters yönü olmayanın dönüşünü oluştur (gidiş tek, dönüş çift numara)
+            var numaraFirmalari = AdminMi
+                ? db.Guzergah.Select(x => x.FirmaID).Distinct().ToList()
+                : new List<int?> { FirmaId };
+            foreach (var nf in numaraFirmalari)
             {
-                return RedirectToAction("Index", "Login");
+                if (!nf.HasValue && !AdminMi) continue;
+                using (var tx = db.Database.BeginTransaction())
+                {
+                    GuzergahNumara.Tamamla(db, nf, TersOlustur);
+                    tx.Commit();
+                }
             }
 
-            // GÜVENLİK KONTROLÜ 2: Admin veya FirmaYetkili rolü var mı?
-            var rol = Session["Rol"] as string;
-            if (rol != "Admin" && rol != "FirmaYetkili")
+            IQueryable<Guzergah> sorgu = db.Guzergah;
+            if (!AdminMi)
             {
-                // Diğer rolleri kendi panellerine yönlendir
-                if (rol == "Kullanici")
-                    return RedirectToAction("Index", "Anasayfa");
-                return RedirectToAction("Index", "Login");
+                var fid = FirmaId;
+                sorgu = sorgu.Where(g => g.FirmaID == fid || g.FirmaID == null);
             }
+            var guzler = sorgu.ToList();
+            var ids = guzler.Select(g => g.GuzergahID).ToList();
+            var duraklar = DurakHaritasi(ids);
+            var seferSayilari = db.Sefer.Where(s => ids.Contains(s.GuzergahID) && s.Durum == SeferDurumlari.Aktif)
+                .GroupBy(s => s.GuzergahID).Select(g => new { g.Key, Sayi = g.Count() }).ToList()
+                .ToDictionary(x => x.Key, x => x.Sayi);
+            var firmaAdlari = db.Firma.ToList().ToDictionary(f => f.FirmaID, f => f.FirmaAdi);
+            var numaralar = GuzergahNumara.Numaralar(db, ids);
 
-            var guzergahlar = db.Guzergah
-                .Select(g => new GuzergahListItemViewModel
+            var simdi = DateTime.Now;
+            var satirlar = new List<GuzergahSatir>();
+            foreach (var g in guzler)
+            {
+                List<Durak> d;
+                if (!duraklar.TryGetValue(g.GuzergahID, out d)) d = new List<Durak>();
+                decimal toplam = 0;
+                string fiyatHata = null;
+                if (d.Count >= 2)
+                    FiyatServisi.YolculukFiyati(db, d.Select(x => x.SehirID).ToList(), d.First().SehirID, d.Last().SehirID, g.FirmaID, simdi, out toplam, out fiyatHata);
+                else fiyatHata = "Durak yok";
+                int aktifSefer;
+                seferSayilari.TryGetValue(g.GuzergahID, out aktifSefer);
+                satirlar.Add(new GuzergahSatir
                 {
                     GuzergahID = g.GuzergahID,
+                    GuzergahNo = numaralar.ContainsKey(g.GuzergahID) ? (int?)numaralar[g.GuzergahID] : null,
                     GuzergahAdi = g.GuzergahAdi,
                     MesafeKm = g.MesafeKm,
                     SureSaat = g.SureSaat,
                     AktifMi = g.AktifMi,
-                    DurakSayisi = g.GuzergahSehirleri.Count(),
-                    MinFiyat = 0,
-                    MaxFiyat = 0
-                })
-                .OrderBy(x => x.GuzergahAdi)
-                .ToList();
+                    FirmaID = g.FirmaID,
+                    FirmaAdi = g.FirmaID.HasValue && firmaAdlari.ContainsKey(g.FirmaID.Value) ? firmaAdlari[g.FirmaID.Value] : null,
+                    Duraklar = string.Join(" → ", d.Select(x => x.Sehir)),
+                    DurakIdleri = string.Join(",", d.Select(x => x.SehirID)),
+                    DurakSayisi = d.Count,
+                    ToplamFiyat = fiyatHata == null ? (decimal?)toplam : null,
+                    FiyatNotu = fiyatHata,
+                    KomsulukHatasi = string.Join(", ", KomsuOlmayanlar(d)),
+                    AktifSeferSayisi = aktifSefer,
+                    Duzenlenebilir = DuzenleyebilirMi(g)
+                });
+            }
 
-            // Fiyat aralığı: min = en ucuz komşu segment, max = ilk→son toplam segment
-            // Durak yoksa (2'den az) => 0 / 0
-            var guzergahIds = guzergahlar.Select(x => x.GuzergahID).ToList();
-            var sehirRows = db.GuzergahSehirleri
-                .Where(gs => guzergahIds.Contains(gs.GuzergahID))
-                .OrderBy(gs => gs.GuzergahID)
-                .ThenBy(gs => gs.SiraNo)
-                .Select(gs => new { gs.GuzergahID, gs.SehirID })
-                .ToList();
+            ViewBag.FirmaGuzergahlari = satirlar.Where(x => x.FirmaID.HasValue).OrderBy(x => x.FirmaAdi).ThenBy(x => x.GuzergahNo ?? int.MaxValue).ThenBy(x => x.GuzergahAdi).ToList();
+            ViewBag.Sablonlar = satirlar.Where(x => !x.FirmaID.HasValue).OrderBy(x => x.GuzergahNo ?? int.MaxValue).ThenBy(x => x.GuzergahAdi).ToList();
+            ViewBag.AdminMi = AdminMi;
+            ViewBag.SehirList = db.Sehirler.OrderBy(s => s.Sehir).Select(s => new SelectListItem { Value = s.SehirID.ToString(), Text = s.Sehir }).ToList();
+            return View();
+        }
 
-            var groups = sehirRows.GroupBy(x => x.GuzergahID).ToDictionary(g => g.Key, g => g.Select(x => x.SehirID).ToList());
-            var now = DateTime.Now;
-            foreach (var item in guzergahlar)
+        // Bir ilin komşu illeri (veritabanındaki şehir kayıtlarıyla)
+        [HttpGet]
+        public JsonResult KomsuSehirler(int sehirId)
+        {
+            if (!YoneticiMi) return Sonuc(false, "Yetkisiz.");
+            var sehir = db.Sehirler.Find(sehirId);
+            if (sehir == null) return Sonuc(false, "Şehir bulunamadı.");
+            var komsuAdlar = GeoNeighbors.GetNeighbors(sehir.Sehir);
+            var tr = CultureInfo.GetCultureInfo("tr-TR");
+            var komsuSet = new HashSet<string>(komsuAdlar.Select(x => x.Trim().ToLower(tr)));
+            var liste = db.Sehirler.ToList()
+                .Where(s => komsuSet.Contains((s.Sehir ?? "").Trim().ToLower(tr)))
+                .OrderBy(s => s.Sehir)
+                .Select(s => new { s.SehirID, s.Sehir })
+                .ToList();
+            return Sonuc(true, null, liste);
+        }
+
+        // =========================
+        // KAYDET (yeni / düzenle) + ters güzergah
+        // =========================
+        [HttpPost]
+        public JsonResult GuzergahKaydet(int? guzergahId, string guzergahAdi, int[] sehirIdSirasi, int mesafeKm, string sureSaat, bool aktifMi, int? firmaId = null)
+        {
+            if (!YoneticiMi) return Sonuc(false, "Güzergahları sadece firma yöneticisi düzenleyebilir.");
+            try
             {
-                List<int> ordered;
-                if (!groups.TryGetValue(item.GuzergahID, out ordered) || ordered == null || ordered.Count < 2)
-                {
-                    item.MinFiyat = 0;
-                    item.MaxFiyat = 0;
-                    continue;
-                }
+                decimal sure;
+                if (!TryParseDecimalFlexible(sureSaat, out sure) || sure <= 0 || sure > 72)
+                    return Sonuc(false, "Yolculuk süresi (saat) 0'dan büyük olmalı. Örn: 21 veya 21,5");
+                if (mesafeKm < 0) mesafeKm = 0;
+                if (sehirIdSirasi == null || sehirIdSirasi.Length < 2) return Sonuc(false, "En az 2 il eklemelisiniz.");
+                if (sehirIdSirasi.Distinct().Count() != sehirIdSirasi.Length) return Sonuc(false, "Aynı il güzergahta iki kez olamaz.");
 
-                decimal minSeg;
-                decimal total;
-                string ignored;
-                if (TryCalculateMinAndTotalPriceFromCityList(ordered, now, out minSeg, out total, out ignored))
+                var sehirler = db.Sehirler.Where(s => sehirIdSirasi.Contains(s.SehirID)).ToList();
+                if (sehirler.Count != sehirIdSirasi.Length) return Sonuc(false, "Seçilen illerden bazıları bulunamadı.");
+                var duraklar = sehirIdSirasi.Select(id => new Durak { SehirID = id, Sehir = sehirler.First(s => s.SehirID == id).Sehir }).ToList();
+                var komsuDegil = KomsuOlmayanlar(duraklar);
+                if (komsuDegil.Any())
+                    return Sonuc(false, "Ardışık iller komşu olmalı. Komşu olmayan geçiş: " + string.Join(", ", komsuDegil) + ". Aradaki illeri sırayla ekleyin.");
+
+                Guzergah g;
+                int? hedefFirma;
+                if (guzergahId.HasValue)
                 {
-                    item.MinFiyat = minSeg;
-                    item.MaxFiyat = total;
+                    g = db.Guzergah.Find(guzergahId.Value);
+                    if (!DuzenleyebilirMi(g)) return Sonuc(false, "Bu güzergahı düzenleyemezsiniz. Ortak şablonsa önce firmanıza kopyalayın.");
+                    hedefFirma = g.FirmaID;
+                    var eskiSira = FiyatServisi.Duraklar(db, g.GuzergahID);
+                    if (!eskiSira.SequenceEqual(sehirIdSirasi) && db.Sefer.Any(s => s.GuzergahID == g.GuzergahID && s.Durum == SeferDurumlari.Aktif))
+                        return Sonuc(false, "Bu güzergahta aktif seferler var; durakları değiştirilemez. Yeni bir güzergah oluşturup seferlerde 'Güzergah değiştir' kullanın. (Süre, mesafe ve aktiflik değiştirilebilir.)");
                 }
                 else
                 {
-                    item.MinFiyat = 0;
-                    item.MaxFiyat = 0;
+                    hedefFirma = AdminMi ? firmaId : FirmaId;   // Admin firma seçmezse ortak şablon oluşur
+                    g = null;
+                }
+
+                var ad = NormalizeGuzergahAdi(guzergahAdi);
+                if (string.IsNullOrWhiteSpace(ad)) ad = duraklar.First().Sehir + " - " + duraklar.Last().Sehir;
+                var adKucuk = ad.ToLower();
+                var gid = g != null ? g.GuzergahID : 0;
+                if (db.Guzergah.Any(x => x.FirmaID == hedefFirma && x.GuzergahID != gid && x.GuzergahAdi.ToLower() == adKucuk))
+                    return Sonuc(false, "Bu isimde bir güzergahınız zaten var: " + ad + ". Farklı bir ad yazın (ör. \"" + ad + " (Sivas üzerinden)\").");
+
+                string tersNot;
+                using (var tx = db.Database.BeginTransaction())
+                {
+                    if (g == null)
+                    {
+                        g = new Guzergah { FirmaID = hedefFirma };
+                        db.Guzergah.Add(g);
+                    }
+                    g.GuzergahAdi = ad;
+                    g.MesafeKm = mesafeKm;
+                    g.SureSaat = sure;
+                    g.AktifMi = aktifMi;
+                    db.SaveChanges();
+                    DuraklariYaz(g.GuzergahID, sehirIdSirasi.ToList());
+                    db.SaveChanges();
+
+                    tersNot = TersGuzergahiHazirla(g, duraklar);
+                    GuzergahNumara.Tamamla(db, hedefFirma);
+                    tx.Commit();
+                }
+                var no = GuzergahNumara.Numara(db, g.GuzergahID);
+                var tersNo = sonTersId.HasValue ? GuzergahNumara.Numara(db, sonTersId.Value) : null;
+                var noNotu = no.HasValue ? " Numarası: " + no.Value + (tersNo.HasValue ? ", dönüşün numarası: " + tersNo.Value : "") + "." : "";
+                return Sonuc(true, "Güzergah kaydedildi: " + ad + "." + noNotu + " " + tersNot);
+            }
+            catch (Exception ex)
+            {
+                return Sonuc(false, HataKaydi.Mesaj(ex));
+            }
+        }
+
+        private void DuraklariYaz(int guzergahId, List<int> sira)
+        {
+            var eski = db.GuzergahSehirleri.Where(gs => gs.GuzergahID == guzergahId).ToList();
+            db.GuzergahSehirleri.RemoveRange(eski);
+            db.SaveChanges();
+            for (int i = 0; i < sira.Count; i++)
+                db.GuzergahSehirleri.Add(new GuzergahSehirleri { GuzergahID = guzergahId, SehirID = sira[i], SiraNo = i + 1 });
+        }
+
+        private int? sonTersId;   // TersGuzergahiHazirla'nın bulduğu ya da oluşturduğu dönüş
+
+        // Numaralandırma sırasında ters yönü olmayan eski güzergah için dönüşü oluşturur
+        private int? TersOlustur(int guzergahId)
+        {
+            var g = db.Guzergah.Find(guzergahId);
+            List<Durak> d;
+            if (g == null || !DurakHaritasi(new[] { guzergahId }).TryGetValue(guzergahId, out d) || d.Count < 2) return null;
+            TersGuzergahiHazirla(g, d);
+            return sonTersId;
+        }
+
+        // Aynı firmada tam ters sıralı güzergah yoksa oluşturur; varsa süre/mesafe/aktifliği eşitler
+        private string TersGuzergahiHazirla(Guzergah g, List<Durak> duraklar)
+        {
+            sonTersId = null;
+            var ters = duraklar.Select(d => d.SehirID).Reverse().ToList();
+            var firma = g.FirmaID;
+            var adaylar = db.Guzergah.Where(x => x.FirmaID == firma && x.GuzergahID != g.GuzergahID).Select(x => x.GuzergahID).ToList();
+            var harita = DurakHaritasi(adaylar);
+            var mevcutId = harita.Where(kv => kv.Value.Select(d => d.SehirID).SequenceEqual(ters)).Select(kv => (int?)kv.Key).FirstOrDefault();
+            if (mevcutId.HasValue)
+            {
+                var t = db.Guzergah.Find(mevcutId.Value);
+                t.MesafeKm = g.MesafeKm;
+                t.SureSaat = g.SureSaat;
+                t.AktifMi = g.AktifMi;
+                db.SaveChanges();
+                sonTersId = t.GuzergahID;
+                return "Dönüş güzergahı da güncellendi: " + t.GuzergahAdi + ".";
+            }
+
+            var temelAd = duraklar.Last().Sehir + " - " + duraklar.First().Sehir;
+            var ad = temelAd;
+            for (int n = 2; db.Guzergah.Any(x => x.FirmaID == firma && x.GuzergahAdi.ToLower() == ad.ToLower()); n++)
+                ad = temelAd + " (" + n + ")";
+            var yeni = new Guzergah { GuzergahAdi = ad, FirmaID = firma, MesafeKm = g.MesafeKm, SureSaat = g.SureSaat, AktifMi = g.AktifMi };
+            db.Guzergah.Add(yeni);
+            db.SaveChanges();
+            DuraklariYaz(yeni.GuzergahID, ters);
+            db.SaveChanges();
+            sonTersId = yeni.GuzergahID;
+            return "Dönüş güzergahı otomatik oluşturuldu: " + ad + ".";
+        }
+
+        // =========================
+        // ORTAK ŞABLONU FİRMAYA KOPYALA
+        // =========================
+        [HttpPost]
+        public JsonResult SablonKopyala(int guzergahId)
+        {
+            if (!YoneticiMi || AdminMi || !FirmaId.HasValue) return Sonuc(false, "Şablonu firma yöneticisi kendi firmasına kopyalar.");
+            try
+            {
+                var sablon = db.Guzergah.Find(guzergahId);
+                if (sablon == null || sablon.FirmaID.HasValue) return Sonuc(false, "Şablon bulunamadı.");
+                var d = DurakHaritasi(new[] { guzergahId });
+                if (!d.ContainsKey(guzergahId) || d[guzergahId].Count < 2) return Sonuc(false, "Şablonda en az 2 durak olmalı.");
+                var duraklar = d[guzergahId];
+                var sira = duraklar.Select(x => x.SehirID).ToList();
+
+                var firma = FirmaId.Value;
+                var firmaninkiler = db.Guzergah.Where(x => x.FirmaID == firma).Select(x => x.GuzergahID).ToList();
+                if (DurakHaritasi(firmaninkiler).Any(kv => kv.Value.Select(x => x.SehirID).SequenceEqual(sira)))
+                    return Sonuc(false, "Firmanızda aynı duraklara sahip güzergah zaten var.");
+
+                var ad = sablon.GuzergahAdi;
+                for (int n = 2; db.Guzergah.Any(x => x.FirmaID == firma && x.GuzergahAdi.ToLower() == ad.ToLower()); n++)
+                    ad = sablon.GuzergahAdi + " (" + n + ")";
+
+                string tersNot;
+                using (var tx = db.Database.BeginTransaction())
+                {
+                    var g = new Guzergah { GuzergahAdi = ad, FirmaID = firma, MesafeKm = sablon.MesafeKm, SureSaat = sablon.SureSaat, AktifMi = true };
+                    db.Guzergah.Add(g);
+                    db.SaveChanges();
+                    DuraklariYaz(g.GuzergahID, sira);
+                    db.SaveChanges();
+                    tersNot = TersGuzergahiHazirla(g, duraklar);
+                    GuzergahNumara.Tamamla(db, firma);
+                    tx.Commit();
+                }
+
+                var msj = "Şablon firmanıza kopyalandı: " + ad + ". " + tersNot;
+                var komsuDegil = KomsuOlmayanlar(duraklar);
+                if (komsuDegil.Any()) msj += " Dikkat: şablonda komşu olmayan geçiş var (" + string.Join(", ", komsuDegil) + "); düzenleyip aradaki illeri ekleyin.";
+                if (sablon.SureSaat <= 0) msj += " Yolculuk süresi girilmemiş; sefer planlamadan önce süreyi girin.";
+                return Sonuc(true, msj);
+            }
+            catch (Exception ex)
+            {
+                return Sonuc(false, HataKaydi.Mesaj(ex));
+            }
+        }
+
+        // Güzergahı aktif/pasif yapar (pasif güzergahla yeni sefer planlanamaz).
+        [HttpPost]
+        public JsonResult GuzergahAktiflikGuncelle(int guzergahId, bool aktifMi)
+        {
+            var g = db.Guzergah.Find(guzergahId);
+            if (!DuzenleyebilirMi(g)) return Sonuc(false, "Bu güzergahı düzenleyemezsiniz.");
+            g.AktifMi = aktifMi;
+            db.SaveChanges();
+            return Sonuc(true, "Güzergah " + (aktifMi ? "aktif" : "pasif") + " yapıldı.");
+        }
+
+        // Güzergahı siler; seferlerde kullanılmışsa silinmez, pasife alınması önerilir.
+        [HttpPost]
+        public JsonResult GuzergahSil(int guzergahId)
+        {
+            var g = db.Guzergah.Find(guzergahId);
+            if (!DuzenleyebilirMi(g)) return Sonuc(false, "Bu güzergahı silemezsiniz.");
+            if (db.Sefer.Any(s => s.GuzergahID == guzergahId))
+                return Sonuc(false, "Bu güzergah seferlerde kullanılmış; silmek yerine pasif yapın.");
+            using (var tx = db.Database.BeginTransaction())
+            {
+                db.GuzergahSehirleri.RemoveRange(db.GuzergahSehirleri.Where(gs => gs.GuzergahID == guzergahId).ToList());
+                db.Guzergah.Remove(g);
+                db.SaveChanges();
+                tx.Commit();
+            }
+            return Sonuc(true, "Güzergah silindi.");
+        }
+
+        // Güzergah kurarken canlı fiyat: her ara durak çiftinin şehirler arası fiyatı ve toplam
+        [HttpPost]
+        public JsonResult RotaFiyati(int[] sehirIds)
+        {
+            if (!YoneticiMi) return Sonuc(false, "Yetkisiz.");
+            var ids = (sehirIds ?? new int[0]).ToList();
+            if (ids.Count < 2) return Sonuc(true, null, new { segmentler = new object[0], toplam = 0m, eksik = 0 });
+            var harita = FiyatServisi.SegmentHaritasi(db, ids, AdminMi ? null : FirmaId, DateTime.Now);
+            var adlar = db.Sehirler.Where(s => ids.Contains(s.SehirID)).ToList().ToDictionary(s => s.SehirID, s => s.Sehir);
+            var liste = new List<object>();
+            decimal toplam = 0; int eksik = 0;
+            for (int i = 0; i + 1 < ids.Count; i++)
+            {
+                Tuple<decimal, bool> f;
+                var bulundu = harita.TryGetValue(FiyatServisi.Anahtar(ids[i], ids[i + 1]), out f);
+                if (bulundu) toplam += f.Item1; else eksik++;
+                liste.Add(new
+                {
+                    Metin = (adlar.ContainsKey(ids[i]) ? adlar[ids[i]] : "?") + " - " + (adlar.ContainsKey(ids[i + 1]) ? adlar[ids[i + 1]] : "?"),
+                    Fiyat = bulundu ? (decimal?)f.Item1 : null,
+                    Kaynak = !bulundu ? "Fiyat yok" : (f.Item2 ? "Firma fiyatı" : "Ortak fiyat")
+                });
+            }
+            return Sonuc(true, null, new { segmentler = liste, toplam, eksik });
+        }
+
+        // =========================
+        // SEGMENT FİYATLARI (firmaya özel)
+        // =========================
+        [HttpGet]
+        public JsonResult SegmentFiyatlari(int guzergahId)
+        {
+            var g = db.Guzergah.Find(guzergahId);
+            if (!DuzenleyebilirMi(g)) return Sonuc(false, "Bu güzergahın fiyatlarını düzenleyemezsiniz.");
+            var d = DurakHaritasi(new[] { guzergahId });
+            if (!d.ContainsKey(guzergahId) || d[guzergahId].Count < 2) return Sonuc(false, "Güzergahta durak yok.");
+            var duraklar = d[guzergahId];
+            var ids = duraklar.Select(x => x.SehirID).ToList();
+            var simdi = DateTime.Now;
+            var firmaninki = g.FirmaID.HasValue ? FiyatServisi.SegmentHaritasi(db, ids, g.FirmaID, simdi) : null;
+            var ortak = FiyatServisi.SegmentHaritasi(db, ids, null, simdi);
+
+            var liste = new List<object>();
+            for (int i = 0; i + 1 < duraklar.Count; i++)
+            {
+                decimal oFiyat;
+                Tuple<decimal, bool> f = null;
+                var firmaVar = firmaninki != null && firmaninki.TryGetValue(FiyatServisi.Anahtar(ids[i], ids[i + 1]), out f) && f.Item2;
+                var fFiyat = firmaVar ? f.Item1 : 0m;
+                var ortakVar = FiyatServisi.SegmentFiyati(ortak, ids[i], ids[i + 1], out oFiyat);
+                liste.Add(new
+                {
+                    A = ids[i], B = ids[i + 1],
+                    Metin = duraklar[i].Sehir + " ↔ " + duraklar[i + 1].Sehir,
+                    FirmaFiyati = firmaVar ? (decimal?)fFiyat : null,
+                    OrtakFiyat = ortakVar ? (decimal?)oFiyat : null
+                });
+            }
+            return Sonuc(true, null, new { ortakMi = !g.FirmaID.HasValue, segmentler = liste });
+        }
+
+        // fiyatlar: "A-B-Fiyat" listesi; boş fiyat = firmaya özel fiyatı kaldır (ortak fiyata dön)
+        [HttpPost]
+        public JsonResult SegmentFiyatKaydet(int guzergahId, string[] fiyatlar)
+        {
+            var g = db.Guzergah.Find(guzergahId);
+            if (!DuzenleyebilirMi(g)) return Sonuc(false, "Bu güzergahın fiyatlarını düzenleyemezsiniz.");
+            var ids = FiyatServisi.Duraklar(db, guzergahId);
+            var simdi = DateTime.Now;
+            var degisen = 0;
+            foreach (var satir in fiyatlar ?? new string[0])
+            {
+                var p = (satir ?? "").Split('|');
+                int a, b;
+                if (p.Length != 3 || !int.TryParse(p[0], out a) || !int.TryParse(p[1], out b)) continue;
+                var ia = ids.IndexOf(a);
+                if (ia == -1 || ia + 1 >= ids.Count || ids[ia + 1] != b) continue; // sadece güzergahtaki komşu çiftler
+
+                var firma = g.FirmaID;
+                var mevcut = db.SehirFiyat.Where(sf => sf.FirmaID == firma && sf.BaslangicTarihi <= simdi && sf.BitisTarihi >= simdi
+                    && ((sf.BaslangicSehirID == a && sf.VarisSehirID == b) || (sf.BaslangicSehirID == b && sf.VarisSehirID == a))).ToList();
+
+                decimal fiyat;
+                if (string.IsNullOrWhiteSpace(p[2]))
+                {
+                    if (firma.HasValue && mevcut.Any()) { foreach (var m in mevcut) m.BitisTarihi = simdi; degisen++; }
+                    continue;
+                }
+                if (!TryParseDecimalFlexible(p[2], out fiyat) || fiyat <= 0 || fiyat > 100000)
+                    return Sonuc(false, "Geçersiz fiyat: " + p[2]);
+                if (mevcut.Any())
+                {
+                    if (mevcut[0].Fiyat != fiyat) { mevcut[0].Fiyat = fiyat; degisen++; }
+                }
+                else
+                {
+                    db.SehirFiyat.Add(new SehirFiyat
+                    {
+                        FirmaID = firma,
+                        BaslangicSehirID = a,
+                        VarisSehirID = b,
+                        Fiyat = fiyat,
+                        BaslangicTarihi = simdi.AddMinutes(-1),
+                        BitisTarihi = simdi.AddYears(5)
+                    });
+                    degisen++;
                 }
             }
-
-            ViewBag.AktifGuzergahSayisi = guzergahlar.Count(x => x.AktifMi);
-            ViewBag.PasifGuzergahSayisi = guzergahlar.Count(x => !x.AktifMi);
-            ViewBag.ToplamDurakSayisi = guzergahlar.Sum(x => x.DurakSayisi);
-
-            // Şehir dropdown'ını DB'den doldur (UI hardcode olmasın)
-            ViewBag.SehirList = db.Sehirler
-                .OrderBy(s => s.Sehir)
-                .Select(s => new SelectListItem
-                {
-                    Value = s.SehirID.ToString(),
-                    Text = s.Sehir
-                })
-                .ToList();
-
-            return View(guzergahlar);
-        }
-
-
-        [HttpPost]
-        public JsonResult GuzergahSehirSirasi(int guzergahId)
-        {
-            // GÜVENLİK KONTROLÜ: Giriş yapmış mı?
-            if (Session["KullaniciID"] == null)
-            {
-                return Json(new { basarili = false, message = "Oturum süresi dolmuş. Lütfen tekrar giriş yapın." });
-            }
-
-            // GÜVENLİK KONTROLÜ: Admin veya FirmaYetkili rolü var mı?
-            var rol = Session["Rol"] as string;
-            if (rol != "Admin" && rol != "FirmaYetkili")
-            {
-                return Json(new { basarili = false, message = "Bu işlem için yetkiniz bulunmamaktadır." });
-            }
-
-            // Şehirleri LINQ ile GuzergahSehirleri tablosundan çek (SiraNo artan)
-            var sehirler = db.GuzergahSehirleri
-                .Where(gs => gs.GuzergahID == guzergahId)
-                .OrderBy(gs => gs.SiraNo)
-                .Select(gs => new { gs.SiraNo, gs.SehirID, Sehir = gs.Sehirler.Sehir })
-                .ToList();
-
-            return Json(new
-            {
-                basarili = true,
-                sehirler
-            });
+            db.SaveChanges();
+            return Sonuc(true, degisen + " segment fiyatı kaydedildi. Bu fiyatlar firmanızın bu iller arasındaki tüm güzergahlarında (gidiş ve dönüş) geçerlidir.");
         }
 
         // =========================
-        // GÜZERGAH OLUŞTURMA / GÜNCELLEME (Modal Kaydet)
+        // YARDIMCILAR
         // =========================
-
         private static string NormalizeGuzergahAdi(string input)
         {
             if (string.IsNullOrWhiteSpace(input)) return string.Empty;
-            var s = input.Trim();
-            // farklı ayraçları tek forma indir
-            s = s.Replace("->", "→");
-            s = s.Replace("-", "→");
-            // fazla boşlukları sadeleştir
+            // GuzergahAdi kolonu varchar: "→" saklanamıyor (› olarak bozuluyor), ayraç " - "
+            var s = input.Trim().Replace("->", "-").Replace("→", "-").Replace("›", "-").Replace(">", "-");
             while (s.Contains("  ")) s = s.Replace("  ", " ");
-            s = s.Replace(" →", "→").Replace("→ ", "→");
-            s = s.Replace("→", " → ");
+            s = s.Replace(" -", "-").Replace("- ", "-").Replace("-", " - ");
             while (s.Contains("  ")) s = s.Replace("  ", " ");
             return s.Trim();
-        }
-
-        // Yeni güzergah ekle:
-        // - GuzergahAdi zorunlu
-        // - Aynı isim (normalize + case-insensitive) tekrar eklenemez
-        // - Şehirler benzersiz olmalı
-        [HttpPost]
-        public JsonResult GuzergahOlustur(string guzergahAdi, int[] sehirIdSirasi, int mesafeKm, string sureSaat, bool aktifMi)
-        {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Bu işlem için giriş yapmalı ve yetkili olmalısınız." });
-
-            try
-            {
-                decimal sureSaatValue;
-                if (!TryParseDecimalFlexible(sureSaat, out sureSaatValue))
-                    return Json(new { success = false, message = "Süre değeri geçersiz. Örn: 5,5 veya 5.5" });
-
-                var normalized = NormalizeGuzergahAdi(guzergahAdi);
-                if (string.IsNullOrWhiteSpace(normalized))
-                    return Json(new { success = false, message = "Güzergah adı zorunludur." });
-
-                if (sehirIdSirasi == null || sehirIdSirasi.Length < 2)
-                    return Json(new { success = false, message = "En az 2 şehir seçmelisiniz." });
-
-                if (sehirIdSirasi.Distinct().Count() != sehirIdSirasi.Length)
-                    return Json(new { success = false, message = "Aynı şehir birden fazla kez eklenemez." });
-
-                if (mesafeKm < 0) mesafeKm = 0;
-                if (sureSaatValue < 0) sureSaatValue = 0;
-
-                var normalizedLower = normalized.ToLower();
-                var isimVarMi = db.Guzergah.Any(g => g.GuzergahAdi.ToLower() == normalizedLower);
-                if (isimVarMi)
-                    return Json(new { success = false, message = "Bu güzergah zaten kayıtlı: " + normalized });
-
-                // Şehir id'leri gerçekten var mı?
-                var existingCityIds = new HashSet<int>(db.Sehirler.Where(s => sehirIdSirasi.Contains(s.SehirID)).Select(s => s.SehirID).ToList());
-                if (!sehirIdSirasi.All(id => existingCityIds.Contains(id)))
-                    return Json(new { success = false, message = "Seçilen şehirlerden bazıları veritabanında bulunamadı." });
-
-                using (var tx = db.Database.BeginTransaction())
-                {
-                    var guz = new Guzergah
-                    {
-                        GuzergahAdi = normalized,
-                        MesafeKm = mesafeKm,
-                        SureSaat = sureSaatValue,
-                        AktifMi = aktifMi
-                    };
-                    db.Guzergah.Add(guz);
-                    db.SaveChanges();
-
-                    for (int i = 0; i < sehirIdSirasi.Length; i++)
-                    {
-                        db.GuzergahSehirleri.Add(new GuzergahSehirleri
-                        {
-                            GuzergahID = guz.GuzergahID,
-                            SehirID = sehirIdSirasi[i],
-                            SiraNo = i + 1
-                        });
-                    }
-
-                    db.SaveChanges();
-
-                    // Ters güzergahı otomatik oluştur / düzelt
-                    EnsureReverseGuzergah(guz.GuzergahID, sehirIdSirasi, mesafeKm, sureSaatValue, aktifMi);
-
-                    tx.Commit();
-                }
-
-                return Json(new { success = true, message = "Güzergah başarıyla eklendi. Ters güzergah da otomatik oluşturuldu/güncellendi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
-        }
-
-        // Düzenlemede isim kilitli: sadece şehir listesi ve sırası güncellenir.
-        [HttpPost]
-        public JsonResult GuzergahDuraklariGuncelle(int guzergahId, int[] sehirIdSirasi, int mesafeKm, string sureSaat, bool aktifMi)
-        {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Bu işlem için giriş yapmalı ve yetkili olmalısınız." });
-
-            try
-            {
-                decimal sureSaatValue;
-                if (!TryParseDecimalFlexible(sureSaat, out sureSaatValue))
-                    return Json(new { success = false, message = "Süre değeri geçersiz. Örn: 5,5 veya 5.5" });
-
-                var guz = db.Guzergah.Find(guzergahId);
-                if (guz == null)
-                    return Json(new { success = false, message = "Güzergah bulunamadı." });
-
-                if (sehirIdSirasi == null || sehirIdSirasi.Length < 2)
-                    return Json(new { success = false, message = "En az 2 şehir seçmelisiniz." });
-
-                if (sehirIdSirasi.Distinct().Count() != sehirIdSirasi.Length)
-                    return Json(new { success = false, message = "Aynı şehir birden fazla kez eklenemez." });
-
-                var existingCityIds = new HashSet<int>(db.Sehirler.Where(s => sehirIdSirasi.Contains(s.SehirID)).Select(s => s.SehirID).ToList());
-                if (!sehirIdSirasi.All(id => existingCityIds.Contains(id)))
-                    return Json(new { success = false, message = "Seçilen şehirlerden bazıları veritabanında bulunamadı." });
-
-                using (var tx = db.Database.BeginTransaction())
-                {
-                    if (mesafeKm < 0) mesafeKm = 0;
-                    if (sureSaatValue < 0) sureSaatValue = 0;
-
-                    guz.MesafeKm = mesafeKm;
-                    guz.SureSaat = sureSaatValue;
-                    guz.AktifMi = aktifMi;
-
-                    var eski = db.GuzergahSehirleri.Where(gs => gs.GuzergahID == guzergahId).ToList();
-                    db.GuzergahSehirleri.RemoveRange(eski);
-                    db.SaveChanges();
-
-                    for (int i = 0; i < sehirIdSirasi.Length; i++)
-                    {
-                        db.GuzergahSehirleri.Add(new GuzergahSehirleri
-                        {
-                            GuzergahID = guzergahId,
-                            SehirID = sehirIdSirasi[i],
-                            SiraNo = i + 1
-                        });
-                    }
-                    db.SaveChanges();
-
-                    // Ters güzergahı da aynı mantıkla güncelle
-                    EnsureReverseGuzergah(guz.GuzergahID, sehirIdSirasi, guz.MesafeKm, guz.SureSaat, guz.AktifMi);
-
-                    tx.Commit();
-                }
-
-                return Json(new { success = true, message = "Duraklar başarıyla güncellendi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
         }
 
         private static bool TryParseDecimalFlexible(string input, out decimal value)
@@ -320,611 +501,37 @@ namespace BuSefer.Controllers
             value = 0;
             if (string.IsNullOrWhiteSpace(input)) return false;
             var s = input.Trim();
-
-            // Kritik: tr-TR kültüründe "13.5" -> "135" gibi okunabiliyor ('.' binlik ayırıcı sanılıyor).
-            // Bu yüzden '.' içerip ',' içermiyorsa önce Invariant dene.
-            decimal v;
-            bool hasDot = s.Contains(".");
-            bool hasComma = s.Contains(",");
-
-            if (hasDot && !hasComma)
-            {
-                if (decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out v))
-                {
-                    value = v;
-                    return true;
-                }
-                // Invariant olmadıysa TR de dene
-                if (decimal.TryParse(s, NumberStyles.Number, CultureInfo.GetCultureInfo("tr-TR"), out v))
-                {
-                    value = v;
-                    return true;
-                }
-            }
-            else if (hasComma && !hasDot)
-            {
-                if (decimal.TryParse(s, NumberStyles.Number, CultureInfo.GetCultureInfo("tr-TR"), out v))
-                {
-                    value = v;
-                    return true;
-                }
-                if (decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out v))
-                {
-                    value = v;
-                    return true;
-                }
-            }
-            else
-            {
-                // genel durum: her iki kültürü de dene
-                if (decimal.TryParse(s, NumberStyles.Number, CultureInfo.GetCultureInfo("tr-TR"), out v))
-                {
-                    value = v;
-                    return true;
-                }
-                if (decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out v))
-                {
-                    value = v;
-                    return true;
-                }
-            }
-
-            // son çare: virgülü noktaya çevir (kopyala-yapıştır senaryosu)
-            s = s.Replace(',', '.');
-            if (decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out v))
-            {
-                value = v;
-                return true;
-            }
-            return false;
+            var tr = CultureInfo.GetCultureInfo("tr-TR");
+            if (s.Contains(".") && !s.Contains(","))
+                return decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
+            if (decimal.TryParse(s, NumberStyles.Number, tr, out value)) return true;
+            return decimal.TryParse(s.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out value);
         }
 
-        [HttpPost]
-        public JsonResult FiyatOzetHesapla(int[] sehirIdSirasi)
+        protected override void Dispose(bool disposing)
         {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Yetkisiz." });
-
-            try
-            {
-                if (sehirIdSirasi == null || sehirIdSirasi.Length < 2)
-                    return Json(new { success = true, minFiyat = 0m, maxFiyat = 0m });
-
-                decimal minSeg;
-                decimal total;
-                string hata;
-                if (!TryCalculateMinAndTotalPriceFromCityList(sehirIdSirasi.ToList(), DateTime.Now, out minSeg, out total, out hata))
-                {
-                    return Json(new { success = true, minFiyat = 0m, maxFiyat = 0m, message = hata });
-                }
-
-                return Json(new { success = true, minFiyat = minSeg, maxFiyat = total });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
-        }
-
-        private bool TryCalculateMinAndTotalPriceFromCityList(List<int> orderedCityIds, DateTime atTime, out decimal minSegment, out decimal total, out string hata)
-        {
-            minSegment = 0;
-            total = 0;
-            hata = null;
-
-            try
-            {
-                if (orderedCityIds == null || orderedCityIds.Count < 2)
-                {
-                    minSegment = 0;
-                    total = 0;
-                    return true;
-                }
-
-                // komşu segmentler (1->2, 2->3, ...)
-                var segmentPairs = new List<Tuple<int, int>>();
-                for (int i = 0; i < orderedCityIds.Count - 1; i++)
-                {
-                    segmentPairs.Add(Tuple.Create(orderedCityIds[i], orderedCityIds[i + 1]));
-                }
-
-                var involvedSet = new HashSet<int>(orderedCityIds);
-                var involved = involvedSet.ToList();
-
-                var fiyatKayitlari = db.SehirFiyat
-                    .Where(sf => involved.Contains(sf.BaslangicSehirID) && involved.Contains(sf.VarisSehirID)
-                                 && sf.BaslangicTarihi <= atTime && sf.BitisTarihi >= atTime)
-                    .ToList();
-
-                // Unordered key => fiyat (tek kayıt kuralı)
-                var fiyatMap = new Dictionary<string, decimal>();
-                foreach (var sf in fiyatKayitlari)
-                {
-                    int min = Math.Min(sf.BaslangicSehirID, sf.VarisSehirID);
-                    int max = Math.Max(sf.BaslangicSehirID, sf.VarisSehirID);
-                    var key = min + "-" + max;
-                    if (!fiyatMap.ContainsKey(key))
-                        fiyatMap[key] = sf.Fiyat;
-                }
-
-                decimal minFound = decimal.MaxValue;
-                decimal totalFound = 0;
-                foreach (var p in segmentPairs)
-                {
-                    var a = p.Item1;
-                    var b = p.Item2;
-                    int min = Math.Min(a, b);
-                    int max = Math.Max(a, b);
-                    var key = min + "-" + max;
-
-                    decimal segFiyat;
-                    if (!fiyatMap.TryGetValue(key, out segFiyat))
-                    {
-                        // isim bazlı fallback (duplicate SehirID senaryosu)
-                        if (!TryGetSegmentPriceByCityNames(a, b, atTime, out segFiyat))
-                        {
-                            hata = "Eksik segment fiyatı bulundu.";
-                            return false;
-                        }
-                    }
-
-                    if (segFiyat < minFound) minFound = segFiyat;
-                    totalFound += segFiyat;
-                }
-
-                minSegment = (minFound == decimal.MaxValue) ? 0 : minFound;
-                total = totalFound;
-                return true;
-            }
-            catch
-            {
-                hata = "Fiyat hesaplanamadı.";
-                minSegment = 0;
-                total = 0;
-                return false;
-            }
-        }
-
-        private bool TryGetSegmentPriceByCityNames(int sehirAId, int sehirBId, DateTime atTime, out decimal fiyat)
-        {
-            fiyat = 0;
-            try
-            {
-                var a = db.Sehirler.Find(sehirAId);
-                var b = db.Sehirler.Find(sehirBId);
-                if (a == null || b == null) return false;
-
-                var aLower = (a.Sehir ?? "").Trim().ToLower();
-                var bLower = (b.Sehir ?? "").Trim().ToLower();
-                if (string.IsNullOrWhiteSpace(aLower) || string.IsNullOrWhiteSpace(bLower)) return false;
-
-                var rec = db.SehirFiyat.FirstOrDefault(sf =>
-                    sf.BaslangicTarihi <= atTime && sf.BitisTarihi >= atTime &&
-                    (
-                        (sf.Sehirler.Sehir.ToLower() == aLower && sf.Sehirler1.Sehir.ToLower() == bLower) ||
-                        (sf.Sehirler.Sehir.ToLower() == bLower && sf.Sehirler1.Sehir.ToLower() == aLower)
-                    ));
-
-                if (rec == null) return false;
-                fiyat = rec.Fiyat;
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        [HttpPost]
-        public JsonResult GuzergahAktiflikGuncelle(int guzergahId, bool aktifMi)
-        {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Bu işlem için giriş yapmalı ve yetkili olmalısınız." });
-
-            try
-            {
-                var guz = db.Guzergah.Find(guzergahId);
-                if (guz == null)
-                    return Json(new { success = false, message = "Güzergah bulunamadı." });
-
-                guz.AktifMi = aktifMi;
-                db.SaveChanges();
-
-                // Ters güzergah varsa aynı aktifliği uygula
-                var sehirSirasi = db.GuzergahSehirleri
-                    .Where(gs => gs.GuzergahID == guzergahId)
-                    .OrderBy(gs => gs.SiraNo)
-                    .Select(gs => gs.SehirID)
-                    .ToList();
-                if (sehirSirasi.Count >= 2)
-                    EnsureReverseGuzergah(guz.GuzergahID, sehirSirasi.ToArray(), guz.MesafeKm, guz.SureSaat, guz.AktifMi);
-
-                return Json(new { success = true, message = "Güzergah durumu güncellendi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
-        }
-
-        private void EnsureReverseGuzergah(int forwardGuzergahId, int[] forwardCityIds, int mesafeKm, decimal sureSaat, bool aktifMi)
-        {
-            if (forwardCityIds == null || forwardCityIds.Length < 2) return;
-
-            var reversed = forwardCityIds.Reverse().ToList();
-
-            // ters ad: son → ilk
-            var firstCity = db.Sehirler.Find(forwardCityIds.First());
-            var lastCity = db.Sehirler.Find(forwardCityIds.Last());
-            var reverseName = ((lastCity != null ? lastCity.Sehir : "Varış") + " → " + (firstCity != null ? firstCity.Sehir : "Kalkış")).Trim();
-            var reverseNameLower = NormalizeGuzergahAdi(reverseName).ToLower();
-
-            // önce isimden bul
-            var reverse = db.Guzergah.FirstOrDefault(g => g.GuzergahAdi.ToLower() == reverseNameLower);
-
-            // isimle yoksa, şehir sırasına göre ara (kısıtlı aday)
-            if (reverse == null)
-            {
-                var firstId = reversed.First();
-                var lastId2 = reversed.Last();
-                var candidateIds = db.GuzergahSehirleri
-                    .Where(gs => (gs.SehirID == firstId || gs.SehirID == lastId2))
-                    .Select(gs => gs.GuzergahID)
-                    .Distinct()
-                    .ToList();
-
-                foreach (var cid in candidateIds)
-                {
-                    if (cid == forwardGuzergahId) continue;
-                    var seq = db.GuzergahSehirleri
-                        .Where(gs => gs.GuzergahID == cid)
-                        .OrderBy(gs => gs.SiraNo)
-                        .Select(gs => gs.SehirID)
-                        .ToList();
-                    if (seq.Count == reversed.Count && SequenceEqual(seq, reversed))
-                    {
-                        reverse = db.Guzergah.Find(cid);
-                        break;
-                    }
-                }
-            }
-
-            if (reverse == null)
-            {
-                reverse = new Guzergah
-                {
-                    GuzergahAdi = NormalizeGuzergahAdi(reverseName),
-                    MesafeKm = mesafeKm,
-                    SureSaat = sureSaat,
-                    AktifMi = aktifMi
-                };
-                db.Guzergah.Add(reverse);
-                db.SaveChanges();
-            }
-            else
-            {
-                // ters güzergahın temel alanları da eşit kalsın
-                reverse.MesafeKm = mesafeKm;
-                reverse.SureSaat = sureSaat;
-                reverse.AktifMi = aktifMi;
-            }
-
-            // durakları reversed sıraya getir
-            ReplaceGuzergahSehirleri(reverse.GuzergahID, reversed);
-            db.SaveChanges();
-        }
-
-        private static bool SequenceEqual(List<int> a, List<int> b)
-        {
-            if (a == null || b == null) return false;
-            if (a.Count != b.Count) return false;
-            for (int i = 0; i < a.Count; i++)
-            {
-                if (a[i] != b[i]) return false;
-            }
-            return true;
-        }
-
-        private void ReplaceGuzergahSehirleri(int guzergahId, List<int> sehirSirasi)
-        {
-            var eski = db.GuzergahSehirleri.Where(gs => gs.GuzergahID == guzergahId).ToList();
-            db.GuzergahSehirleri.RemoveRange(eski);
-            db.SaveChanges();
-
-            for (int i = 0; i < sehirSirasi.Count; i++)
-            {
-                db.GuzergahSehirleri.Add(new GuzergahSehirleri
-                {
-                    GuzergahID = guzergahId,
-                    SehirID = sehirSirasi[i],
-                    SiraNo = i + 1
-                });
-            }
-        }
-
-        // =========================
-        // GÜZERGAH ŞEHİR YÖNETİMİ (CRUD)
-        // =========================
-
-        // POST: Guzergah/SehirEkle
-        // - Aynı şehir aynı güzergaha eklenemez
-        // - SiraNo çakışırsa otomatik kaydırılır
-        // - Sonunda SiraNo'lar 1..N olacak şekilde normalize edilir
-        [HttpPost]
-        public JsonResult SehirEkle(int guzergahId, int? sehirId, string sehirAdi, int? siraNo)
-        {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Bu işlem için giriş yapmalı ve yetkili olmalısınız." });
-
-            try
-            {
-                var guzergah = db.Guzergah.Find(guzergahId);
-                if (guzergah == null)
-                    return Json(new { success = false, message = "Güzergah bulunamadı." });
-
-                // Şehir ID'sini bul (ID verilmediyse isimden ara)
-                int resolvedSehirId;
-                if (sehirId.HasValue)
-                {
-                    resolvedSehirId = sehirId.Value;
-                }
-                else
-                {
-                    if (string.IsNullOrWhiteSpace(sehirAdi))
-                        return Json(new { success = false, message = "Şehir seçilmedi." });
-
-                    var sehir = db.Sehirler.FirstOrDefault(s => s.Sehir == sehirAdi);
-                    if (sehir == null)
-                        return Json(new { success = false, message = "Şehir bulunamadı: " + sehirAdi });
-                    resolvedSehirId = sehir.SehirID;
-                }
-
-                // Duplicate kontrolü
-                var zatenVar = db.GuzergahSehirleri.Any(gs => gs.GuzergahID == guzergahId && gs.SehirID == resolvedSehirId);
-                if (zatenVar)
-                    return Json(new { success = false, message = "Bu şehir zaten bu güzergaha ekli." });
-
-                using (var tx = db.Database.BeginTransaction())
-                {
-                    // Mevcut durak sayısı
-                    var mevcut = db.GuzergahSehirleri
-                        .Where(gs => gs.GuzergahID == guzergahId)
-                        .OrderBy(gs => gs.SiraNo)
-                        .ToList();
-
-                    int insertPos;
-                    if (siraNo.HasValue)
-                    {
-                        insertPos = Math.Max(1, Math.Min(siraNo.Value, mevcut.Count + 1));
-                    }
-                    else
-                    {
-                        insertPos = (mevcut.Count == 0) ? 1 : (mevcut.Max(x => x.SiraNo) + 1);
-                    }
-
-                    // Kaydırma: insertPos ve sonrası +1
-                    foreach (var item in mevcut.Where(x => x.SiraNo >= insertPos))
-                        item.SiraNo += 1;
-
-                    db.GuzergahSehirleri.Add(new GuzergahSehirleri
-                    {
-                        GuzergahID = guzergahId,
-                        SehirID = resolvedSehirId,
-                        SiraNo = insertPos
-                    });
-
-                    db.SaveChanges();
-
-                    // Normalize (1..N) – veri tutarlılığı
-                    NormalizeSiraNo(guzergahId);
-                    db.SaveChanges();
-
-                    tx.Commit();
-                }
-
-                return Json(new { success = true, message = "Şehir başarıyla eklendi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
-        }
-
-        // POST: Guzergah/SehirSil
-        [HttpPost]
-        public JsonResult SehirSil(int guzergahId, int sehirId)
-        {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Bu işlem için giriş yapmalı ve yetkili olmalısınız." });
-
-            try
-            {
-                var kayit = db.GuzergahSehirleri.FirstOrDefault(gs => gs.GuzergahID == guzergahId && gs.SehirID == sehirId);
-                if (kayit == null)
-                    return Json(new { success = false, message = "Silinecek şehir kaydı bulunamadı." });
-
-                using (var tx = db.Database.BeginTransaction())
-                {
-                    db.GuzergahSehirleri.Remove(kayit);
-                    db.SaveChanges();
-
-                    NormalizeSiraNo(guzergahId);
-                    db.SaveChanges();
-
-                    tx.Commit();
-                }
-
-                return Json(new { success = true, message = "Şehir başarıyla silindi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
-        }
-
-        // POST: Guzergah/SiraGuncelle
-        // İstenen sıra listesi ile SiraNo'ları 1..N olacak şekilde günceller.
-        [HttpPost]
-        public JsonResult SiraGuncelle(int guzergahId, int[] sehirIdSirasi)
-        {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Bu işlem için giriş yapmalı ve yetkili olmalısınız." });
-
-            try
-            {
-                if (sehirIdSirasi == null || sehirIdSirasi.Length == 0)
-                    return Json(new { success = false, message = "Şehir sırası boş olamaz." });
-
-                // Duplicate kontrolü
-                if (sehirIdSirasi.Distinct().Count() != sehirIdSirasi.Length)
-                    return Json(new { success = false, message = "Şehir sırası içinde tekrar eden değer var." });
-
-                var mevcut = db.GuzergahSehirleri.Where(gs => gs.GuzergahID == guzergahId).ToList();
-                if (mevcut.Count != sehirIdSirasi.Length)
-                    return Json(new { success = false, message = "Sıra güncelleme için şehir listesi eksik veya fazla." });
-
-                var mevcutSehirIds = new HashSet<int>(mevcut.Select(x => x.SehirID));
-                if (!sehirIdSirasi.All(id => mevcutSehirIds.Contains(id)))
-                    return Json(new { success = false, message = "Gönderilen şehir sırası bu güzergaha ait olmayan şehir içeriyor." });
-
-                using (var tx = db.Database.BeginTransaction())
-                {
-                    for (int i = 0; i < sehirIdSirasi.Length; i++)
-                    {
-                        var sid = sehirIdSirasi[i];
-                        var row = mevcut.First(x => x.SehirID == sid);
-                        row.SiraNo = i + 1;
-                    }
-
-                    db.SaveChanges();
-                    tx.Commit();
-                }
-
-                return Json(new { success = true, message = "Sıralama başarıyla güncellendi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
-        }
-
-        // POST: Guzergah/SehirGuncelle
-        // - Mevcut şehir (sehirId) değiştirilebilir (composite key olduğu için delete+insert ile yapılır)
-        // - SiraNo değiştirilebilir
-        // - Duplicate şehir engellenir
-        // - Sonuçta SiraNo'lar 1..N olacak şekilde normalize edilir
-        [HttpPost]
-        public JsonResult SehirGuncelle(int guzergahId, int sehirId, int? yeniSehirId, string yeniSehirAdi, int? yeniSiraNo)
-        {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Bu işlem için giriş yapmalı ve yetkili olmalısınız." });
-
-            try
-            {
-                var mevcutRow = db.GuzergahSehirleri.FirstOrDefault(gs => gs.GuzergahID == guzergahId && gs.SehirID == sehirId);
-                if (mevcutRow == null)
-                    return Json(new { success = false, message = "Güncellenecek şehir kaydı bulunamadı." });
-
-                // Hedef şehir ID'si
-                int hedefSehirId = sehirId;
-                if (yeniSehirId.HasValue)
-                {
-                    hedefSehirId = yeniSehirId.Value;
-                }
-                else if (!string.IsNullOrWhiteSpace(yeniSehirAdi))
-                {
-                    var sehir = db.Sehirler.FirstOrDefault(s => s.Sehir == yeniSehirAdi);
-                    if (sehir == null)
-                        return Json(new { success = false, message = "Şehir bulunamadı: " + yeniSehirAdi });
-                    hedefSehirId = sehir.SehirID;
-                }
-
-                // Duplicate kontrolü (şehir değişiyorsa)
-                if (hedefSehirId != sehirId)
-                {
-                    var dup = db.GuzergahSehirleri.Any(gs => gs.GuzergahID == guzergahId && gs.SehirID == hedefSehirId);
-                    if (dup)
-                        return Json(new { success = false, message = "Bu şehir zaten bu güzergaha ekli." });
-                }
-
-                using (var tx = db.Database.BeginTransaction())
-                {
-                    // Mevcut sırayı liste olarak al (SiraNo artan)
-                    var orderedCityIds = db.GuzergahSehirleri
-                        .Where(gs => gs.GuzergahID == guzergahId)
-                        .OrderBy(gs => gs.SiraNo)
-                        .ThenBy(gs => gs.SehirID)
-                        .Select(gs => gs.SehirID)
-                        .ToList();
-
-                    // Güncellenecek elemanı listeden çıkar
-                    orderedCityIds.Remove(sehirId);
-
-                    // Yeni şehir id'si ile tekrar ekle (aynı veya farklı)
-                    int finalCityId = hedefSehirId;
-
-                    // Sıra: verilmediyse eski SiraNo'yu baz al
-                    int targetPos;
-                    if (yeniSiraNo.HasValue)
-                        targetPos = Math.Max(1, Math.Min(yeniSiraNo.Value, orderedCityIds.Count + 1));
-                    else
-                        targetPos = Math.Max(1, Math.Min(mevcutRow.SiraNo, orderedCityIds.Count + 1));
-
-                    orderedCityIds.Insert(targetPos - 1, finalCityId);
-
-                    // Composite key değişimi gerekiyorsa delete+insert
-                    if (finalCityId != sehirId)
-                    {
-                        db.GuzergahSehirleri.Remove(mevcutRow);
-                        db.SaveChanges();
-
-                        db.GuzergahSehirleri.Add(new GuzergahSehirleri
-                        {
-                            GuzergahID = guzergahId,
-                            SehirID = finalCityId,
-                            SiraNo = 1 // geçici, aşağıda set edilecek
-                        });
-                        db.SaveChanges();
-                    }
-
-                    // Yeni sıralamayı uygula (1..N)
-                    var rows = db.GuzergahSehirleri.Where(gs => gs.GuzergahID == guzergahId).ToList();
-                    for (int i = 0; i < orderedCityIds.Count; i++)
-                    {
-                        var sid = orderedCityIds[i];
-                        var row = rows.First(x => x.SehirID == sid);
-                        row.SiraNo = i + 1;
-                    }
-
-                    db.SaveChanges();
-                    tx.Commit();
-                }
-
-                return Json(new { success = true, message = "Şehir bilgisi/sırası başarıyla güncellendi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
-        }
-
-        // SiraNo'ları 1..N olarak yeniden düzenler (benzersiz ve boşluksuz).
-        private void NormalizeSiraNo(int guzergahId)
-        {
-            var rows = db.GuzergahSehirleri
-                .Where(gs => gs.GuzergahID == guzergahId)
-                .OrderBy(gs => gs.SiraNo)
-                .ThenBy(gs => gs.SehirID)
-                .ToList();
-
-            for (int i = 0; i < rows.Count; i++)
-                rows[i].SiraNo = i + 1;
+            if (disposing) db.Dispose();
+            base.Dispose(disposing);
         }
     }
 
-
-
-
-
+    public class GuzergahSatir
+    {
+        public int GuzergahID { get; set; }
+        public int? GuzergahNo { get; set; }
+        public string GuzergahAdi { get; set; }
+        public int MesafeKm { get; set; }
+        public decimal SureSaat { get; set; }
+        public bool AktifMi { get; set; }
+        public int? FirmaID { get; set; }
+        public string FirmaAdi { get; set; }
+        public string Duraklar { get; set; }
+        public string DurakIdleri { get; set; }
+        public int DurakSayisi { get; set; }
+        public decimal? ToplamFiyat { get; set; }
+        public string FiyatNotu { get; set; }
+        public string KomsulukHatasi { get; set; }
+        public int AktifSeferSayisi { get; set; }
+        public bool Duzenlenebilir { get; set; }
+    }
 }
-

@@ -1,0 +1,11 @@
+# Güvenlik / çalışma zamanı dosyaları (gizli veri içerir, repoya girmemeli)
+Database/*.bak
+BuSefer/App_Data/Loglar/
+BuSefer/App_Data/Mail/
+BuSefer/App_Data/Iletisim/
+
+# Visual Studio ve derleme çıktıları (her derlemede yeniden oluşur)
+.vs/
+BuSefer/bin/
+BuSefer/obj/
+*.user

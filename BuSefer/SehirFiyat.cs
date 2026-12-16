@@ -20,6 +20,7 @@ namespace BuSefer
         public decimal Fiyat { get; set; }
         public System.DateTime BaslangicTarihi { get; set; }
         public System.DateTime BitisTarihi { get; set; }
+        public Nullable<int> FirmaID { get; set; }
     
         public virtual Sehirler Sehirler { get; set; }
         public virtual Sehirler Sehirler1 { get; set; }

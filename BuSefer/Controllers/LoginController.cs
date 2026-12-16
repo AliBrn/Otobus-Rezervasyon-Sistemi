@@ -1,221 +1,281 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data.SqlClient;
 using System.Linq;
+using System.Net.Mail;
 using System.Web;
 using System.Web.Mvc;
+using BuSefer.Infrastructure;
 
 namespace BuSefer.Controllers
 {
-    
     public class LoginController : Controller
     {
-      
         BuSeferEntities db = new BuSeferEntities();
 
-        // GET: Login/Cikis - Çıkış (Session temizleme)
-        // Not: UI'da sadece Admin ve FirmaYetkilisi için gösteriyoruz ama endpoint genel çalışabilir.
+        private const string GirisTuru = "giris";
+        private const string SifirlamaTuru = "sifirlama";
+
+        private void OturumuKapat()
+        {
+            try
+            {
+                if (Session != null) { Session.Clear(); Session.Abandon(); }
+                // Oturum çerezini sil: sonraki istekte yeni bir oturum numarası verilir (oturum sabitleme saldırısına karşı)
+                Response.Cookies.Add(new HttpCookie("ASP.NET_SessionId", "") { Expires = DateTime.Now.AddDays(-1), HttpOnly = true, Path = "/" });
+                Response.Cookies.Add(new HttpCookie("bsg", "") { Expires = DateTime.Now.AddDays(-1), HttpOnly = true, Path = "/" });
+            }
+            catch { }
+        }
+
+        private string Ip { get { return GirisKilidi.IstemciIp(Request); } }
+
+        // GET: Login/Cikis
         [HttpGet]
         public ActionResult Cikis()
         {
-            try
-            {
-                if (Session != null)
-                {
-                    Session.Remove("KullaniciID");
-                    Session.Remove("Rol");
-                    Session.Remove("FirmaID");
-                    Session.Clear();
-                    Session.Abandon();
-                }
-            }
-            catch
-            {
-                // fail-safe: çıkış her koşulda login'e dönsün
-            }
-
+            OturumuKapat();
             return RedirectToAction("Index", "Login");
         }
-        
-        // GET: Login - Giriş sayfası görüntüleme
-        public ActionResult Index()
+
+        // GET: Login/Index
+        public ActionResult Index(string durum)
         {
-            // Basit login formu göster (statik sayfa)
-            return View();
-        }
-        
-        // GET: Login/SifremiUnuttum - Şifre değiştirme sayfası
-        // Not: Bu akış mevcut yapıda session tabanlıdır; kullanıcı giriş yapmadıysa sadece bilgilendirme gösterir.
-        public ActionResult SifremiUnuttum()
-        {
-            return View();
+            // Zaten giriş yapmış kullanıcı (ana adres ya da yetkisi olmayan bir sayfadan yönlendirme) kendi ana sayfasına gider
+            if (Session["KullaniciID"] != null)
+                return Redirect(OturumRolu.AnaSayfa(Session["Rol"] as string));
+            if (durum == "yetki") ViewBag.Hata = "Hesabınızın yetkileri değişti veya hesabınız kapatıldı. Lütfen tekrar giriş yapın.";
+            if (durum == "zaman") ViewBag.Hata = "Oturum süreniz doldu. Lütfen tekrar giriş yapın.";
+            // Giriş yapılmamış oturumu kapat: girişte her zaman yeni bir oturum numarası kullanılır
+            OturumuKapat();
+            return View("Index");
         }
 
-        // POST: Login/SifremiUnuttum - Şifre değiştirme işlemi
+        // POST: Login/Login
         [HttpPost]
-        public ActionResult SifremiUnuttum(string KullaniciAdi, string EskiSifre, string YeniSifre, string YeniSifreTekrar)
-        {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(KullaniciAdi))
-                {
-                    ViewBag.Hata = "Kullanıcı adınızı girin.";
-                    return View();
-                }
-
-                if (string.IsNullOrWhiteSpace(EskiSifre) ||
-                    string.IsNullOrWhiteSpace(YeniSifre) ||
-                    string.IsNullOrWhiteSpace(YeniSifreTekrar))
-                {
-                    ViewBag.Hata = "Lütfen tüm alanları doldurun.";
-                    return View();
-                }
-
-                if (YeniSifre != YeniSifreTekrar)
-                {
-                    ViewBag.Hata = "Yeni şifre ve yeni şifre tekrarı aynı olmalıdır.";
-                    return View();
-                }
-
-                // (Basit) minimum uzunluk kontrolü – mevcut kayıt sayfasındaki minlength=6 ile uyumlu olsun
-                if (YeniSifre.Length < 6)
-                {
-                    ViewBag.Hata = "Yeni şifre en az 6 karakter olmalıdır.";
-                    return View();
-                }
-
-                var kullanici = db.Kullanici.FirstOrDefault(k => k.KullaniciAdi == KullaniciAdi);
-                if (kullanici == null)
-                {
-                    ViewBag.Hata = "Kullanıcı bulunamadı.";
-                    return View();
-                }
-
-                if (kullanici.Sifre != EskiSifre)
-                {
-                    ViewBag.Hata = "Eski şifre hatalı.";
-                    return View();
-                }
-
-                // Şifreyi güncelle
-                kullanici.Sifre = YeniSifre;
-                db.SaveChanges();
-
-                TempData["Basarili"] = "Şifreniz başarıyla güncellendi. Lütfen tekrar giriş yapın.";
-
-                // Güvenlik: Şifre değişince kullanıcıyı çıkışa zorla
-                // NOT: TempData Session kullandığı için Session.Abandon/Clear burada mesajı öldürür.
-                // Bu yüzden sadece kimlik/rol bilgilerini temizliyoruz; TempData taşınabilsin.
-                if (Session != null)
-                {
-                    Session.Remove("KullaniciID");
-                    Session.Remove("Rol");
-                    Session.Remove("FirmaID");
-                }
-
-                return RedirectToAction("Index", "Login");
-            }
-            catch (Exception ex)
-            {
-                ViewBag.Hata = "Şifre değiştirme sırasında bir hata oluştu: " + ex.Message;
-                return View();
-            }
-        }
-        
-        // POST: Login - Giriş işlemi (En Kritik Metod!)
-        [HttpPost] // Login formundan gelen POST isteği
         public ActionResult Login(string KullaniciAdi, string Sifre)
         {
-            // Bu metod tüm sistemin giriş kapısıdır - session'ları burada oluşturuyoruz
-            
-            // ADIM 1: KİMLİK DOĞRULAMA
-            // Kullanıcı adı ve şifre ile veritabanında eşleşme ara
-            var kullanici = db.Kullanici.FirstOrDefault(k => k.KullaniciAdi == KullaniciAdi && k.Sifre == Sifre && k.Sil != false);
-
-            // Eğer kullanıcı bulunamazsa hata ver
-            if (kullanici == null)
+            KullaniciAdi = (KullaniciAdi ?? "").Trim();
+            var kalan = GirisKilidi.KalanDakika(GirisTuru, KullaniciAdi, Ip);
+            if (kalan.HasValue)
             {
-                ViewBag.Hata = "Kullanıcı kayıtlı değil veya şifre yanlış!";
-                return View("Index"); // Login sayfasını hata mesajıyla tekrar göster
+                ViewBag.Hata = "Çok sayıda hatalı giriş denemesi yapıldı. Lütfen " + kalan + " dakika sonra tekrar deneyin.";
+                return View("Index");
             }
 
-            // ADIM 2: TEMEL SESSION OLUŞTUR
-            // Bu session tüm sistemde kullanıcı kimliği için kullanılır
+            var kullanici = string.IsNullOrEmpty(KullaniciAdi) ? null
+                : db.Kullanici.FirstOrDefault(k => k.KullaniciAdi == KullaniciAdi && k.Sil != false);
+            if (kullanici == null || !SifreServisi.Dogrula(Sifre, kullanici.Sifre))
+            {
+                GirisKilidi.HataEkle(GirisTuru, KullaniciAdi, Ip);
+                var simdiKilitli = GirisKilidi.KalanDakika(GirisTuru, KullaniciAdi, Ip);
+                ViewBag.Hata = simdiKilitli.HasValue
+                    ? "Çok sayıda hatalı giriş denemesi yapıldı. Hesabınız " + simdiKilitli + " dakika boyunca girişe kapatıldı."
+                    : "Kullanıcı adı veya şifre hatalı.";
+                ViewBag.KullaniciAdi = KullaniciAdi;
+                return View("Index");
+            }
+
+            var rol = OturumRolu.Belirle(db, kullanici.KullaniciID);
+            if (rol == null)
+            {
+                ViewBag.Hata = "Kullanıcı adı veya şifre hatalı.";
+                return View("Index");
+            }
+
+            GirisKilidi.Temizle(GirisTuru, KullaniciAdi);
+            if (!SifreServisi.HashliMi(kullanici.Sifre))
+            {
+                kullanici.Sifre = SifreServisi.Hashle(Sifre);
+                db.SaveChanges();
+            }
+            // Önceki hesabın tüm oturum verilerini temizle: hesap değiştirince eskisi kalmasın
+            Session.Clear();
             Session["KullaniciID"] = kullanici.KullaniciID;
-
-            // ADIM 3: ROL BELİRLEME VE YÖNLENDİRME
-            
-            // 3A: ADMİN KONTROLÜ
-            // Admin tablosunda bu kullanıcı var mı?
-            var admin = db.Admin.FirstOrDefault(a => a.KullaniciID == kullanici.KullaniciID);
-            if (admin != null)
-            {
-                Session["Rol"] = "Admin";                    // Admin rolü ata
-                return RedirectToAction("Index", "Admin");   // Admin paneline yönlendir
-            }
-
-            // 3B: FİRMA YETKİLİSİ KONTROLÜ
-            // FirmaPersonel tablosunda bu kullanıcı var mı?
-            var firmaYetkili = db.FirmaPersonel.FirstOrDefault(f => f.KullaniciID == kullanici.KullaniciID);
-            if (firmaYetkili != null)
-            {
-                Session["Rol"] = "FirmaYetkili";             // Firma yetkili rolü ata
-                Session["FirmaID"] = firmaYetkili.FirmaID;   // Hangi firmaya ait olduğunu kaydet
-                return RedirectToAction("Index", "FirmaPanel"); // Firma paneline yönlendir
-            }
-
-            // 3C: NORMAL KULLANICI (Varsayılan)
-            // Ne admin ne de firma yetkilisi değilse normal kullanıcıdır
-            Session["Rol"] = "Kullanici";                    // Normal kullanıcı rolü ata
-            return RedirectToAction("Index", "Anasayfa");    // Ana sayfaya yönlendir
+            rol.Yaz(Session);
+            // Oturumun zaman aşımıyla mı yoksa hiç açılmadığı için mi düştüğünü ayırt etmek için (içeriği yok)
+            Response.Cookies.Add(new HttpCookie("bsg", "1") { HttpOnly = true, Path = "/" });
+            return Redirect(OturumRolu.AnaSayfa(rol.Rol));
         }
 
-        // GET: KayitOl - Kayıt sayfası görüntüleme
+        // GET: Login/KayitOl
         public ActionResult KayitOl()
         {
-            
             return View();
         }
-        [HttpPost] 
-        public ActionResult KayitOl(string Ad, string Soyad, string Telefon, string Email, string KullaniciAdi, string Sifre)
-        { 
+
+        // Yeni müşteri kaydı: girdiler doğrulanır, şifre BCrypt ile hashlenerek saklanır.
+        [HttpPost]
+        public ActionResult KayitOl(string Ad, string Soyad, string Telefon, string Email, string KullaniciAdi, string Sifre, string SifreTekrar)
+        {
+            ViewBag.Form = new Dictionary<string, string> { { "Ad", Ad }, { "Soyad", Soyad }, { "Telefon", Telefon }, { "Email", Email }, { "KullaniciAdi", KullaniciAdi } };
             try
             {
-                var mevcutKullanici = db.Kullanici.FirstOrDefault(k => k.KullaniciAdi == KullaniciAdi);
-                if (mevcutKullanici != null)
-                {
-                    ViewBag.Hata = "Bu kullanıcı adı zaten kullanılıyor!";
-                    return View(); 
-                }
-                var mevcutEmail = db.Kullanici.FirstOrDefault(k => k.Email == Email);
-                if (mevcutEmail != null)
-                {
-                    ViewBag.Hata = "Bu email adresi zaten kullanılıyor!";
-                    return View(); 
-                }
+                var hata = GirdiDogrulama.KayitHatasi(Ad, Soyad, Telefon, Email, KullaniciAdi) ?? SifreServisi.KuralHatasi(Sifre);
+                if (hata == null && SifreTekrar != null && Sifre != SifreTekrar) hata = "Şifreler eşleşmiyor.";
+                if (hata != null) { ViewBag.Hata = hata; return View(); }
 
-                var yeniKullanici = new Kullanici
-                {
-                    Ad = Ad,                         
-                    Soyad = Soyad,                   
-                    Telefon = Telefon,               
-                    Email = Email,                  
-                    KullaniciAdi = KullaniciAdi,     
-                    Sifre = Sifre,
-                    Sil = true // aktif kullanıcı
-                };
-                db.Kullanici.Add(yeniKullanici);    
-                db.SaveChanges();                   
+                KullaniciAdi = KullaniciAdi.Trim();
+                var email = Email.Trim().ToLowerInvariant();
+                if (db.Kullanici.Any(k => k.KullaniciAdi == KullaniciAdi)) { ViewBag.Hata = "Bu kullanıcı adı zaten kullanılıyor."; return View(); }
+                if (db.Kullanici.Any(k => k.Email == email)) { ViewBag.Hata = "Bu e-posta adresiyle zaten bir hesap var."; return View(); }
 
-                // BAŞARI: Login'e yönlendir (istenen davranış)
+                db.Kullanici.Add(new Kullanici
+                {
+                    Ad = Ad.Trim(),
+                    Soyad = Soyad.Trim(),
+                    Telefon = GirdiDogrulama.TelefonNormal(Telefon),
+                    Email = email,
+                    KullaniciAdi = KullaniciAdi,
+                    Sifre = SifreServisi.Hashle(Sifre),
+                    Sil = true
+                });
+                db.SaveChanges();
+
                 TempData["Basarili"] = "Kayıt başarılı! Şimdi giriş yapabilirsiniz.";
                 return RedirectToAction("Index", "Login");
             }
             catch (Exception ex)
             {
-                // HATA YÖNETİMİ: Herhangi bir sistem hatası durumunda
-                ViewBag.Hata = "Kayıt sırasında bir hata oluştu: " + ex.Message;
-                return View(); // Kayıt sayfasını hata mesajıyla tekrar göster
+                ViewBag.Hata = HataKaydi.Mesaj(ex);
+                return View();
             }
+        }
+
+        // ---------------- Şifre sıfırlama (e-postayla tek kullanımlık bağlantı) ----------------
+
+        // GET: Login/SifremiUnuttum
+        public ActionResult SifremiUnuttum()
+        {
+            return View();
+        }
+
+        // Şifre sıfırlama isteği: tek kullanımlık, süreli bağlantı üretilir (deneme sınırı vardır).
+        [HttpPost]
+        public ActionResult SifremiUnuttum(string KullaniciAdiVeyaEmail)
+        {
+            var giris = (KullaniciAdiVeyaEmail ?? "").Trim();
+            if (string.IsNullOrEmpty(giris)) { ViewBag.Hata = "Kullanıcı adınızı veya e-posta adresinizi girin."; return View(); }
+
+            var kalan = GirisKilidi.KalanDakika(SifirlamaTuru, giris, Ip);
+            if (kalan.HasValue) { ViewBag.Hata = "Çok sayıda istek yapıldı. Lütfen " + kalan + " dakika sonra tekrar deneyin."; return View(); }
+            GirisKilidi.HataEkle(SifirlamaTuru, giris, Ip, 3); // 15 dakikada en fazla 3 istek
+
+            const string genelMesaj = "Bu bilgilere ait bir hesap varsa, şifre sıfırlama bağlantısı kayıtlı e-posta adresine gönderildi. Bağlantı 30 dakika geçerlidir.";
+            try
+            {
+                var lower = giris.ToLowerInvariant();
+                var k = db.Kullanici.FirstOrDefault(x => (x.KullaniciAdi == giris || x.Email == lower || x.Email == giris) && x.Sil != false);
+                if (k != null)
+                {
+                    var token = TokenUretici.Yeni();
+                    // Önceki kullanılmamış bağlantıları geçersiz kıl
+                    db.Database.ExecuteSqlCommand("UPDATE dbo.SifreSifirlama SET KullanildiMi = 1 WHERE KullaniciID = @k AND KullanildiMi = 0", new SqlParameter("@k", k.KullaniciID));
+                    db.Database.ExecuteSqlCommand("INSERT INTO dbo.SifreSifirlama (KullaniciID, TokenHash, SonGecerlilik, IstekIp) VALUES (@k, @t, @s, @ip)",
+                        new SqlParameter("@k", k.KullaniciID), new SqlParameter("@t", TokenUretici.Sha256(token)),
+                        new SqlParameter("@s", DateTime.Now.AddMinutes(30)), new SqlParameter("@ip", (Ip ?? "").Length > 45 ? Ip.Substring(0, 45) : (Ip ?? "")));
+
+                    var link = Request.Url.GetLeftPart(UriPartial.Authority) + Url.Action("SifreYenile", "Login", new { token });
+                    EpostaGonder(k.Email, "BuSefer şifre sıfırlama",
+                        "Merhaba " + k.Ad + ",\n\nŞifrenizi sıfırlamak için aşağıdaki bağlantıyı açın. Bağlantı 30 dakika geçerlidir ve bir kez kullanılabilir.\n\n" + link +
+                        "\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.\n\nBuSefer");
+
+                    // Geliştirme ortamında (yerel bilgisayar) e-posta sunucusu olmadığı için bağlantı ekranda da gösterilir
+                    if (Request.IsLocal) ViewBag.GelistirmeLinki = link;
+                }
+                ViewBag.Basarili = genelMesaj;
+                return View();
+            }
+            catch (Exception ex)
+            {
+                ViewBag.Hata = HataKaydi.Mesaj(ex);
+                return View();
+            }
+        }
+
+        private void EpostaGonder(string kime, string konu, string metin)
+        {
+            using (var smtp = new SmtpClient())
+            {
+                if (smtp.DeliveryMethod == SmtpDeliveryMethod.SpecifiedPickupDirectory && !string.IsNullOrEmpty(smtp.PickupDirectoryLocation)
+                    && !System.IO.Path.IsPathRooted(smtp.PickupDirectoryLocation))
+                    smtp.PickupDirectoryLocation = Server.MapPath(smtp.PickupDirectoryLocation);
+                if (smtp.DeliveryMethod == SmtpDeliveryMethod.SpecifiedPickupDirectory)
+                    System.IO.Directory.CreateDirectory(smtp.PickupDirectoryLocation);
+                using (var m = new MailMessage())
+                {
+                    m.To.Add(kime);
+                    m.Subject = konu;
+                    m.Body = metin;
+                    m.BodyEncoding = System.Text.Encoding.UTF8;
+                    m.SubjectEncoding = System.Text.Encoding.UTF8;
+                    smtp.Send(m);
+                }
+            }
+        }
+
+        public class SifirlamaSatir { public int SifirlamaID { get; set; } public int KullaniciID { get; set; } }
+
+        private SifirlamaSatir GecerliSifirlama(string token)
+        {
+            if (string.IsNullOrEmpty(token) || token.Length > 100) return null;
+            return db.Database.SqlQuery<SifirlamaSatir>(
+                "SELECT SifirlamaID, KullaniciID FROM dbo.SifreSifirlama WHERE TokenHash = @t AND KullanildiMi = 0 AND SonGecerlilik > GETDATE()",
+                new SqlParameter("@t", TokenUretici.Sha256(token))).FirstOrDefault();
+        }
+
+        // GET: Login/SifreYenile?token=...
+        public ActionResult SifreYenile(string token)
+        {
+            if (GecerliSifirlama(token) == null)
+            {
+                ViewBag.Gecersiz = true;
+                ViewBag.Hata = "Bağlantı geçersiz veya süresi dolmuş. Lütfen yeniden şifre sıfırlama isteyin.";
+            }
+            ViewBag.Token = token;
+            return View();
+        }
+
+        // Sıfırlama bağlantısıyla yeni şifre belirlenir; bağlantı bir kez kullanılabilir.
+        [HttpPost]
+        public ActionResult SifreYenile(string token, string YeniSifre, string YeniSifreTekrar)
+        {
+            ViewBag.Token = token;
+            var s = GecerliSifirlama(token);
+            if (s == null)
+            {
+                ViewBag.Gecersiz = true;
+                ViewBag.Hata = "Bağlantı geçersiz veya süresi dolmuş. Lütfen yeniden şifre sıfırlama isteyin.";
+                return View();
+            }
+            var hata = SifreServisi.KuralHatasi(YeniSifre);
+            if (hata == null && YeniSifre != YeniSifreTekrar) hata = "Yeni şifre ve tekrarı aynı olmalıdır.";
+            if (hata != null) { ViewBag.Hata = hata; return View(); }
+
+            try
+            {
+                var k = db.Kullanici.Find(s.KullaniciID);
+                if (k == null || k.Sil == false) { ViewBag.Gecersiz = true; ViewBag.Hata = "Hesap bulunamadı."; return View(); }
+                k.Sifre = SifreServisi.Hashle(YeniSifre);
+                db.SaveChanges();
+                db.Database.ExecuteSqlCommand("UPDATE dbo.SifreSifirlama SET KullanildiMi = 1 WHERE KullaniciID = @k", new SqlParameter("@k", k.KullaniciID));
+                GirisKilidi.Temizle(GirisTuru, k.KullaniciAdi);
+                // Bu tarayıcıda açık bir oturum varsa kapat (mesaj TempData'da kalsın diye oturum terk edilmez)
+                Session.Remove("KullaniciID"); Session.Remove("Rol"); Session.Remove("FirmaID"); Session.Remove("PersonelID"); Session.Remove("YetkiTipi");
+                TempData["Basarili"] = "Şifreniz güncellendi. Yeni şifrenizle giriş yapabilirsiniz.";
+                return RedirectToAction("Index", "Login");
+            }
+            catch (Exception ex)
+            {
+                ViewBag.Hata = HataKaydi.Mesaj(ex);
+                return View();
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) db.Dispose();
+            base.Dispose(disposing);
         }
     }
 }

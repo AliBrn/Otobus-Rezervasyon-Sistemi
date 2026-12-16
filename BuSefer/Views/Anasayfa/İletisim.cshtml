@@ -95,7 +95,7 @@
             <!-- Sağ Taraf: Şikayet ve İletişim Formu -->
             <div class="col-lg-8" data-aos="fade-up" data-aos-delay="200">
                 <h2 class="mb-4 text-primary">Şikayet ve İletişim Formu</h2>
-                <form id="contactForm" method="post" action="/iletisim/gonder">
+                <form id="contactForm" method="post" action="/Anasayfa/IletisimGonder">
                     <div class="row">
                         <div class="col-6 mb-3">
                             <label for="name" class="form-label">Adınız Soyadınız</label>
@@ -133,6 +133,25 @@
     </div>
 </div>
 
-
-
-
+@section Scripts {
+<script>
+    // İletişim formu: sayfa yenilenmeden gönderilir, sonuç SweetAlert ile gösterilir
+    (function () {
+        var form = document.getElementById('contactForm');
+        if (!form) return;
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var btn = form.querySelector('button[type=submit]');
+            btn.disabled = true;
+            fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    bildir(!!res.success, res.message);
+                    if (res.success) form.reset();
+                })
+                .catch(function () { bildir(false, 'Mesaj gönderilemedi, lütfen tekrar deneyin.'); })
+                .then(function () { btn.disabled = false; });
+        });
+    })();
+</script>
+}

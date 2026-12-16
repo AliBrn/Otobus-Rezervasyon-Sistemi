@@ -1,3 +1,6 @@
+﻿@*
+    ŞİFREMİ UNUTTUM: kullanıcı adı veya e-posta ile sıfırlama bağlantısı istenir.
+*@
 @{
     Layout = null;
 }
@@ -5,176 +8,213 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Şifre Değiştir</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BuSefer · Otobüs Bilet Sistemi</title>
+    @Html.Partial("_Guvenlik")
+    <link rel="icon" type="image/png" sizes="32x32" href="/Content/ikon/busefer-32.png?v=3" />
+    <link rel="apple-touch-icon" href="/Content/ikon/busefer-180.png?v=3" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <style>.bi{line-height:1;vertical-align:-.125em}</style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
     <style>
+        :root {
+            --bs-navy: #14213d;
+            --bs-navy-2: #1f325c;
+            --bs-accent: #fca311;
+        }
+
         body {
-            font-family: Arial, sans-serif;
-            background-color: #f0f2f5;
-            display: flex;
+            font-family: 'Work Sans', sans-serif;
+            background-color: #f1f5f9;
             min-height: 100vh;
-            justify-content: center;
-            align-items: center;
             margin: 0;
-            padding: 24px;
         }
 
-        .box {
-            background-color: #fff;
-            padding: 34px 38px;
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(0,0,0,0.12);
-            width: min(560px, 96vw);
-        }
-
-        h2 {
-            margin: 0 0 12px 0;
-            text-align: center;
-            color: #222;
-            letter-spacing: -0.2px;
-        }
-
-        .hint {
-            margin: 0 0 22px 0;
-            color: #555;
-            font-size: 14px;
-            text-align: center;
-            line-height: 1.45;
-        }
-
-        .alert {
-            padding: 10px 12px;
-            border-radius: 8px;
-            margin-bottom: 12px;
-            font-size: 14px;
-        }
-
-        .alert-error {
-            background: #ffecec;
-            border: 1px solid #ffb4b4;
-            color: #7a1f1f;
-        }
-
-        .alert-success {
-            background: #eafff1;
-            border: 1px solid #8ee0ad;
-            color: #145a2d;
-        }
-
-        .form-group { margin-bottom: 16px; }
-
-        label {
-            display: block;
-            margin-bottom: 8px;
-            color: #333;
-            font-weight: 600;
-            font-size: 14px;
-        }
-
-        input {
-            width: 100%;
-            padding: 12px 12px;
-            border: 1px solid #cfd3d7;
-            border-radius: 8px;
-            font-size: 14px;
-        }
-
-        .btn {
-            width: 100%;
-            padding: 12px 12px;
-            background-color: #2563eb;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-weight: 800;
-            cursor: pointer;
-            margin-top: 6px;
-        }
-
-        .btn:hover {
-            background-color: #1d4ed8;
-        }
-
-        .row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 14px;
-        }
-
-        @@media (max-width: 560px) {
-            .row {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .links {
-            margin-top: 18px;
+        .auth-wrapper {
+            min-height: 100vh;
             display: flex;
+        }
+
+        .auth-visual {
+            flex: 1;
+            position: relative;
+            background: url('/util/resimler/login-hero.jpg') center/cover no-repeat;
+            display: flex;
+            flex-direction: column;
             justify-content: space-between;
-            font-size: 14px;
+            padding: 48px;
+            color: #ffffff;
         }
 
-        .links a {
+        .auth-visual::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(20, 33, 61, 0.78) 0%, rgba(20, 33, 61, 0.38) 50%, rgba(15, 23, 42, 0.92) 100%);
+        }
+
+        .auth-visual-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        .brand-logo {
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
+            font-weight: 700;
+            font-size: 38px;
+            color: #ffffff;
             text-decoration: none;
-            color: #2563eb;
-            font-weight: 600;
+            display: inline-block;
+            line-height: 1;
         }
 
-        .links a:hover {
-            text-decoration: underline;
+        .brand-logo span { color: var(--bs-accent); }
+
+        .brand-sub {
+            display: block;
+            font-family: 'Work Sans', sans-serif;
+            font-style: normal;
+            font-size: 13px;
+            color: #cbd5e1;
+            margin-top: 4px;
+            letter-spacing: 0.6px;
+        }
+
+        .auth-form-side {
+            width: 100%;
+            max-width: 540px;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 36px;
+            box-shadow: -10px 0 35px rgba(15, 23, 42, 0.08);
+            position: relative;
+        }
+
+        .auth-top-actions {
+            position: absolute;
+            top: 24px;
+            right: 28px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .form-control {
+            padding: 11px 14px;
+            border-radius: 10px;
+            border: 1.5px solid #cbd5e1;
+            font-size: 15px;
+        }
+
+        .form-control:focus {
+            border-color: var(--bs-navy);
+            box-shadow: 0 0 0 0.2rem rgba(20, 33, 61, 0.14);
+        }
+
+        .btn-auth-primary {
+            width: 100%;
+            padding: 13px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, var(--bs-navy) 0%, var(--bs-navy-2) 100%);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 16px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-auth-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(20, 33, 61, 0.25);
+        }
+
+        @@media (max-width: 991.98px) {
+            .auth-visual { display: none; }
+            .auth-form-side { max-width: 100%; padding: 28px 18px; }
         }
     </style>
 </head>
 <body>
-    <div class="box">
-        <h2>Şifre Değiştir</h2>
-        <p class="hint">
-            Eski şifrenizi doğrulayıp yeni şifrenizi belirleyin.
-            Başarılı olunca giriş sayfasına yönlendirileceksiniz.
-        </p>
-
-        @if (TempData["Basarili"] != null)
-        {
-            <div class="alert alert-success">@TempData["Basarili"]</div>
-        }
-        @if (ViewBag.Hata != null)
-        {
-            <div class="alert alert-error">@ViewBag.Hata</div>
-        }
-
-        <form method="post" action="/Login/SifremiUnuttum">
-            <div class="form-group">
-                <label for="username">Kullanıcı Adı</label>
-                <input type="text" id="username" name="KullaniciAdi" required placeholder="Kullanıcı adınız">
-            </div>
-
-            <div class="form-group">
-                <label for="old">Eski Şifre</label>
-                <input type="password" id="old" name="EskiSifre" required placeholder="Eski şifreniz">
-            </div>
-
-            <div class="row">
-                <div class="form-group">
-                    <label for="new">Yeni Şifre</label>
-                    <input type="password" id="new" name="YeniSifre" required placeholder="Yeni şifre" minlength="6">
-                </div>
-                <div class="form-group">
-                    <label for="new2">Yeni Şifre (Tekrar)</label>
-                    <input type="password" id="new2" name="YeniSifreTekrar" required placeholder="Yeni şifre tekrar" minlength="6">
+    <div class="auth-wrapper">
+        <div class="auth-visual">
+            <div class="auth-visual-content">
+                <div class="brand-logo">
+                    Bu<span>Sefer</span>
+                    <span class="brand-sub">kolay biletin adresi</span>
                 </div>
             </div>
+            <div class="auth-visual-content">
+                <h2 class="fw-bold display-6 mb-3">Şifrenizi mi unuttunuz?</h2>
+                <p class="text-light opacity-75 mb-0" style="max-width: 440px;">
+                    Kayıtlı e-posta adresinize gönderilen tek kullanımlık bağlantıyla yeni şifrenizi güvenle belirleyin.
+                </p>
+            </div>
+        </div>
 
-            <button type="submit" class="btn">Şifreyi Güncelle</button>
-        </form>
+        <div class="auth-form-side">
+            <div class="auth-top-actions">
+                <a href="/Login/Index" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Giriş Yap
+                </a>
+                <a href="/Login/KayitOl" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-person-plus me-1"></i> Kayıt Ol
+                </a>
+            </div>
 
-        <div class="links">
-            <a href="/Login/Index">Giriş sayfasına dön</a>
-            <a href="/Login/KayitOl">Yeni kayıt</a>
+            <div class="auth-card mt-5 mt-lg-0">
+
+                <h1 class="h3 fw-bold mb-1" style="color: var(--bs-navy);">Şifremi Unuttum</h1>
+                <p class="text-muted mb-4">Kullanıcı adınızı veya kayıtlı e-posta adresinizi girin. Size şifre sıfırlama bağlantısı gönderelim.</p>
+
+                @if (ViewBag.Basarili != null)
+                {
+                    <div class="alert alert-success">
+                        <i class="bi bi-envelope-check me-2"></i>@ViewBag.Basarili
+                    </div>
+                }
+                @if (ViewBag.GelistirmeLinki != null)
+                {
+                    <div class="alert alert-warning small">
+                        <strong>Geliştirme ortamı:</strong> E-posta sunucusu ayarlanmadığı için e-posta App_Data/Mail klasörüne yazıldı. Bağlantı:
+                        <a href="@ViewBag.GelistirmeLinki" class="d-block text-break mt-1">@ViewBag.GelistirmeLinki</a>
+                    </div>
+                }
+                @if (ViewBag.Hata != null)
+                {
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle me-2"></i>@ViewBag.Hata
+                    </div>
+                }
+
+                <form method="post" action="/Login/SifremiUnuttum">
+                    <div class="mb-4">
+                        <label for="kim" class="form-label fw-semibold">Kullanıcı adı veya e-posta</label>
+                        <input type="text" class="form-control" id="kim" name="KullaniciAdiVeyaEmail" required maxlength="100" placeholder="ornek@email.com" autocomplete="username" />
+                    </div>
+
+                    <button type="submit" class="btn-auth-primary">
+                        <i class="bi bi-send me-2"></i>Sıfırlama Bağlantısı Gönder
+                    </button>
+                </form>
+
+                <div class="d-flex justify-content-between mt-4 pt-3 border-top small">
+                    <a href="/Login/Index" class="text-decoration-none fw-semibold">Giriş sayfasına dön</a>
+                    <a href="/Login/KayitOl" class="text-decoration-none fw-semibold">Yeni kayıt</a>
+                </div>
+            </div>
         </div>
     </div>
 </body>
 </html>
-
-

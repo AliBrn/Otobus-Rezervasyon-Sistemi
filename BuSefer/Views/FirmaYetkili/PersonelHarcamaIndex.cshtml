@@ -1,4 +1,7 @@
-﻿
+﻿@*
+    PERSONEL HARCAMALARI: personele gider kaydı ekleme, düzenleme ve silme (firma yöneticisi / Admin).
+*@
+
 @using System.Linq
 @{
     /*
@@ -332,8 +335,22 @@
             // Global değişken: Silinecek harcama ID'si (silme modalında kullanılır)
             var silinecekHarcamaID = null;
 
+            var currentPersonelId = '@(ViewBag.CurrentPersonelID?.ToString() ?? "")';
+            var surucuOtobusMap = @Html.Raw(ViewBag.SurucuOtobusMapJson ?? "{}");
+
+            // Bugünün tarihi (yerel saat; toISOString UTC verdiği için gece 00-03 arası dünü gösteriyordu)
             function todayIso() {
-                return new Date().toISOString().split('T')[0];
+                var d = new Date();
+                return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+            }
+
+            function autoSelectDefaultBus() {
+                var harcamaTipi = $('#harcamaTipi').val();
+                if (harcamaTipi !== 'false') return;
+                var pid = $('#personelSelect').val();
+                if (pid && surucuOtobusMap[pid] && !$('#otobusSelect').val()) {
+                    $('#otobusSelect').val(surucuOtobusMap[pid].toString());
+                }
             }
 
             function updateOtobusUi() {
@@ -351,8 +368,18 @@
                     $('#otobusSelect').prop('disabled', true).val('');
                 } else {
                     $('#otobusSelect').prop('disabled', false);
+                    autoSelectDefaultBus();
                 }
             }
+
+            $('#personelSelect').change(function () {
+                if ($('#harcamaTipi').val() === 'false') {
+                    var pid = $(this).val();
+                    if (pid && surucuOtobusMap[pid]) {
+                        $('#otobusSelect').val(surucuOtobusMap[pid].toString());
+                    }
+                }
+            });
 
           
             // YENİ HARCAMA EKLEME BUTONU
@@ -363,6 +390,9 @@
                 $('#harcamaID').val(''); // Gizli HarcamaID alanını temizle
                 $('#tarih').val(todayIso());
                 $('#otobusSelect').val('');
+                if (currentPersonelId) {
+                    $('#personelSelect').val(currentPersonelId);
+                }
                 // Default: Kişisel seçili gelsin
                 $('#harcamaTipi').val('true');
 
@@ -391,15 +421,6 @@
                 // Tutar değerini düzgün parse et
                 var tutarValue = parseFloat(tutar) || 0;
 
-                console.log('Güncelleme verileri:', {
-                    harcamaID: harcamaID,
-                    personelID: personelID,
-                    harcamaTuru: harcamaTuru,
-                    tutar: tutar,
-                    tutarValue: tutarValue,
-                    aciklama: aciklama,
-                    harcamaTipi: harcamaTipi
-                });
 
                 $('#harcamaID').val(harcamaID);
                 $('#personelSelect').val(personelID);
@@ -436,7 +457,6 @@
                     HarcamaTipi: $('#harcamaTipi').val() === 'true'
                 };
 
-                console.log('Gönderilecek veriler:', data);
 
                 var url = isUpdate ? '/FirmaYetkili/HarcamaGuncelle' : '/FirmaYetkili/HarcamaEkle';
 
@@ -447,14 +467,13 @@
                     success: function (res) {
                         if (res.success) {
                             $('#harcamaModal').modal('hide');
-                            alert(isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!');
-                            window.location.reload();
+                            bildir(true, (res && res.message) ? res.message : isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!').then(function () { window.location.reload(); });
                         } else {
-                            alert('İşlem başarısız: ' + res.message);
+                            bildir(null, 'İşlem başarısız: ' + res.message);
                         }
                     },
                     error: function () {
-                        alert('Sunucu hatası, işlem yapılamadı.');
+                        bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                     }
                 });
             });
@@ -483,14 +502,13 @@
                         success: function (res) {
                             if (res.success) {
                                 $('#silmeModal').modal('hide');
-                                alert('Harcama başarıyla silindi!');
-                                window.location.reload();
+                                bildir(true, (res && res.message) ? res.message : 'Harcama başarıyla silindi!').then(function () { window.location.reload(); });
                             } else {
-                                alert('İşlem başarısız: ' + res.message);
+                                bildir(null, 'İşlem başarısız: ' + res.message);
                             }
                         },
                         error: function () {
-                            alert('Sunucu hatası, işlem yapılamadı.');
+                            bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                         }
                     });
                 }

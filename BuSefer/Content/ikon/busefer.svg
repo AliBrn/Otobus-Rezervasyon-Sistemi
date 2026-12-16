@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -40 136 136">
+  <rect x="-4" y="-40" width="136" height="136" rx="28" fill="#1d4ed8"/><defs>
+    <mask id="m">
+      <rect x="-10" y="-50" width="160" height="160" fill="#fff"/>
+      <path d="M11 14 L21 11 L21 25 L9 25 Z" fill="#000"/>
+      <rect x="26" y="12" width="20" height="13" rx="2" fill="#000"/>
+      <rect x="50" y="12" width="20" height="13" rx="2" fill="#000"/>
+      <rect x="74" y="12" width="20" height="13" rx="2" fill="#000"/>
+      <rect x="98" y="12" width="18" height="13" rx="2" fill="#000"/>
+      <circle cx="30" cy="42" r="9.5" fill="#000"/>
+      <circle cx="90" cy="42" r="9.5" fill="#000"/>
+      <circle cx="108" cy="42" r="9.5" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="#ffffff">
+    <path mask="url(#m)" d="M16 6 H116 Q123 6 123 13 V38 Q123 43 118 43 H8 Q5 43 5 40 V24 Q5 13 16 6 Z"/>
+    <path d="M3 18 Q3 11 9 9 L10 11 Q6 13 6 18 Z"/>
+    <path fill-rule="evenodd" d="M23 42 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z M27 42 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z"/>
+    <path fill-rule="evenodd" d="M83 42 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z M87 42 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z"/>
+    <path fill-rule="evenodd" d="M101 42 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z M105 42 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z"/>
+  </g>
+</svg>

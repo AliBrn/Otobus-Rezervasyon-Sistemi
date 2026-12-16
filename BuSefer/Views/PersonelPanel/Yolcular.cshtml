@@ -1,0 +1,200 @@
+﻿@*
+    ŞOFÖR - SEFER YOLCU LİSTESİ (PersonelPanelController.Yolcular)
+    Üst: sefer kartı ve sayaçlar (toplam, binen, bekleyen). Sol: durak planı (tahmini saat, binecek/inecek).
+    Sağ: yolcu tablosu, "Bindi" anahtarı (/PersonelPanel/Yoklama), arama, yazdırma ve gecikme bildirme.
+*@
+@model BuSefer.Controllers.PersonelPanelController.SeferManifest
+@{
+    ViewBag.Title = "Sefer Yolcu Listesi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var toplam = Model.Yolcular.Count;
+    var bindi = Model.Yolcular.Count(y => y.BindiMi);
+    var bosKoltuk = Math.Max(0, Model.KoltukSayisi - Model.Yolcular.SelectMany(y => (y.KoltukNo ?? "").Split(',')).Distinct().Count());
+}
+
+<style>
+    .manifest-baslik { background: linear-gradient(135deg, #1c3f60, #2a6f97); color: #fff; border-radius: 12px; padding: 18px 22px; }
+    .manifest-baslik .alt { opacity: .85; font-size: 14px; }
+    .ozet-kart { border-radius: 10px; padding: 12px 16px; background: #fff; border: 1px solid #e9ecef; text-align: center; }
+    .ozet-kart .sayi { font-size: 26px; font-weight: 800; line-height: 1.1; }
+    .durak-cizgi { position: relative; padding-left: 26px; }
+    .durak-cizgi:before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 6px; width: 3px; background: #dee2e6; border-radius: 2px; }
+    .durak { position: relative; padding: 6px 0; }
+    .durak:before { content: ""; position: absolute; left: -22px; top: 11px; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid #2a6f97; }
+    .durak.gecti:before { background: #2a6f97; }
+    .yoklama-satir.bindi { background: #ebfbee !important; }
+    .koltuk-rozet { display: inline-block; min-width: 34px; text-align: center; font-weight: 700; border-radius: 6px; padding: 2px 6px; background: #f1f3f5; }
+    .koltuk-rozet.k { background: #ffe3ec; color: #a61e4d; }
+    .koltuk-rozet.e { background: #e7f5ff; color: #1864ab; }
+    @@media print {
+        .no-print, .sidebar, nav, .alert-light { display: none !important; }
+        .manifest-baslik { background: none; color: #000; border: 1px solid #000; }
+        .main-content { margin: 0 !important; padding: 0 !important; }
+    }
+</style>
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <a href="/PersonelPanel" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1"></i>Personel paneline dön</a>
+        <div>
+            @if (Model.GecikmeBildirilebilir)
+            {
+                <button type="button" class="btn btn-sm btn-outline-warning gecikmeBildir" data-seferid="@Model.SeferID"><i class="fas fa-clock mr-1"></i>Gecikme bildir</button>
+            }
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.print()"><i class="fas fa-print mr-1"></i>Listeyi yazdır</button>
+        </div>
+    </div>
+
+    <div class="manifest-baslik mb-3">
+        <div class="d-flex justify-content-between flex-wrap">
+            <div>
+                <div class="alt">@Model.FirmaAdi · Sefer #@Model.SeferID</div>
+                <h4 class="mb-1">@Model.Guzergah</h4>
+                <div class="alt">
+                    Kalkış @Model.Kalkis.ToString("dd.MM.yyyy HH:mm") · Tahmini varış @Model.Varis.ToString("dd.MM.yyyy HH:mm")
+                    @if (Model.GecikmeDakika > 0) { <span class="badge badge-warning ml-1">+@Model.GecikmeDakika dk gecikme</span> }
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="alt">Otobüs</div>
+                <h4 class="mb-0">@Model.Plaka</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-6 col-md-3 mb-2"><div class="ozet-kart"><div class="sayi">@toplam</div><div class="text-muted small">Biletli yolcu</div></div></div>
+        <div class="col-6 col-md-3 mb-2"><div class="ozet-kart"><div class="sayi text-success" id="bindiSayi">@bindi</div><div class="text-muted small">Otobüse bindi</div></div></div>
+        <div class="col-6 col-md-3 mb-2"><div class="ozet-kart"><div class="sayi text-danger" id="bekleSayi">@(toplam - bindi)</div><div class="text-muted small">Henüz binmedi</div></div></div>
+        <div class="col-6 col-md-3 mb-2"><div class="ozet-kart"><div class="sayi">@bosKoltuk</div><div class="text-muted small">Hiç satılmamış koltuk</div></div></div>
+    </div>
+
+    @if (!Model.YoklamaAcik)
+    {
+        <div class="alert alert-secondary no-print"><i class="fas fa-info-circle mr-1"></i>Yoklama (yolcu bindi işaretleme) kalkıştan 3 saat önce açılır ve varıştan 2 saat sonra kapanır. Listeyi şimdiden inceleyip yazdırabilirsiniz.</div>
+    }
+
+    <div class="row">
+        <div class="col-xl-4 mb-3">
+            <div class="card h-100">
+                <div class="card-header"><i class="fas fa-route mr-1"></i>Durak planı</div>
+                <div class="card-body">
+                    <div class="durak-cizgi">
+                        @foreach (var d in Model.Duraklar)
+                        {
+                            <div class="durak @(d.Saat <= DateTime.Now ? "gecti" : "")">
+                                <div class="d-flex justify-content-between">
+                                    <strong>@d.Sehir</strong>
+                                    <span class="text-muted">@d.Saat.ToString("HH:mm")</span>
+                                </div>
+                                <div class="small">
+                                    @if (d.Binecek > 0) { <span class="badge badge-success">@d.Binecek binecek</span> }
+                                    @if (d.Inecek > 0) { <span class="badge badge-secondary">@d.Inecek inecek</span> }
+                                    @if (d.Binecek == 0 && d.Inecek == 0) { <span class="text-muted">İnen/binen yok</span> }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-8 mb-3">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-users mr-1"></i>Yolcu listesi <small class="text-muted">(biniş durağına göre)</small></span>
+                    <input type="search" class="form-control form-control-sm no-print" id="yolcuAra" placeholder="Ad, koltuk veya PNR ara" style="max-width:220px" />
+                </div>
+                <div class="card-body p-0">
+                    @if (toplam == 0)
+                    {
+                        <p class="text-muted p-3 mb-0">Bu sefer için satılmış bilet yok.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0" id="yolcuTablo">
+                                <thead class="thead-light">
+                                    <tr><th class="text-center">Bindi</th><th>Koltuk</th><th>Yolcu</th><th>Biniş → İniş</th><th>Telefon</th><th>PNR</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var y in Model.Yolcular)
+                                    {
+                                        <tr class="yoklama-satir @(y.BindiMi ? "bindi" : "")">
+                                            <td class="text-center">
+                                                @if (Model.YoklamaAcik)
+                                                {
+                                                    <div class="custom-control custom-switch d-inline-block">
+                                                        <input type="checkbox" class="custom-control-input yoklama" id="yk@(y.BiletID)" data-bilet="@y.BiletID" @(y.BindiMi ? "checked" : "") />
+                                                        <label class="custom-control-label" for="yk@(y.BiletID)"></label>
+                                                    </div>
+                                                    <div class="small text-muted binis-saat">@(y.BinisZamani.HasValue ? y.BinisZamani.Value.ToString("HH:mm") : "")</div>
+                                                }
+                                                else
+                                                {
+                                                    <span>@(y.BindiMi ? "✔ " + (y.BinisZamani.HasValue ? y.BinisZamani.Value.ToString("HH:mm") : "") : "—")</span>
+                                                }
+                                            </td>
+                                            <td><span class="koltuk-rozet @(y.Cinsiyet == "0" ? "k" : "e")">@y.KoltukNo</span></td>
+                                            <td>
+                                                <strong>@y.Ad @y.Soyad</strong>
+                                                @if (y.SatisKanali == "Gişe") { <span class="badge badge-light border ml-1">Gişe</span> }
+                                            </td>
+                                            <td>@y.Binis → @y.Inis</td>
+                                            <td><a href="tel:@y.Telefon">@y.Telefon</a></td>
+                                            <td><code>@y.PNR</code></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+<script>
+    $('#yolcuAra').on('input', function () {
+        var q = this.value.toLocaleLowerCase('tr-TR').trim();
+        $('#yolcuTablo tbody tr').each(function () {
+            $(this).toggle(!q || $(this).text().toLocaleLowerCase('tr-TR').indexOf(q) > -1);
+        });
+    });
+
+    function sayaclariGuncelle() {
+        var b = $('.yoklama:checked').length, t = $('.yoklama').length;
+        $('#bindiSayi').text(b); $('#bekleSayi').text(t - b);
+    }
+
+    $(document).on('change', '.yoklama', function () {
+        var cb = $(this), satir = cb.closest('tr'), deger = cb.is(':checked');
+        cb.prop('disabled', true);
+        $.post('/PersonelPanel/Yoklama', { BiletID: cb.data('bilet'), Bindi: deger }).done(function (r) {
+            if (r && r.success) {
+                satir.toggleClass('bindi', deger);
+                satir.find('.binis-saat').text(r.saat || '');
+                sayaclariGuncelle();
+            } else {
+                cb.prop('checked', !deger);
+                bildir(false, r ? r.message : 'Yoklama kaydedilemedi.');
+            }
+        }).fail(function () { cb.prop('checked', !deger); bildir(false, 'Sunucu hatası, yoklama kaydedilemedi.'); })
+          .always(function () { cb.prop('disabled', false); });
+    });
+
+    $(document).on('click', '.gecikmeBildir', function () {
+        var seferId = $(this).data('seferid');
+        Swal.fire({ title: 'Gecikme bildir', input: 'number', inputLabel: 'Tahmini gecikme (dakika)', inputValue: 30,
+            inputAttributes: { min: 5, max: 1440, step: 5 }, showCancelButton: true, confirmButtonText: 'Bildir', cancelButtonText: 'Vazgeç' })
+        .then(function (r) {
+            if (!r.isConfirmed) return;
+            $.post('/PersonelPanel/GecikmeBildir', { SeferID: seferId, Dakika: r.value }).done(function (res) {
+                bildir(res.success ? (/Dikkat/.test(res.message) ? 'uyari' : true) : false, res.message).then(function () { if (res.success) location.reload(); });
+            }).fail(function () { bildir(false, 'Sunucu hatası, gecikme bildirilemedi.'); });
+        });
+    });
+</script>
+}

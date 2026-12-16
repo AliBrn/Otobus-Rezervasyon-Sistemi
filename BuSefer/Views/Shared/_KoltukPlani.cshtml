@@ -1,0 +1,54 @@
+﻿@*
+    KOLTUK PLANI (ortak partial): otobüs düzenine (2+1 / 2+2) göre koltukları çizer; müşteri ve panel ekranlarında kullanılır.
+*@
+@model BuSefer.Infrastructure.KoltukPlaniGorunum
+@{
+    var p = Model.Plan;
+}
+<style>
+    .kp-otobus { display: inline-flex; align-items: stretch; background: #f4f6f9; border: 2px solid #d5dbe3; border-radius: 26px 12px 12px 26px; padding: 14px 16px 14px 10px; max-width: 100%; overflow-x: auto; }
+    .kp-on { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding-right: 12px; margin-right: 10px; border-right: 2px dashed #c8d0da; min-width: 46px; }
+    .kp-on .kp-kapi { font-size: 11px; color: #8a94a3; writing-mode: vertical-rl; transform: rotate(180deg); }
+    .kp-sofor { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #6b7280; display: flex; align-items: center; justify-content: center; color: #6b7280; }
+    .kp-govde { display: flex; flex-direction: column; gap: 6px; }
+    .kp-satir { display: flex; gap: 6px; }
+    .kp-koridor, .kp-koridor .kp-hucre { height: 18px; }
+    .kp-hucre { width: 40px; height: 38px; flex: 0 0 40px; }
+    .kp-otobus .seat { width: 40px; height: 38px; flex: 0 0 40px; margin: 0; border-radius: 8px 8px 8px 8px; border-right-width: 5px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; position: relative; }
+    .kp-otobus .seat .badge-count { position: absolute; top: -7px; right: -8px; background: #343a40; color: #fff; border-radius: 999px; padding: 2px 5px; font-size: 10px; line-height: 1; }
+    .kp-bilgi { font-size: .9rem; color: #5f6b7a; margin-top: .4rem; }
+</style>
+<div class="kp-otobus" data-seferid="@Model.SeferID">
+    <div class="kp-on">
+        <span class="kp-kapi">ÖN</span>
+        <div class="kp-sofor" title="Şoför"><i class="fas fa-dharmachakra"></i></div>
+    </div>
+    <div class="kp-govde">
+        @for (int r = 0; r < p.Satirlar.Count; r++)
+        {
+            var satir = p.Satirlar[r];
+            var koridorSatiri = r == p.KoridorSatiri;
+            <div class="kp-satir @(koridorSatiri && satir.All(x => x == null) ? "kp-koridor" : "")">
+                @for (int c = 0; c < satir.Length; c++)
+                {
+                    var no = satir[c];
+                    if (no.HasValue)
+                    {
+                        var dolu = Model.Dolu.Contains(no.Value);
+                        int adet;
+                        Model.BiletSayisi.TryGetValue(no.Value, out adet);
+                        <div class="seat @(dolu ? Model.DoluSinif : Model.BosSinif)" data-seat="@no" data-sefer="@Model.SeferID" title="Koltuk @no">
+                            @no
+                            @if (adet > 1) { <span class="badge-count">@adet</span> }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="kp-hucre"></div>
+                    }
+                }
+            </div>
+        }
+    </div>
+</div>
+<div class="kp-bilgi">Koltuk düzeni @p.Duzen · otobüsün önü solda, şoför tarafı altta</div>

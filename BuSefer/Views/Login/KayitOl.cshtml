@@ -1,193 +1,250 @@
-﻿
+﻿@*
+    KAYIT OL: yeni müşteri hesabı. Girdiler sunucuda doğrulanır, şifre BCrypt ile hashlenir.
+*@
 @{
-    
-    
-
     Layout = null;
 }
 
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Yeni Kayıt Ol - BuSefer</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BuSefer · Otobüs Bilet Sistemi</title>
+    @Html.Partial("_Guvenlik")
+    <link rel="icon" type="image/png" sizes="32x32" href="/Content/ikon/busefer-32.png?v=3" />
+    <link rel="apple-touch-icon" href="/Content/ikon/busefer-180.png?v=3" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <style>.bi{line-height:1;vertical-align:-.125em}</style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
     <style>
+        :root {
+            --bs-navy: #14213d;
+            --bs-navy-2: #1f325c;
+            --bs-accent: #fca311;
+        }
+
         body {
-            font-family: Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            display: flex;
-            height: 100vh;
-            justify-content: center;
-            align-items: center;
+            font-family: 'Work Sans', sans-serif;
+            background-color: #f1f5f9;
+            min-height: 100vh;
             margin: 0;
         }
 
-        .register-container {
-            background-color: #fff;
-            padding: 40px 35px;
-            border-radius: 15px;
-            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
-            width: 450px;
-            max-width: 90%;
-        }
-
-        .register-container h2 {
-            text-align: center;
-            margin-bottom: 30px;
-            color: #333;
-            font-size: 24px;
-        }
-
-        .form-row {
+        .auth-wrapper {
+            min-height: 100vh;
             display: flex;
-            gap: 15px;
-            margin-bottom: 18px;
         }
 
-        .form-group {
-            margin-bottom: 18px;
+        .auth-visual {
             flex: 1;
+            position: relative;
+            background: url('/util/resimler/login-hero.jpg') center/cover no-repeat;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 48px;
+            color: #ffffff;
         }
 
-        .form-group label {
-            display: block;
-            margin-bottom: 8px;
-            color: #444;
-            font-weight: 500;
+        .auth-visual::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(20, 33, 61, 0.78) 0%, rgba(20, 33, 61, 0.38) 50%, rgba(15, 23, 42, 0.92) 100%);
         }
 
-        .form-group input {
-            width: 100%;
-            padding: 12px;
-            border: 2px solid #ddd;
-            border-radius: 8px;
-            font-size: 14px;
-            transition: border-color 0.3s;
-            box-sizing: border-box;
+        .auth-visual-content {
+            position: relative;
+            z-index: 2;
         }
 
-        .form-group input:focus {
-            outline: none;
-            border-color: #667eea;
-        }
-
-        .register-button {
-            width: 100%;
-            padding: 14px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-weight: bold;
-            font-size: 16px;
-            cursor: pointer;
-            transition: transform 0.2s;
-        }
-
-        .register-button:hover {
-            transform: translateY(-2px);
-        }
-
-        .login-link {
-            margin-top: 20px;
-            text-align: center;
-            font-size: 14px;
-        }
-
-        .login-link a {
+        .brand-logo {
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
+            font-weight: 700;
+            font-size: 38px;
+            color: #ffffff;
             text-decoration: none;
-            color: #667eea;
-            font-weight: 500;
+            display: inline-block;
+            line-height: 1;
         }
 
-        .login-link a:hover {
-            text-decoration: underline;
+        .brand-logo span { color: var(--bs-accent); }
+
+        .brand-sub {
+            display: block;
+            font-family: 'Work Sans', sans-serif;
+            font-style: normal;
+            font-size: 13px;
+            color: #cbd5e1;
+            margin-top: 4px;
+            letter-spacing: 0.6px;
         }
 
-        .alert {
-            padding: 12px;
-            margin-bottom: 20px;
-            border-radius: 6px;
-            text-align: center;
+        .auth-form-side {
+            width: 100%;
+            max-width: 560px;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 36px 32px;
+            box-shadow: -10px 0 35px rgba(15, 23, 42, 0.08);
+            position: relative;
         }
 
-        .alert-danger {
-            background-color: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
+        .auth-top-actions {
+            position: absolute;
+            top: 24px;
+            right: 28px;
+            display: flex;
+            gap: 8px;
         }
 
-        .alert-success {
-            background-color: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
+        .auth-card {
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .form-control {
+            padding: 11px 14px;
+            border-radius: 10px;
+            border: 1.5px solid #cbd5e1;
+            font-size: 15px;
+        }
+
+        .form-control:focus {
+            border-color: var(--bs-navy);
+            box-shadow: 0 0 0 0.2rem rgba(20, 33, 61, 0.14);
+        }
+
+        .btn-auth-primary {
+            width: 100%;
+            padding: 13px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, var(--bs-navy) 0%, var(--bs-navy-2) 100%);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 16px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-auth-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(20, 33, 61, 0.25);
+        }
+
+        @@media (max-width: 991.98px) {
+            .auth-visual { display: none; }
+            .auth-form-side { max-width: 100%; padding: 28px 18px; }
         }
     </style>
 </head>
 <body>
-    <form class="register-container" method="post" action="/Login/KayitOl">
-        <h2>🚌 BuSefer'e Kayıt Ol</h2>
-
-        @if (ViewBag.Hata != null)
-        {
-            <div class="alert alert-danger">
-                <strong>Hata:</strong> @ViewBag.Hata
+    <div class="auth-wrapper">
+        <div class="auth-visual">
+            <div class="auth-visual-content">
+                <div class="brand-logo">
+                    Bu<span>Sefer</span>
+                    <span class="brand-sub">kolay biletin adresi</span>
+                </div>
             </div>
-        }
-
-        @if (ViewBag.Basarili != null)
-        {
-            <div class="alert alert-success">
-                <strong>Başarılı!</strong> @ViewBag.Basarili
-            </div>
-        }
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="ad">Ad</label>
-                <input type="text" id="ad" name="Ad" required placeholder="Adınız">
-            </div>
-            <div class="form-group">
-                <label for="soyad">Soyad</label>
-                <input type="text" id="soyad" name="Soyad" required placeholder="Soyadınız">
+            <div class="auth-visual-content">
+                <h2 class="fw-bold display-6 mb-3">Aramıza Katılın</h2>
+                <p class="text-light opacity-75 mb-0" style="max-width: 440px;">
+                    Ücretsiz üye olun; ilk yolculuğunuza özel indirimlerden yararlanın ve tüm biletlerinizi tek yerden yönetin.
+                </p>
             </div>
         </div>
 
-        <div class="form-group">
-            <label for="telefon">Telefon</label>
-            <input type="tel" id="telefon" name="Telefon" required placeholder="05xx xxx xx xx" maxlength="11">
-        </div>
+        <div class="auth-form-side">
+            <div class="auth-top-actions">
+                <a href="/Login/Index" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Giriş Yap
+                </a>
+                <a href="/Login/SifremiUnuttum" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-key me-1"></i> Şifremi Unuttum
+                </a>
+            </div>
 
-        <div class="form-group">
-            <label for="email">Email</label>
-            <input type="email" id="email" name="Email" required placeholder="ornek@email.com">
-        </div>
+            <div class="auth-card mt-5 mt-lg-0">
 
-        <div class="form-group">
-            <label for="kullaniciAdi">Kullanıcı Adı</label>
-            <input type="text" id="kullaniciAdi" name="KullaniciAdi" required placeholder="Kullanıcı adınız">
-        </div>
+                <h1 class="h3 fw-bold mb-1" style="color: var(--bs-navy);">Yeni Hesap Oluştur</h1>
+                <p class="text-muted mb-4">Hızlı bilet alımı için bilgilerinizi girin.</p>
 
-        <div class="form-group">
-            <label for="sifre">Şifre</label>
-            <input type="password" id="sifre" name="Sifre" required placeholder="Şifreniz" minlength="6">
-        </div>
+                @if (ViewBag.Hata != null)
+                {
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle me-2"></i>@ViewBag.Hata
+                    </div>
+                }
 
-        <button type="submit" class="register-button">Kayıt Ol</button>
+                @if (ViewBag.Basarili != null)
+                {
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle me-2"></i>@ViewBag.Basarili
+                    </div>
+                }
 
-        <div class="login-link">
-            Zaten hesabınız var mı? <a href="/Login/Index">Giriş Yap</a>
+                <form method="post" action="/Login/KayitOl">
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label for="ad" class="form-label fw-semibold">Ad</label>
+                            <input type="text" class="form-control" id="ad" name="Ad" value="@(ViewBag.Form != null ? ((System.Collections.Generic.Dictionary<string,string>)ViewBag.Form)["Ad"] : "")" required placeholder="Adınız" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="soyad" class="form-label fw-semibold">Soyad</label>
+                            <input type="text" class="form-control" id="soyad" name="Soyad" value="@(ViewBag.Form != null ? ((System.Collections.Generic.Dictionary<string,string>)ViewBag.Form)["Soyad"] : "")" required placeholder="Soyadınız" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="telefon" class="form-label fw-semibold">Telefon</label>
+                        <input type="tel" class="form-control" id="telefon" name="Telefon" value="@(ViewBag.Form != null ? ((System.Collections.Generic.Dictionary<string,string>)ViewBag.Form)["Telefon"] : "")" required placeholder="05xx xxx xx xx" maxlength="11" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label fw-semibold">Email</label>
+                        <input type="email" class="form-control" id="email" name="Email" value="@(ViewBag.Form != null ? ((System.Collections.Generic.Dictionary<string,string>)ViewBag.Form)["Email"] : "")" required placeholder="ornek@email.com" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="kullaniciAdi" class="form-label fw-semibold">Kullanıcı Adı</label>
+                        <input type="text" class="form-control" id="kullaniciAdi" name="KullaniciAdi" value="@(ViewBag.Form != null ? ((System.Collections.Generic.Dictionary<string,string>)ViewBag.Form)["KullaniciAdi"] : "")" required placeholder="Kullanıcı adınız" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="sifre" class="form-label fw-semibold">Şifre</label>
+                        <input type="password" class="form-control" id="sifre" name="Sifre" required placeholder="En az 8 karakter, harf ve rakam" minlength="8" maxlength="64" autocomplete="new-password" />
+                    </div>
+                    <div class="mb-4">
+                        <label for="sifre2" class="form-label fw-semibold">Şifre (Tekrar)</label>
+                        <input type="password" class="form-control" id="sifre2" name="SifreTekrar" required minlength="8" maxlength="64" autocomplete="new-password" />
+                    </div>
+
+                    <button type="submit" class="btn-auth-primary">
+                        <i class="bi bi-person-plus me-2"></i>Kayıt Ol
+                    </button>
+                </form>
+
+                <div class="text-center mt-4 pt-3 border-top">
+                    <span class="text-muted">Zaten hesabınız var mı?</span>
+                    <a href="/Login/Index" class="fw-semibold text-decoration-none ms-1">Giriş Yap</a>
+                </div>
+            </div>
         </div>
-    </form>
+    </div>
 
     <script>
-        // Telefon formatı kontrolü
-        document.getElementById('telefon').addEventListener('input', function(e) {
+        document.getElementById('telefon').addEventListener('input', function (e) {
             let value = e.target.value.replace(/\D/g, '');
-            if (value.length > 11) {
-                value = value.slice(0, 11);
-            }
+            if (value.length > 11) value = value.slice(0, 11);
             e.target.value = value;
         });
     </script>

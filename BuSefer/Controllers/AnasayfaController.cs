@@ -4,94 +4,179 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web;
 using System.Web.Mvc;
+using BuSefer.Infrastructure;
 
 namespace BuSefer.Controllers
 {
+    /*
+     * ANASAYFA CONTROLLER - Müşteri (Kullanici rolü) tarafı
+     * - Tanıtım sayfaları: Index, Hizmetlerimiz, Kampanyalar, Hakkımızda, İletişim (+ IletisimGonder formu)
+     * - BiletSorgula: PNR ile bilet sorgulama (giriş gerekmez)
+     * - Satın alma akışı: Sefer/Arama -> OtobusSecme (koltuk) -> Odeme (POST) -> OdemeIslem -> OdemeTamamlandi
+     *   Fiyat ve koltuk uygunluğu OdemeIslem'de sunucuda yeniden kontrol edilir (formdaki tutara güvenilmez).
+     * - Profilim: bilgileri güncelleme, biletleri görme ve 24 saat kuralına uyan biletleri iptal etme
+     * - Panel rolleri (Admin, firma, personel) bu sayfalara girerse kendi panellerine yönlendirilir.
+     */
     
     public class AnasayfaController : Controller
     {
         // GET: Anasayfa - Ana sayfa görüntüleme işlemi
         public ActionResult Index()
         {
-            // GÜVENLİK KONTROLÜ 1: Kullanıcı giriş yapmış mı?
-            // Session["KullaniciID"] Login sırasında LoginController'da set edilir
-            // Eğer null ise kullanıcı hiç giriş yapmamış veya session süresi dolmuş
-            if (Session["KullaniciID"] == null)
-            {
-                return RedirectToAction("Index", "Login");
-            }
-
-            // GÜVENLİK KONTROLÜ 2: Kullanıcının rolü uygun mu?
-            // Session["Rol"] Login sırasında veritabanından çekilen rol bilgisi
             var rol = Session["Rol"] as string;
+            if (rol == "Admin")
+                return RedirectToAction("Index", "Admin");
+            if (rol == "FirmaYetkili")
+                return RedirectToAction("Index", "FirmaPanel");
 
-            // Bu anasayfa sadece normal kullanıcılar içindir, diğer roller kendi panellerine gitsin
-            if (rol != "Kullanici")
-            {
-                // Admin rolündeki kullanıcı admin paneline yönlendirilir
-                if (rol == "Admin")
-                    return RedirectToAction("Index", "Admin");
-
-                // FirmaYetkili rolündeki kullanıcı firma paneline yönlendirilir  
-                if (rol == "FirmaYetkili")
-                    return RedirectToAction("Index", "FirmaPanel");
-
-                // Tanımlanmamış roller güvenlik nedeniyle login'e yönlendirilir
-                return RedirectToAction("Index", "Login");
-            }
-
-            // Tüm kontroller geçildiyse normal kullanıcı ana sayfasını göster
             return View();
         }
+
+        // GET: Hizmetlerimiz - Hizmetler ve otobüs özellikleri sayfası
+        public ActionResult Hizmetlerimiz()
+        {
+            var rol = Session["Rol"] as string;
+            if (rol == "Admin")
+                return RedirectToAction("Index", "Admin");
+            if (rol == "FirmaYetkili")
+                return RedirectToAction("Index", "FirmaPanel");
+
+            return View();
+        }
+
+        // GET: Kampanyalar - İndirim ve fırsatlar sayfası
+        public ActionResult Kampanyalar()
+        {
+            var rol = Session["Rol"] as string;
+            if (rol == "Admin")
+                return RedirectToAction("Index", "Admin");
+            if (rol == "FirmaYetkili")
+                return RedirectToAction("Index", "FirmaPanel");
+
+            return View();
+        }
+
+        // GET: BiletSorgula - PNR ile bilet sorgulama
+        public ActionResult BiletSorgula(string pnr)
+        {
+            var rol = Session["Rol"] as string;
+            if (rol == "Admin")
+                return RedirectToAction("Index", "Admin");
+            if (rol == "FirmaYetkili")
+                return RedirectToAction("Index", "FirmaPanel");
+
+            ViewBag.ArananPNR = (pnr ?? "").Trim();
+
+            if (!string.IsNullOrWhiteSpace(pnr))
+            {
+                string temizPnr = pnr.Trim();
+                using (var db = new BuSeferEntities())
+                {
+                    var bilet = (from b in db.Bilet
+                                 join y in db.Yolcu on b.YolcuID equals y.YolcuID
+                                 join s in db.Sefer on b.SeferID equals s.SeferID
+                                 join o in db.Otobus on s.OtobusID equals o.OtobusID
+                                 join f in db.Firma on o.FirmaID equals f.FirmaID
+                                 join ks in db.Sehirler on b.BaslangicSehirID equals ks.SehirID
+                                 join vs in db.Sehirler on b.VarisSehirID equals vs.SehirID
+                                 where b.PNR == temizPnr
+                                 select new SorguBilet
+                                 {
+                                     BiletID = b.BiletID,
+                                     PNR = b.PNR,
+                                     KoltukNo = b.KoltukNo,
+                                     BiletFiyati = b.BiletFiyati,
+                                     BiletDurumu = b.BiletDurumu,
+                                     AlisTarihi = b.AlisTarihi,
+                                     YolcuAd = y.Ad,
+                                     YolcuSoyad = y.Soyad,
+                                     FirmaAdi = f.FirmaAdi,
+                                     Plaka = o.Plaka,
+                                     KalkisSehir = ks.Sehir,
+                                     VarisSehir = vs.Sehir,
+                                     SeferTarihi = s.BaslangicTarihi,
+                                     KalkisZamani = s.KalkisZamani
+                                 }).FirstOrDefault();
+
+                    if (bilet != null)
+                    {
+                        ViewBag.BulunanBilet = bilet;
+                    }
+                    else
+                    {
+                        ViewBag.SorguHata = "Bu PNR koduna ait bir bilet bulunamadı. Lütfen kodunuzu kontrol edin.";
+                    }
+                }
+            }
+
+            return View();
+        }
+
+        // Eski /Anasayfa/Services linkleri için yönlendirme
+        public ActionResult Services()
+        {
+            return RedirectToAction("Hizmetlerimiz");
+        }
+
         // GET: İletişim - İletişim sayfası görüntüleme
         public ActionResult İletisim()
         {
-            // Güvenlik: Sadece giriş yapmış kullanıcılar iletişim sayfasını görebilir
-            // Bu sayede spam ve yetkisiz erişim önlenmiş olur
-            if (Session["KullaniciID"] == null)
-            {
-                return RedirectToAction("Index", "Login");
-            }
-
-            // Rol kontrolü: İletişim sayfası da sadece normal kullanıcılar için
-            // Admin ve firma yetkililerinin ayrı iletişim kanalları var
             var rol = Session["Rol"] as string;
-            if (rol != "Kullanici")
-            {
-                // Admin'ler kendi panellerinde iletişim özelliklerini kullanır
-                if (rol == "Admin")
-                    return RedirectToAction("Index", "Admin");
-                // Firma yetkilileri firma panelinde destek alır
-                if (rol == "FirmaYetkili")
-                    return RedirectToAction("Index", "FirmaPanel");
-                return RedirectToAction("Index", "Login");
-            }
-            // Kontroller geçildiyse iletişim sayfasını göster
+            if (rol == "Admin")
+                return RedirectToAction("Index", "Admin");
+            if (rol == "FirmaYetkili")
+                return RedirectToAction("Index", "FirmaPanel");
+
             return View();
         }
+
+        // POST: İletişim formu (şikayet / öneri / destek).
+        // Veritabanında mesaj tablosu olmadığı için mesajlar App_Data/Iletisim/ klasörüne günlük dosya olarak yazılır.
+        [HttpPost]
+        public JsonResult IletisimGonder(string name, string email, string phone, string subject, string message)
+        {
+            try
+            {
+                name = (name ?? "").Trim(); email = (email ?? "").Trim(); phone = (phone ?? "").Trim();
+                subject = (subject ?? "").Trim(); message = (message ?? "").Trim();
+
+                if (name.Length < 3 || name.Length > 100)
+                    return Json(new { success = false, message = "Adınızı ve soyadınızı yazın." });
+                if (!System.Text.RegularExpressions.Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$") || email.Length > 150)
+                    return Json(new { success = false, message = "Geçerli bir e-posta adresi yazın." });
+                if (phone.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(GirdiDogrulama.TelefonNormal(phone), @"^05[0-9]{9}$"))
+                    return Json(new { success = false, message = "Telefon numarası 05xx xxx xx xx biçiminde olmalı." });
+                var konular = new Dictionary<string, string> { { "sikayet", "Şikayet" }, { "oneri", "Öneri" }, { "destek", "Destek" }, { "diger", "Diğer" } };
+                if (!konular.ContainsKey(subject))
+                    return Json(new { success = false, message = "Bir konu seçin." });
+                if (message.Length < 10 || message.Length > 2000)
+                    return Json(new { success = false, message = "Mesajınız 10 ile 2000 karakter arasında olmalı." });
+
+                var klasor = Server.MapPath("~/App_Data/Iletisim");
+                System.IO.Directory.CreateDirectory(klasor);
+                var kayit = "[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] " + konular[subject]
+                          + " | " + name + " | " + email + (phone.Length > 0 ? " | " + phone : "")
+                          + (Session["KullaniciID"] != null ? " | KullaniciID=" + Session["KullaniciID"] : "")
+                          + Environment.NewLine + message + Environment.NewLine + new string('-', 60) + Environment.NewLine;
+                System.IO.File.AppendAllText(System.IO.Path.Combine(klasor, "iletisim-" + DateTime.Now.ToString("yyyy-MM") + ".txt"), kayit, System.Text.Encoding.UTF8);
+
+                return Json(new { success = true, message = "Mesajınız alındı. En kısa sürede size dönüş yapacağız." });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
+            }
+        }
+
         // GET: Hakkımızda - Şirket hakkında bilgi sayfası
         public ActionResult Hakkımızda()
         {
-            // Güvenlik: Hakkımızda sayfası da sadece üye kullanıcılar için
-            // Bu sayede bot trafiği ve gereksiz yük önlenmiş olur
-            if (Session["KullaniciID"] == null)
-            {
-                return RedirectToAction("Index", "Login");
-            }
-
-            // Rol kontrolü: Normal kullanıcılar için statik bilgi sayfası
             var rol = Session["Rol"] as string;
-            if (rol != "Kullanici")
-            {
-                // Admin'ler kendi panellerinde şirket bilgilerini düzenleyebilir
-                if (rol == "Admin")
-                    return RedirectToAction("Index", "Admin");
-                // Firma yetkilileri de firma bilgilerini kendi panellerinde görür
-                if (rol == "FirmaYetkili")
-                    return RedirectToAction("Index", "FirmaYetkili");
-                return RedirectToAction("Index", "Login");
-            }
-            // Statik hakkımızda sayfasını göster
+            if (rol == "Admin")
+                return RedirectToAction("Index", "Admin");
+            if (rol == "FirmaYetkili")
+                return RedirectToAction("Index", "FirmaYetkili");
+
             return View();
         }
 
@@ -142,15 +227,16 @@ namespace BuSefer.Controllers
 
             // KULLANICI BİLETLERİNİ GETİR (Çok önemli LINQ sorgusu!)
             // Bu sorgu 5 tabloyu JOIN ederek kullanıcının tüm bilet geçmişini getirir
-            var kullaniciBiletleri = (from b in db.Bilet                    // Ana tablo: Biletler
-                                    join y in db.Yolcu on b.YolcuID equals y.YolcuID      // Yolcu bilgileri için
-                                    join s in db.Sefer on b.SeferID equals s.SeferID      // Sefer bilgileri için  
-                                    join o in db.Otobus on s.OtobusID equals o.OtobusID   // Otobüs bilgileri için
-                                    join f in db.Firma on o.FirmaID equals f.FirmaID      // Firma bilgileri için
-                                    where y.Telefon == kullanici.Telefon                  // KRITIK: Telefon ile eşleştirme
-                                                                                          // (Kullanici tablosunda TCNo yok, telefon ile eşleşiyoruz)
-                                    orderby b.AlisTarihi descending                       // En yeni biletler önce
-                                    select new                                            // Anonymous type oluştur
+            // Kullanıcının biletleri: bu hesapla satın alınanlar (eski kayıtlarda telefon eşleşmesi)
+            var benimBiletler = BiletSahiplik.KullanicininBiletleri(db, kullanici);
+            var kullaniciBiletleri = (from b in db.Bilet
+                                    join y in db.Yolcu on b.YolcuID equals y.YolcuID
+                                    join s in db.Sefer on b.SeferID equals s.SeferID
+                                    join o in db.Otobus on s.OtobusID equals o.OtobusID
+                                    join f in db.Firma on o.FirmaID equals f.FirmaID
+                                    where benimBiletler.Contains(b.BiletID)
+                                    orderby b.AlisTarihi descending
+                                    select new ProfilBilet                                // Tipli satır (ViewBag + dynamic için)
                                     {
                                         BiletID = b.BiletID,           // Bilet ID'si
                                         PNR = b.PNR,                   // PNR kodu (9 haneli random)
@@ -161,8 +247,12 @@ namespace BuSefer.Controllers
                                         BiletFiyati = b.BiletFiyati,   // Ödenen fiyat
                                         AlisTarihi = b.AlisTarihi,     // Bileti aldığı tarih
                                         SeferTarihi = s.BaslangicTarihi, // Seferin tarihi
-                                        BiletDurumu = b.BiletDurumu    // Aktif/İptal durumu
-                                    }).Take(10).ToList(); // PERFORMANS: Sadece son 10 bilet (sayfa yavaşlamasın)
+                                        BiletDurumu = b.BiletDurumu,   // Aktif/İptal durumu
+                                        KalkisZamani = s.KalkisZamani,
+                                        Guzergah = b.Sehirler.Sehir + " → " + b.Sehirler1.Sehir
+                                    }).Take(20).ToList();
+            foreach (var pb in kullaniciBiletleri)
+                pb.IptalEdilebilir = pb.BiletDurumu && BiletSahiplik.IptalHatasi(pb.SeferTarihi.Date.Add(pb.KalkisZamani)) == null;
 
             // Bilet listesini ViewBag ile View'a gönder
             // Bu liste Profilim.cshtml'de "Biletlerim" bölümünde gösterilecek
@@ -174,161 +264,101 @@ namespace BuSefer.Controllers
 
         // POST: Profilim - Kullanıcı profil güncelleme işlemi (Form Submit)
         [HttpPost] // Bu attribute sadece POST isteklerini kabul eder (form gönderimi)
-        public ActionResult Profilim(string Ad, string Soyad, string Telefon, string Email, string KullaniciAdi, string Sifre)
+        public ActionResult Profilim(string Ad, string Soyad, string Telefon, string Email, string KullaniciAdi, string MevcutSifre, string Sifre, string SifreTekrar)
         {
-            // PARAMETRE AÇIKLAMASI: Bu parametreler Profilim.cshtml'deki form input'larından geliyor
-            // Form'da input name="Ad" olan değer string Ad parametresine bağlanır (Model Binding)
-            
-            // Güvenlik kontrolü: Profil güncelleme çok kritik, kesinlikle giriş şart
-            if (Session["KullaniciID"] == null)
-            {
-                return RedirectToAction("Index", "Login");
-            }
+            if (Session["KullaniciID"] == null) return RedirectToAction("Index", "Login");
+            if ((Session["Rol"] as string) != "Kullanici") return RedirectToAction("Index", "Login");
 
-            // Rol kontrolü: Sadece normal kullanıcılar profilini güncelleyebilir
-            var rol = Session["Rol"] as string;
-            if (rol != "Kullanici")
-            {
-                return RedirectToAction("Index", "Login");
-            }
-
-            // TRY-CATCH: Veritabanı işlemleri hata verebilir, güvenli şekilde yakala
             try
             {
-                // Entity Framework bağlantısı oluştur
-                BuSeferEntities db = new BuSeferEntities();
-                
-                // Session'dan kullanıcı ID'sini al
+                var db = new BuSeferEntities();
                 int kullaniciID = (int)Session["KullaniciID"];
-                
-                // Güncellenecek kullanıcıyı bul
                 var kullanici = db.Kullanici.Find(kullaniciID);
-                
-                // Kullanıcı bulunduysa güncelleme işlemlerini yap
-                if (kullanici != null)
+                if (kullanici == null) return RedirectToAction("Cikis", "Login");
+
+                var hata = GirdiDogrulama.KayitHatasi(Ad, Soyad, Telefon, Email, KullaniciAdi);
+                if (hata != null) { TempData["Hata"] = hata; return RedirectToAction("Profilim"); }
+
+                KullaniciAdi = KullaniciAdi.Trim();
+                var email = Email.Trim().ToLowerInvariant();
+                if (db.Kullanici.Any(k => k.KullaniciAdi == KullaniciAdi && k.KullaniciID != kullaniciID))
+                { TempData["Hata"] = "Bu kullanıcı adı zaten kullanılıyor."; return RedirectToAction("Profilim"); }
+                if (db.Kullanici.Any(k => k.Email == email && k.KullaniciID != kullaniciID))
+                { TempData["Hata"] = "Bu e-posta adresi başka bir hesapta kayıtlı."; return RedirectToAction("Profilim"); }
+
+                // Şifre değişikliği isteğe bağlı; yapılacaksa mevcut şifre doğrulanır
+                if (!string.IsNullOrEmpty(Sifre))
                 {
-                    // KULLANICI ADI UNİKLİK KONTROLÜ
-                    // Eğer kullanıcı adı değiştirildiyse, başka birinin aynı kullanıcı adını kullanıp kullanmadığını kontrol et
-                    if (kullanici.KullaniciAdi != KullaniciAdi)
+                    var ip = GirisKilidi.IstemciIp(Request);
+                    var kilit = GirisKilidi.KalanDakika("sifredegistir", kullanici.KullaniciAdi, ip);
+                    if (kilit.HasValue) { TempData["Hata"] = "Çok sayıda hatalı deneme yapıldı. Lütfen " + kilit + " dakika sonra tekrar deneyin."; return RedirectToAction("Profilim"); }
+                    if (!SifreServisi.Dogrula(MevcutSifre, kullanici.Sifre))
                     {
-                        // Aynı kullanıcı adına sahip BAŞKA bir kullanıcı var mı? (kendi ID'si hariç)
-                        var mevcutKullanici = db.Kullanici.FirstOrDefault(k => k.KullaniciAdi == KullaniciAdi && k.KullaniciID != kullaniciID);
-                        if (mevcutKullanici != null)
-                        {
-                            // HATA: Kullanıcı adı zaten kullanılıyor
-                            ViewBag.Hata = "Bu kullanıcı adı zaten kullanılıyor!";
-                            
-                            // Hata durumunda kullanıcının girdiği verileri tekrar form'a doldur
-                            // Böylece kullanıcı tüm bilgileri yeniden girmek zorunda kalmaz
-                            ViewBag.KullaniciID = kullanici.KullaniciID;
-                            ViewBag.Ad = Ad;                          // Form'dan gelen değer
-                            ViewBag.Soyad = Soyad;                    // Form'dan gelen değer
-                            ViewBag.Telefon = Telefon;                // Form'dan gelen değer
-                            ViewBag.Email = Email;                    // Form'dan gelen değer
-                            ViewBag.KullaniciAdi = KullaniciAdi;      // Form'dan gelen değer (çakışan)
-                            return View(); // Aynı sayfayı hata mesajıyla tekrar göster
-                        }
+                        GirisKilidi.HataEkle("sifredegistir", kullanici.KullaniciAdi, ip);
+                        TempData["Hata"] = "Şifrenizi değiştirmek için mevcut şifrenizi doğru girin.";
+                        return RedirectToAction("Profilim");
                     }
-
-                    // EMAIL UNİKLİK KONTROLÜ
-                    // Eğer email değiştirildiyse, başka birinin aynı email'i kullanıp kullanmadığını kontrol et
-                    if (kullanici.Email != Email)
-                    {
-                        // Aynı email'e sahip BAŞKA bir kullanıcı var mı? (kendi ID'si hariç)
-                        var mevcutEmail = db.Kullanici.FirstOrDefault(k => k.Email == Email && k.KullaniciID != kullaniciID);
-                        if (mevcutEmail != null)
-                        {
-                            // HATA: Email adresi zaten kullanılıyor
-                            ViewBag.Hata = "Bu email adresi zaten kullanılıyor!";
-                            
-                            // Hata durumunda form verilerini koru
-                            ViewBag.KullaniciID = kullanici.KullaniciID;
-                            ViewBag.Ad = Ad;
-                            ViewBag.Soyad = Soyad;
-                            ViewBag.Telefon = Telefon;
-                            ViewBag.Email = Email;                    // Çakışan email
-                            ViewBag.KullaniciAdi = KullaniciAdi;
-                            return View(); // Aynı sayfayı hata mesajıyla tekrar göster
-                        }
-                    }
-
-                    // TÜM KONTROLLER GEÇTİ - VERİTABANI GÜNCELLEMESİ YAP
-                    // Entity'nin property'lerini form'dan gelen değerlerle güncelle
-                    kullanici.Ad = Ad;                             // Kullanıcının adını güncelle
-                    kullanici.Soyad = Soyad;                       // Kullanıcının soyadını güncelle
-                    kullanici.Telefon = Telefon;                   // Telefon numarasını güncelle (ÖNEMLİ: Bilet eşleştirmesi için)
-                    kullanici.Email = Email;                       // Email adresini güncelle
-                    kullanici.KullaniciAdi = KullaniciAdi;         // Kullanıcı adını güncelle
-                    
-                    // ŞİFRE GÜNCELLEMESİ (İsteğe Bağlı)
-                    // Eğer kullanıcı şifre alanını doldurduysa şifreyi de güncelle
-                    if (!string.IsNullOrEmpty(Sifre))
-                    {
-                        kullanici.Sifre = Sifre; // NOT: Gerçek projede şifre hash'lenmeli!
-                    }
-
-                    // Veritabanına değişiklikleri kaydet (SQL UPDATE komutu çalışır)
-                    db.SaveChanges();
-                    
-                    // BAŞARI MESAJI
-                    ViewBag.Basarili = "Profil bilgileriniz başarıyla güncellendi!";
-                    
-                    // Başarılı güncellemeden sonra ViewBag'leri VERİTABANINDAKİ güncel değerlerle doldur
-                    // Bu sayede kullanıcı güncellenmiş bilgilerini görür
-                    ViewBag.KullaniciID = kullanici.KullaniciID;
-                    ViewBag.Ad = kullanici.Ad;              // Güncellenen değer
-                    ViewBag.Soyad = kullanici.Soyad;        // Güncellenen değer
-                    ViewBag.Telefon = kullanici.Telefon;    // Güncellenen değer (ödeme sayfasında kullanılacak)
-                    ViewBag.Email = kullanici.Email;        // Güncellenen değer (ödeme sayfasında kullanılacak)
-                    ViewBag.KullaniciAdi = kullanici.KullaniciAdi; // Güncellenen değer
+                    var kural = SifreServisi.KuralHatasi(Sifre);
+                    if (kural == null && SifreTekrar != null && Sifre != SifreTekrar) kural = "Yeni şifre ve tekrarı aynı olmalıdır.";
+                    if (kural != null) { TempData["Hata"] = kural; return RedirectToAction("Profilim"); }
+                    kullanici.Sifre = SifreServisi.Hashle(Sifre);
                 }
 
-                // Profil sayfasını başarı/hata mesajıyla birlikte göster
-                return View();
-            }
-            catch (Exception ex) // Herhangi bir sistem hatası yakala
-            {
-                // HATA YÖNETİMİ: Kullanıcıya teknik detay vermeden genel hata mesajı göster
-                ViewBag.Hata = "Profil güncellenirken bir hata oluştu: " + ex.Message;
-                
-                // Hata durumunda da kullanıcının girdiği verileri koruyalım
-                ViewBag.KullaniciID = Session["KullaniciID"];
-                ViewBag.Ad = Ad;                     // Form'dan gelen değeri koru
-                ViewBag.Soyad = Soyad;               // Form'dan gelen değeri koru
-                ViewBag.Telefon = Telefon;           // Form'dan gelen değeri koru
-                ViewBag.Email = Email;               // Form'dan gelen değeri koru
-                ViewBag.KullaniciAdi = KullaniciAdi; // Form'dan gelen değeri koru
-                return View(); // Hata mesajıyla profil sayfasını tekrar göster
-            }
-        } // Profilim POST metodu burada bitiyor
-        // GET: OtobusSayfa - Otobüs listesi sayfası
-        public ActionResult OtobusSayfa()
-        {
-            // Güvenlik: Otobüs bilgilerini sadece üye kullanıcılar görebilir
-            if (Session["KullaniciID"] == null)
-            {
-                return RedirectToAction("Index", "Login");
-            }
+                kullanici.Ad = Ad.Trim();
+                kullanici.Soyad = Soyad.Trim();
+                kullanici.Telefon = GirdiDogrulama.TelefonNormal(Telefon);
+                kullanici.Email = email;
+                kullanici.KullaniciAdi = KullaniciAdi;
+                db.SaveChanges();
 
-            // Rol kontrolü: Otobüs sayfası da normal kullanıcılar için
-            var rol = Session["Rol"] as string;
-            if (rol != "Kullanici")
-            {
-                // Admin'ler otobüs yönetimini kendi panellerinde yapar
-                if (rol == "Admin")
-                    return RedirectToAction("Index", "Admin");
-                // Firma yetkilileri sadece kendi otobüslerini görür
-                if (rol == "FirmaYetkili")
-                    return RedirectToAction("Index", "FirmaYetkili");
-                return RedirectToAction("Index", "Login");
+                TempData["Basarili"] = "Profil bilgileriniz güncellendi.";
+                return RedirectToAction("Profilim");
             }
-            // Otobüs listesi sayfasını göster (statik sayfa)
-            return View();
+            catch (Exception ex)
+            {
+                TempData["Hata"] = HataKaydi.Mesaj(ex);
+                return RedirectToAction("Profilim");
+            }
         }
+        // POST: Müşteri kendi biletini iptal eder (kalkışa 24 saatten fazla varsa)
+        [HttpPost]
+        public JsonResult BiletIptal(int biletId)
+        {
+            if (Session["KullaniciID"] == null || (Session["Rol"] as string) != "Kullanici")
+                return Json(new { success = false, message = "Bu işlem için yetkiniz yok." });
+            try
+            {
+                var db = new BuSeferEntities();
+                var kullanici = db.Kullanici.Find((int)Session["KullaniciID"]);
+                if (kullanici == null || !BiletSahiplik.KullanicininBiletleri(db, kullanici).Contains(biletId))
+                    return Json(new { success = false, message = "Bilet bulunamadı." });
+
+                var bilet = db.Bilet.Find(biletId);
+                if (bilet == null) return Json(new { success = false, message = "Bilet bulunamadı." });
+                if (!bilet.BiletDurumu) return Json(new { success = false, message = "Bu bilet zaten iptal edilmiş." });
+                var sefer = db.Sefer.Find(bilet.SeferID);
+                if (sefer == null || sefer.Durum != SeferDurumlari.Aktif)
+                    return Json(new { success = false, message = "Bu sefer aktif olmadığı için bilet çevrimiçi iptal edilemez." });
+                var hata = BiletSahiplik.IptalHatasi(sefer.BaslangicTarihi.Date.Add(sefer.KalkisZamani));
+                if (hata != null) return Json(new { success = false, message = hata });
+
+                bilet.BiletDurumu = false;
+                bilet.IptalTarihi = DateTime.Now;
+                bilet.IptalNedeni = "Yolcu tarafından çevrimiçi iptal";
+                db.SaveChanges();
+                return Json(new { success = true, message = "Biletiniz iptal edildi. Ücret iadesi ödeme yaptığınız karta yapılacaktır." });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
+            }
+        }
+
 
        
        
       
+        // Ödeme sayfası (GET): doğrudan açılırsa sefer seçimine yönlendirir; asıl sayfa koltuk seçiminden gelen POST ile açılır.
         [HttpGet] 
         public ActionResult Odeme()
         {
@@ -381,17 +411,52 @@ namespace BuSefer.Controllers
             // Seçilen sefer bilgileri ve koltuk detayları buraya aktarılıyor
             
            
-            System.Diagnostics.Debug.WriteLine($"Odeme POST çağrıldı:");
-            System.Diagnostics.Debug.WriteLine($"SeferId: {SeferId}");        
-            System.Diagnostics.Debug.WriteLine($"FirmaAdi: {FirmaAdi}");      
-            System.Diagnostics.Debug.WriteLine($"KalkisYeri: {KalkisYeri}");  
-            System.Diagnostics.Debug.WriteLine($"VarisYeri: {VarisYeri}");    
-            System.Diagnostics.Debug.WriteLine($"KalkisSaati: {KalkisSaati}"); 
-            System.Diagnostics.Debug.WriteLine($"Tarih: {Tarih}");            
-            System.Diagnostics.Debug.WriteLine($"Koltuklar: {Koltuklar}");    
-            System.Diagnostics.Debug.WriteLine($"KoltukDetaylari: {KoltukDetaylari}"); 
-            System.Diagnostics.Debug.WriteLine($"Fiyat: {Fiyat}");        
 
+            // Fiyat ve koltuklar sunucuda yeniden hesaplanır/kontrol edilir (formdaki tutara güvenilmez)
+            using (var kdb = new BuSeferEntities())
+            {
+                var s = kdb.Sefer.Find(SeferId);
+                if (s == null || s.Durum != 1)
+                {
+                    TempData["Mesaj"] = "Seçtiğiniz sefer artık satışta değil. Lütfen yeniden arama yapın.";
+                    return RedirectToAction("Index", "Anasayfa");
+                }
+                if (BaslangicSehirID <= 0 || VarisSehirID <= 0) { BaslangicSehirID = s.KalkisYeriID; VarisSehirID = s.VarisYeriID; }
+                List<int> secilen;
+                var hata = BuSefer.Infrastructure.KoltukServisi.Dogrula(kdb, s, Koltuklar, BaslangicSehirID, VarisSehirID, null, out secilen);
+                if (hata != null)
+                {
+                    TempData["Mesaj"] = "Koltuk seçimi geçersiz: " + hata;
+                    return RedirectToAction("Index", "Anasayfa");
+                }
+                decimal kb; string fh;
+                var durakListesi = BuSefer.Infrastructure.FiyatServisi.Duraklar(kdb, s.GuzergahID);
+                if (BuSefer.Infrastructure.FiyatServisi.YolculukFiyati(kdb, durakListesi,
+                        BaslangicSehirID, VarisSehirID, s.Otobus.FirmaID, DateTime.Now, out kb, out fh))
+                {
+                    Fiyat = kb * secilen.Count;
+                    ViewBag.BirimFiyat = kb;
+                }
+                Koltuklar = string.Join(",", secilen);
+
+                // Ödeme sayfasındaki özet kartı için
+                var saatler = BuSefer.Infrastructure.DurakSaatleri.Hesapla(durakListesi,
+                    BuSefer.Infrastructure.SeferPlanlayici.KalkisZamani(s),
+                    BuSefer.Infrastructure.SeferPlanlayici.VarisZamani(s, s.Guzergah != null ? s.Guzergah.SureSaat : 0));
+                int bi = durakListesi.IndexOf(BaslangicSehirID), vi = durakListesi.IndexOf(VarisSehirID);
+                if (bi >= 0 && vi > bi)
+                {
+                    ViewBag.BinisZamani = saatler[bi];
+                    ViewBag.InisZamani = saatler[vi];
+                    ViewBag.Sure = BuSefer.Infrastructure.DurakSaatleri.SureYaz(saatler[vi] - saatler[bi]);
+                    KalkisSaati = saatler[bi].ToString("HH:mm");
+                    Tarih = saatler[bi].ToString("dd.MM.yyyy");
+                }
+                ViewBag.Plaka = s.Otobus.Plaka;
+                ViewBag.FirmaLogo = BuSefer.Infrastructure.FirmaLogo.Url(s.Otobus.Firma.FirmaAdi);
+                ViewBag.KoltukAdedi = secilen.Count;
+                FirmaAdi = s.Otobus.Firma.FirmaAdi;
+            }
             
             TempData["SeferId"] = SeferId;             
             TempData["FirmaAdi"] = FirmaAdi;             // Ödeme sayfasında firma adını göstermek için
@@ -436,16 +501,12 @@ namespace BuSefer.Controllers
             string YolcuAd, string YolcuSoyad, string YolcuTC, string YolcuTelefon,
             // KART BİLGİLERİ (Ödeme bilgileri)
             string KartAdSoyad, string KartTelefon, string KartEmail, 
-            string KartNumara, string KartSonKullanma, string KartCVV)
+            string KartNumara, string KartSonKullanma, string KartCVV, string KuponKodu = null)
         {
             
             try
             {
                 // DEBUG LOGGİNG: Hangi parametrelerin geldiğini kontrol et
-                System.Diagnostics.Debug.WriteLine($"=== OdemeIslem BAŞLADI ===");
-                System.Diagnostics.Debug.WriteLine($"SeferId: {SeferId}");      
-                System.Diagnostics.Debug.WriteLine($"YolcuAd: {YolcuAd}");      
-                System.Diagnostics.Debug.WriteLine($"Fiyat: {Fiyat}");           
 
                 // GÜVENLİK KONTROLÜ 1: Kullanıcı hala giriş yapmış mı?
                 // Ödeme işlemi sırasında session süresi dolmuş olabilir
@@ -467,11 +528,36 @@ namespace BuSefer.Controllers
                 BuSeferEntities db = new BuSeferEntities();
 
                 // DETAYLI DEBUG LOGGİNG: Tüm yolcu bilgilerini logla
-                System.Diagnostics.Debug.WriteLine($"=== YOLCU BİLGİLERİ ===");
-                System.Diagnostics.Debug.WriteLine($"Ad: {YolcuAd}, Soyad: {YolcuSoyad}");
-                System.Diagnostics.Debug.WriteLine($"TC: {YolcuTC}, Telefon: {YolcuTelefon}");
-                System.Diagnostics.Debug.WriteLine($"=== SEFER BİLGİLERİ ===");
-                System.Diagnostics.Debug.WriteLine($"Sefer ID: {SeferId}, Fiyat: {Fiyat}");
+
+                // ADIM 0: SUNUCU TARAFI DOĞRULAMA (tarayıcıdan gelen fiyat/koltuk bilgisine güvenilmez)
+                var sefer = db.Sefer.Find(SeferId);
+                if (sefer == null || sefer.Durum != 1)
+                {
+                    TempData["Mesaj"] = "Seçtiğiniz sefer artık satışta değil (iptal edilmiş olabilir). Lütfen yeniden arama yapın.";
+                    return RedirectToAction("Index", "Anasayfa");
+                }
+                if (BuSefer.Infrastructure.SeferPlanlayici.KalkisZamani(sefer) <= DateTime.Now)
+                {
+                    TempData["Mesaj"] = "Bu sefer kalktı; bilet satışı kapandı.";
+                    return RedirectToAction("Index", "Anasayfa");
+                }
+                if (BaslangicSehirID <= 0 || VarisSehirID <= 0) { BaslangicSehirID = sefer.KalkisYeriID; VarisSehirID = sefer.VarisYeriID; }
+                List<int> secilenKoltuklar;
+                var koltukHata = BuSefer.Infrastructure.KoltukServisi.Dogrula(db, sefer, Koltuklar, BaslangicSehirID, VarisSehirID, null, out secilenKoltuklar);
+                if (koltukHata != null)
+                {
+                    TempData["Mesaj"] = "Bilet alınamadı: " + koltukHata + " Lütfen başka koltuk seçin.";
+                    return RedirectToAction("Index", "Anasayfa");
+                }
+                decimal koltukBasiFiyat; string fiyatHata;
+                if (!BuSefer.Infrastructure.FiyatServisi.YolculukFiyati(db, BuSefer.Infrastructure.FiyatServisi.Duraklar(db, sefer.GuzergahID),
+                        BaslangicSehirID, VarisSehirID, sefer.Otobus.FirmaID, DateTime.Now, out koltukBasiFiyat, out fiyatHata))
+                {
+                    TempData["Mesaj"] = "Bilet fiyatı hesaplanamadı: " + fiyatHata;
+                    return RedirectToAction("Index", "Anasayfa");
+                }
+                Fiyat = koltukBasiFiyat * secilenKoltuklar.Count;   // formdan gelen tutar yok sayılır
+                Koltuklar = string.Join(",", secilenKoltuklar);
 
                 // ADIM 1: YOLCU OLUŞTUR VE VERİTABANINA KAYDET
                 // Her bilet alımında yeni bir Yolcu kaydı oluşturulur
@@ -481,48 +567,22 @@ namespace BuSefer.Controllers
                     Soyad = YolcuSoyad,              // Form'dan gelen yolcu soyadı
                     TCNo = YolcuTC,                  // Form'dan gelen TC kimlik no
                     Telefon = YolcuTelefon,          // Form'dan gelen telefon (ÖNEMLİ: Profil eşleştirmesi için)
-                    Cinsiyet = "1"                   // ZORUNLU ALAN: 1=Erkek, 0=Kadın (varsayılan erkek)
+                    // 1=Erkek, 0=Kadın: koltuk seçiminde ilk koltuk için seçilen cinsiyet
+                    Cinsiyet = (KoltukDetaylari ?? "").Split(',').FirstOrDefault()?.ToLower(new System.Globalization.CultureInfo("tr-TR")).Contains("kad") == true ? "0" : "1"
                 };
 
                 // Yolcu tablosuna INSERT işlemi
-                System.Diagnostics.Debug.WriteLine("=== YOLCU EKLENİYOR ===");
                 db.Yolcu.Add(yeniYolcu);           // Entity'yi context'e ekle
                 db.SaveChanges();                  // SQL INSERT komutunu çalıştır
-                System.Diagnostics.Debug.WriteLine($"✓ Yolcu başarıyla eklendi, YolcuID: {yeniYolcu.YolcuID}");
 
                 // ADIM 2: PNR (Passenger Name Record) OLUŞTUR
                 // PNR: Bilet takip numarası, 9 haneli rastgele sayı
-                string pnr = GeneratePNR();       // Private metod ile PNR oluştur
-                System.Diagnostics.Debug.WriteLine($"✓ PNR oluşturuldu: {pnr}");
+                string pnr = BuSefer.Infrastructure.PnrUretici.Uret(db);       // Private metod ile PNR oluştur
 
                 // ADIM 3: SEFER BİLGİLERİNİ DOĞRULA VE AL
-                System.Diagnostics.Debug.WriteLine($"=== SEFER DOĞRULAMASI ===");
-                System.Diagnostics.Debug.WriteLine($"Aranan SeferID: {SeferId}");
                 
-                var sefer = db.Sefer.Find(SeferId); // Primary key ile sefer ara
-                if (sefer == null)
-                {
-                    // FALLBACK MEKANİZMASI: Eğer sefer bulunamazsa
-                    System.Diagnostics.Debug.WriteLine("⚠️ Sefer bulunamadı, fallback mekanizması devreye giriyor");
-                    
-                    sefer = db.Sefer.FirstOrDefault(); // Herhangi bir sefer al
-                    if (sefer == null)
-                    {
-                        // Hiç sefer yoksa hata ver
-                        TempData["Hata"] = "Sistemde hiç sefer bulunamadı!";
-                        return RedirectToAction("Index", "Login");
-                    }
-                    
-                    SeferId = sefer.SeferID; // Bulunan seferin ID'sini kullan
-                    System.Diagnostics.Debug.WriteLine($"⚠️ Fallback sefer kullanıldı: {sefer.SeferID}");
-                    
-                    // DEBUG: Mevcut seferleri listele
-                    var seferler = db.Sefer.Take(5).Select(s => s.SeferID).ToList();
-                    System.Diagnostics.Debug.WriteLine($"📋 Mevcut Sefer ID'leri: {string.Join(", ", seferler)}");
-                }
+                // Sefer ADIM 0'da doğrulandı (bulunamazsa başka sefere bilet kesilmez)
 
-                System.Diagnostics.Debug.WriteLine($"✓ Sefer bulundu - ID: {sefer.SeferID}");
-                System.Diagnostics.Debug.WriteLine($"📍 KalkisYeriID: {sefer.KalkisYeriID}, VarisYeriID: {sefer.VarisYeriID}");
 
                 // ADIM 4: ŞEHİR BİLGİLERİNİ DOĞRULA (GÜZERGAH SİSTEMİ İLE GÜNCELLENDİ)
                 // TempData'dan gelen kalkış ve varış bilgilerini kullan
@@ -559,9 +619,6 @@ namespace BuSefer.Controllers
                     varisSehirID = varisSehir?.SehirID ?? sefer.VarisYeriID;
                 }
                 
-                System.Diagnostics.Debug.WriteLine($"=== ŞEHİR DOĞRULAMASI ===");
-                System.Diagnostics.Debug.WriteLine($"🏙️ Başlangıç: {baslangicSehir?.Sehir ?? "BULUNAMADI"} (ID: {baslangicSehirID})");
-                System.Diagnostics.Debug.WriteLine($"🏙️ Varış: {varisSehir?.Sehir ?? "BULUNAMADI"} (ID: {varisSehirID})");
 
                 // Şehirlerden biri yoksa hata ver
                 if (baslangicSehir == null || varisSehir == null)
@@ -581,11 +638,13 @@ namespace BuSefer.Controllers
                         return RedirectToAction("Index", "Login");
                     }
                     
-                    System.Diagnostics.Debug.WriteLine($"✓ Ara durak bilet alma onaylandı: {kalkisYeri} → {varisYeri}");
                 }
 
+                // İNDİRİM: sadık yolcu (TC'ye göre) veya kupon; büyük olan uygulanır. Geçersiz kupon indirimsiz devam eder.
+                var indirim = BuSefer.Infrastructure.IndirimServisi.Uygula(db, db.Otobus.Find(sefer.OtobusID).FirmaID, Fiyat, KuponKodu, YolcuTC, null);
+                Fiyat = indirim.Odenecek;
+
                 // ADIM 5: BİLET OLUŞTUR VE VERİTABANINA KAYDET
-                System.Diagnostics.Debug.WriteLine($"=== BİLET OLUŞTURULUYOR ===");
                 var yeniBilet = new Bilet
                 {
                     SeferID = SeferId,                        // Hangi sefer için bilet
@@ -600,27 +659,21 @@ namespace BuSefer.Controllers
                 };
 
                 // Bilet bilgilerini debug'a yazdır
-                System.Diagnostics.Debug.WriteLine($"📄 Bilet Detayları:");
-                System.Diagnostics.Debug.WriteLine($"   SeferID: {yeniBilet.SeferID}");
-                System.Diagnostics.Debug.WriteLine($"   YolcuID: {yeniBilet.YolcuID}");
-                System.Diagnostics.Debug.WriteLine($"   PNR: {yeniBilet.PNR}");
-                System.Diagnostics.Debug.WriteLine($"   Koltuk: {yeniBilet.KoltukNo}");
-                System.Diagnostics.Debug.WriteLine($"   Fiyat: {yeniBilet.BiletFiyati}₺");
 
                 // Bilet tablosuna INSERT işlemi
                 db.Bilet.Add(yeniBilet);           // Entity'yi context'e ekle
                 db.SaveChanges();                  // SQL INSERT komutunu çalıştır
-                System.Diagnostics.Debug.WriteLine("✅ BİLET BAŞARIYLA KAYDEDİLDİ!");
+                BiletSahiplik.SahibiYaz(db, yeniBilet.BiletID, (int)Session["KullaniciID"]);
+                BuSefer.Infrastructure.IndirimServisi.BileteIsle(db, yeniBilet.BiletID, indirim);
 
                 // ADIM 6: BAŞARI MESAJLARI VE YÖNLENDİRME
                 // TempData ile başarı bilgilerini success sayfasına aktar
-                TempData["Basarili"] = $"Biletiniz başarıyla oluşturuldu! PNR Kodunuz: {pnr}";
+                TempData["Basarili"] = $"Biletiniz başarıyla oluşturuldu! PNR Kodunuz: {pnr}"
+                    + (indirim.Indirim > 0 ? $" İndirim uygulandı: {indirim.Aciklama}, -{indirim.Indirim:N2} ₺." : "")
+                    + (!string.IsNullOrWhiteSpace(KuponKodu) && indirim.KuponHatasi != null ? $" Kupon uygulanamadı: {indirim.KuponHatasi}" : "");
                 TempData["PNR"] = pnr;                      // PNR'yi success sayfasında göstermek için
                 TempData["BiletID"] = yeniBilet.BiletID;    // Bilet ID'sini success sayfasında göstermek için
 
-                System.Diagnostics.Debug.WriteLine($"🎉 BİLET ALMA İŞLEMİ TAMAMLANDI!");
-                System.Diagnostics.Debug.WriteLine($"🎫 PNR: {pnr}");
-                System.Diagnostics.Debug.WriteLine($"➡️ OdemeTamamlandi sayfasına yönlendiriliyor");
                 
                 // Başarı sayfasına yönlendir
                 return RedirectToAction("OdemeTamamlandi", "Anasayfa");
@@ -639,50 +692,92 @@ namespace BuSefer.Controllers
                     }
                 }
                 
-                System.Diagnostics.Debug.WriteLine($"🚫 VALIDATION HATASI: {validationErrors}");
-                TempData["Hata"] = $"Validation Hatası: {validationErrors}";
-                return RedirectToAction("Index", "Login");
+                TempData["Mesaj"] = "Bilet kaydedilemedi: " + HataKaydi.Mesaj(dbEx);
+                return RedirectToAction("Index", "Anasayfa");
             }
             // HATA YÖNETİMİ 2: Genel Sistem Hataları
             catch (Exception ex)
             {
                 // Her türlü beklenmeyen hata (bağlantı kopması, timeout, vs.)
-                System.Diagnostics.Debug.WriteLine($"🚫 SİSTEM HATASI: {ex.Message}");
-                System.Diagnostics.Debug.WriteLine($"📍 Stack Trace: {ex.StackTrace}");
                 
-                TempData["Hata"] = "Ödeme işlemi sırasında bir hata oluştu: " + ex.Message;
-                
-                // Hata durumunda ana sayfaya gönder
-                return RedirectToAction("Index", "Login");
+                TempData["Mesaj"] = "Ödeme tamamlanamadı. " + HataKaydi.Mesaj(ex);
+                return RedirectToAction("Index", "Anasayfa");
             }
         } // OdemeIslem metodu burada bitiyor
+
+        // Ödeme sayfasında kupon / sadık yolcu indirimi önizlemesi
+        [HttpGet]
+        public JsonResult IndirimKontrol(int SeferId, string Tutar, string KuponKodu, string TC)
+        {
+            if (Session["KullaniciID"] == null) return Json(new { success = false, message = "Oturum süresi doldu." }, JsonRequestBehavior.AllowGet);
+            using (var db = new BuSeferEntities())
+            {
+                var sefer = db.Sefer.Find(SeferId);
+                decimal tutar;
+                if (sefer == null || !decimal.TryParse((Tutar ?? "").Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out tutar))
+                    return Json(new { success = false, message = "Sefer bilgisi bulunamadı." }, JsonRequestBehavior.AllowGet);
+                var s = BuSefer.Infrastructure.IndirimServisi.Uygula(db, sefer.Otobus.FirmaID, tutar, KuponKodu, TC, null);
+                return Json(new { success = true, data = new { s.Tutar, s.Indirim, s.Odenecek, s.Aciklama, s.KuponHatasi } }, JsonRequestBehavior.AllowGet);
+            }
+        }
 
         // GET: OdemeTamamlandi - Ödeme başarı sayfası
         public ActionResult OdemeTamamlandi()
         {
-            System.Diagnostics.Debug.WriteLine("=== OdemeTamamlandi sayfası çağrıldı ===");
             
             // Güvenlik kontrolü: Bu sayfa da sadece giriş yapmış kullanıcılar için
             if (Session["KullaniciID"] == null)
             {
-                System.Diagnostics.Debug.WriteLine("⚠️ Session süresi dolmuş, Login'e yönlendiriliyor");
                 return RedirectToAction("Index", "Login");
             }
 
             // TempData VERİLERİNİ KONTROL ET
             // OdemeIslem'den gelen başarı/hata mesajlarını logla
-            System.Diagnostics.Debug.WriteLine($"📋 TempData İçeriği:");
-            System.Diagnostics.Debug.WriteLine($"   ✅ Basarili: {TempData["Basarili"]}");
-            System.Diagnostics.Debug.WriteLine($"   🎫 PNR: {TempData["PNR"]}");
-            System.Diagnostics.Debug.WriteLine($"   🆔 BiletID: {TempData["BiletID"]}");
-            System.Diagnostics.Debug.WriteLine($"   ❌ Hata: {TempData["Hata"]}");
 
-            // Success sayfasını TempData mesajlarıyla birlikte göster
-            // TempData otomatik olarak view'a aktarılır
+            // Bilet özetini yükle (başarılı ödemede BiletID gelir)
+            var biletId = TempData["BiletID"] as int?;
+            if (biletId.HasValue)
+            {
+                using (var bdb = new BuSeferEntities())
+                {
+                    var b = bdb.Bilet.Find(biletId.Value);
+                    if (b != null)
+                    {
+                        var s = b.Sefer;
+                        var duraklar = BuSefer.Infrastructure.FiyatServisi.Duraklar(bdb, s.GuzergahID);
+                        var saatler = BuSefer.Infrastructure.DurakSaatleri.Hesapla(duraklar,
+                            BuSefer.Infrastructure.SeferPlanlayici.KalkisZamani(s),
+                            BuSefer.Infrastructure.SeferPlanlayici.VarisZamani(s, s.Guzergah != null ? s.Guzergah.SureSaat : 0));
+                        int bi = duraklar.IndexOf(b.BaslangicSehirID), vi = duraklar.IndexOf(b.VarisSehirID);
+                        var bas = bdb.Sehirler.Find(b.BaslangicSehirID); var son = bdb.Sehirler.Find(b.VarisSehirID);
+                        ViewBag.Bilet = new Models.BiletOzet
+                        {
+                            PNR = b.PNR,
+                            Firma = s.Otobus.Firma.FirmaAdi,
+                            Logo = BuSefer.Infrastructure.FirmaLogo.Url(s.Otobus.Firma.FirmaAdi),
+                            Plaka = s.Otobus.Plaka,
+                            Nereden = bas != null ? bas.Sehir : "",
+                            Nereye = son != null ? son.Sehir : "",
+                            Binis = bi >= 0 ? saatler[bi] : BuSefer.Infrastructure.SeferPlanlayici.KalkisZamani(s),
+                            Inis = vi >= 0 ? saatler[vi] : (DateTime?)null,
+                            Koltuklar = b.KoltukNo,
+                            Yolcu = b.Yolcu != null ? b.Yolcu.Ad + " " + b.Yolcu.Soyad : "",
+                            Tutar = b.BiletFiyati,
+                            Indirim = IndirimTutari(bdb, b.BiletID)
+                        };
+                    }
+                }
+            }
             return View();
         }
 
 
+
+        private static decimal IndirimTutari(BuSeferEntities db, int biletId)
+        {
+            var v = db.Database.SqlQuery<decimal?>("SELECT IndirimTutari FROM dbo.Bilet WHERE BiletID = @p0", biletId).FirstOrDefault();
+            return v ?? 0m;
+        }
 
         // PRIVATE: GeneratePNR - 9 haneli rastgele PNR oluşturma
         private string GeneratePNR()
@@ -731,7 +826,6 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Güzergah kontrol hatası: {ex.Message}");
                 return false;
             }
         }
@@ -810,6 +904,47 @@ namespace BuSefer.Controllers
             }
         }
 
+        // GET: SegmentBilgi - Yolcu biniş/iniş ilini değiştirince fiyat, dolu koltuklar ve tahmini saatler
+        [HttpGet]
+        public JsonResult SegmentBilgi(int seferId, int bas, int son)
+        {
+            if (Session["KullaniciID"] == null)
+                return Json(new { basarili = false, mesaj = "Oturum süresi doldu, lütfen tekrar giriş yapın." }, JsonRequestBehavior.AllowGet);
+            using (var db = new BuSeferEntities())
+            {
+                var s = db.Sefer.Find(seferId);
+                if (s == null || s.Durum != 1 || BuSefer.Infrastructure.SeferPlanlayici.KalkisZamani(s) < DateTime.Now)
+                    return Json(new { basarili = false, mesaj = "Bu sefer artık satışta değil." }, JsonRequestBehavior.AllowGet);
+                var duraklar = BuSefer.Infrastructure.FiyatServisi.Duraklar(db, s.GuzergahID);
+                int i = duraklar.IndexOf(bas), j = duraklar.IndexOf(son);
+                if (i < 0 || j < 0 || i >= j)
+                    return Json(new { basarili = false, mesaj = "İniş ili, biniş ilinden sonra gelmeli." }, JsonRequestBehavior.AllowGet);
+                decimal fiyat; string hata;
+                if (!BuSefer.Infrastructure.FiyatServisi.YolculukFiyati(db, duraklar, bas, son, s.Otobus.FirmaID, DateTime.Now, out fiyat, out hata))
+                    return Json(new { basarili = false, mesaj = hata }, JsonRequestBehavior.AllowGet);
+                var saatler = BuSefer.Infrastructure.DurakSaatleri.Hesapla(duraklar,
+                    BuSefer.Infrastructure.SeferPlanlayici.KalkisZamani(s),
+                    BuSefer.Infrastructure.SeferPlanlayici.VarisZamani(s, s.Guzergah != null ? s.Guzergah.SureSaat : 0));
+                var kapasite = s.Otobus.OtobusModel != null ? s.Otobus.OtobusModel.KoltukSayisi : 0;
+                var dolu = GetDoluKoltuklar(s.SeferID, s.GuzergahID, bas, son);
+                var binisAd = db.Sehirler.Find(bas); var inisAd = db.Sehirler.Find(son);
+                return Json(new
+                {
+                    basarili = true,
+                    fiyat = fiyat,
+                    fiyatMetin = fiyat.ToString("N2"),
+                    dolu = dolu,
+                    bos = Math.Max(0, kapasite - dolu.Count(k => k >= 1 && k <= kapasite)),
+                    binis = binisAd != null ? binisAd.Sehir : bas.ToString(),
+                    inis = inisAd != null ? inisAd.Sehir : son.ToString(),
+                    binisSaat = saatler[i].ToString("HH:mm"),
+                    binisTarih = saatler[i].ToString("dd.MM.yyyy"),
+                    inisSaat = saatler[j].ToString("HH:mm"),
+                    sure = BuSefer.Infrastructure.DurakSaatleri.SureYaz(saatler[j] - saatler[i])
+                }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
         // GET: OtobusSecme - Sefer listesi ve koltuk seçimi sayfası (Koltuk Sistemi Ana Merkez!)
         public ActionResult OtobusSecme()
         {
@@ -834,6 +969,7 @@ namespace BuSefer.Controllers
             // TEMPDATA'DAN SEFER LİSTESİNİ AL
             // Bu liste genellikle arama sayfasından (Sefer arama) gelir
             var seferler = TempData["SeferListesi"] as List<Models.SeferViewModel>;
+            ViewBag.AramaTarihi = TempData["AramaTarihi"] as DateTime?;
 
             // KRITIK: GERÇEK SEFER VERİSİ VARSA DOLU KOLTUKLARI GÜNCELLE
             if (seferler != null && seferler.Any())
@@ -842,6 +978,7 @@ namespace BuSefer.Controllers
                 {
                     // Her sefer için o seferin dolu koltuk listesini al
                     sefer.DoluKoltuklar = GetDoluKoltuklar(sefer.SeferID, sefer.GuzergahID, sefer.BaslangicSehirID, sefer.VarisSehirID);
+                    sefer.BosKoltuk = Math.Max(0, sefer.KoltukSayisi - sefer.DoluKoltuklar.Count(k => k >= 1 && k <= sefer.KoltukSayisi));
                 }
             }
 

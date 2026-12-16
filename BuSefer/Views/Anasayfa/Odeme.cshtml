@@ -1,234 +1,358 @@
-﻿
+﻿@*
+    ÖDEME SAYFASI (AnasayfaController.Odeme POST -> form /Anasayfa/OdemeIslem)
+    Bölümler: sefer/koltuk özeti, yolcu bilgileri, kupon (IndirimKontrol ile önizleme), kart bilgileri.
+    Kart son kullanma tarihi ay + 4 haneli yıl seçimiyle alınır, gizli alana AA/YY yazılır.
+    Tüm alanlar gönderilmeden önce kontrol edilir; tutar sunucuda yeniden hesaplanır (bu sayfadaki tutara güvenilmez).
+*@
 @{
-    /*
-     * ===========================================
-     * ODEME.CSHTML - ÖDEME SAYFASI
-     * ===========================================
-     * 
-     * Bu dosya kullanıcıların bilet ödemesi yapması için kullanılır:
-     * 
-     * 1. PROFİL OTO-DOLDURMA:
-     *    - ViewBag ile kullanıcı bilgileri otomatik doldurulur
-     *    - AnasayfaController/Profilim'den gelen veriler
-     *    - Ad, soyad, telefon, email otomatik gelir
-     * 
-     * 2. SEFER BİLGİLERİ:
-     *    - TempData ile OtobusSecme'den gelen sefer detayları
-     *    - Firma, güzergah, tarih, saat, koltuk bilgileri
-     *    - Toplam fiyat gösterimi
-     * 
-     * 3. FORM YAPISI:
-     *    - POST method ile AnasayfaController/OdemeIslem'e gönderir
-     *    - Yolcu bilgileri (ad, soyad, TC, telefon)
-     *    - Kredi kartı bilgileri (kart no, son kullanma, CVV)
-     *    - Hidden field'lar ile sefer bilgileri
-     * 
-     * 4. DEBUG ÖZELLİKLERİ:
-     *    - ViewBag kontrolü için alert mesajları
-     *    - Profil bilgilerinin doğru gelip gelmediğini kontrol
-     *    - Hata durumunda manuel doldurma uyarısı
-     * 
-     * 5. GÜVENLİK:
-     *    - Session kontrolü Controller'da
-     *    - Required field validasyonları
-     *    - TC kimlik 11 hane kontrolü
-     * 
-     * 6. TASARIM:
-     *    - Bootstrap 4 responsive tasarım
-     *    - Alert mesajları ile bilgilendirme
-     *    - Kullanıcı dostu form düzeni
-     */
-    ViewBag.Title = "Odeme";
+    ViewBag.Title = "Ödeme";
     Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var firma = (TempData["FirmaAdi"] ?? "") as string;
+    var nereden = (TempData["KalkisYeri"] ?? "") as string;
+    var nereye = (TempData["VarisYeri"] ?? "") as string;
+    var tarih = (TempData["Tarih"] ?? "") as string;
+    var saat = (TempData["KalkisSaati"] ?? "") as string;
+    var koltuklar = (TempData["Koltuklar"] ?? "") as string;
+    var koltukDetay = (TempData["KoltukDetaylari"] ?? "") as string;
+    var fiyatObj = TempData["Fiyat"];
+    decimal toplam = fiyatObj is decimal ? (decimal)fiyatObj : 0m;
+    var binis = ViewBag.BinisZamani as DateTime?;
+    var inis = ViewBag.InisZamani as DateTime?;
+    var adet = (ViewBag.KoltukAdedi as int?) ?? (string.IsNullOrEmpty(koltuklar) ? 0 : koltuklar.Split(',').Length);
+    var birim = (ViewBag.BirimFiyat as decimal?) ?? (adet > 0 ? toplam / adet : 0m);
+    var cinsiyet = new Dictionary<string, string>();
+    foreach (var p in koltukDetay.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+    {
+        var kv = p.Split(':');
+        if (kv.Length == 2) { cinsiyet[kv[0].Trim()] = kv[1].Trim(); }
+    }
+    var seferVar = TempData["SeferId"] != null && adet > 0;
 }
 @section Styles{
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css">
     <style>
-        .card-form {
-            max-width: 500px;
-            margin: 50px auto;
-            padding: 30px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-            border-radius: 10px;
-        }
+        .od-sayfa { background: #f5f6f8; padding: 36px 0 60px; min-height: 80vh; }
+        .od-adimlar { display: flex; justify-content: center; gap: 8px; margin-bottom: 26px; flex-wrap: wrap; }
+        .od-adim { display: flex; align-items: center; gap: 8px; color: #94a3b8; font-weight: 600; font-size: .92rem; }
+        .od-adim .no { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #e2e8f0; color: #64748b; font-weight: 800; }
+        .od-adim.bitti .no { background: #16a34a; color: #fff; }
+        .od-adim.aktif { color: #1e3a8a; }
+        .od-adim.aktif .no { background: #1d4ed8; color: #fff;  }
+        .od-adim .cizgi { width: 46px; height: 2px; background: #cbd5e1; margin-left: 8px; }
+        .od-kart { background: #fff; border-radius: 10px; box-shadow: 0 1px 2px rgba(15,23,42,.05); border: 1px solid #e5e7eb; padding: 22px 24px; margin-bottom: 20px; }
+        .od-kart h5 { font-weight: 800; color: #0f172a; font-size: 1.1rem; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+        .od-kart h5 .ikon { width: 34px; height: 34px; border-radius: 10px; background: #eff6ff; color: #1d4ed8; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; }
+        .od-kart label { font-size: .82rem; font-weight: 700; color: #475569; margin-bottom: 4px; }
+        .od-kart .form-control { border-radius: 10px; padding: .6rem .8rem; border-color: #d7dee8; }
+        .od-kart .form-control:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+        .od-kart .form-control.is-invalid { border-color: #dc2626; }
+        .od-ipucu { font-size: .8rem; color: #64748b; margin-top: 4px; }
+        .od-sanal-kart { border-radius: 16px; padding: 20px 22px; color: #fff; background: #1f2a44; min-height: 170px; position: relative; overflow: hidden; margin-bottom: 18px; box-shadow: none; }
+        
+        .od-sanal-kart .cip { width: 42px; height: 30px; border-radius: 6px; background: #d4a72c; }
+        .od-sanal-kart .numara { font-family: Consolas, monospace; font-size: 1.35rem; letter-spacing: 2px; margin: 22px 0 14px; }
+        .od-sanal-kart .alt { display: flex; justify-content: space-between; font-size: .78rem; text-transform: uppercase; opacity: .9; }
+        .od-sanal-kart .alt b { display: block; font-size: .95rem; letter-spacing: .5px; }
+        .od-ozet { position: sticky; top: 90px; }
+        .od-ozet .firma { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .od-ozet .logo { width: 130px; height: 64px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; display: flex; align-items: center; justify-content: center; padding: 4px; }
+        .od-ozet .logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .od-ozet .plaka { font-family: Consolas, monospace; font-weight: 800; font-size: .8rem; border: 2px solid #1e3a8a; border-left: 8px solid #1e3a8a; border-radius: 5px; padding: 0 6px; color: #0f172a; }
+        .od-rota { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; background: #f8fafc; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+        .od-rota .sehir { font-weight: 800; font-size: 1.1rem; color: #0f172a; }
+        .od-rota .saat { font-size: 1.4rem; font-weight: 900; color: #1d4ed8; }
+        .od-rota .ok { color: #94a3b8; text-align: center; font-size: .8rem; }
+        .od-tarih { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: #b45309; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 4px 10px; margin-bottom: 12px; }
+        .od-koltuklar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+        .od-koltuk { padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: .85rem; color: #fff; }
+        .od-koltuk.erkek { background: #2563eb; } .od-koltuk.kadin { background: #db2777; } .od-koltuk.bilinmiyor { background: #64748b; }
+        .od-satir { display: flex; justify-content: space-between; padding: 6px 0; color: #334155; }
+        .od-satir.indirim { color: #16a34a; font-weight: 700; }
+        .od-toplam { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px dashed #e2e8f0; margin-top: 8px; padding-top: 12px; }
+        .od-toplam .tutar { font-size: 1.9rem; font-weight: 900; color: #16a34a; }
+        .od-toplam .eski { text-decoration: line-through; color: #94a3b8; font-size: 1rem; margin-right: 6px; }
+        .od-ode { width: 100%; border: none; border-radius: 12px; padding: 14px; font-weight: 800; font-size: 1.05rem; color: #fff; background: #15803d; margin-top: 14px; }
+        .od-ode:hover { background: #166534; }
+        .od-ode:disabled { opacity: .7; }
+        .od-guven { display: flex; gap: 14px; justify-content: center; color: #64748b; font-size: .8rem; margin-top: 12px; flex-wrap: wrap; }
+        .od-kupon-sonuc { font-size: .85rem; margin-top: 6px; }
     </style>
-
-
-
 }
 
-<div class="container">
-    <div class="card-form bg-light">
-        <h4 class="text-center mb-4">Ödeme Bilgileri</h4>
-        
-        <!-- Debug: Kullanıcı bilgileri kontrol -->
-        @if (ViewBag.KullaniciAd != null)
+<div class="od-sayfa">
+    <div class="container">
+        <div class="od-adimlar">
+            <div class="od-adim bitti"><span class="no"><i class="bi bi-check-lg"></i></span> Sefer ve koltuk<span class="cizgi"></span></div>
+            <div class="od-adim aktif"><span class="no">2</span> Yolcu ve ödeme<span class="cizgi"></span></div>
+            <div class="od-adim"><span class="no">3</span> Biletiniz hazır</div>
+        </div>
+
+        @if (TempData["Hata"] != null)
         {
-            <div class="alert alert-info">
-                <small>
-                    <strong>Profil Bilgileriniz:</strong> 
-                    @ViewBag.KullaniciAd @ViewBag.KullaniciSoyad - @ViewBag.KullaniciTelefon - @ViewBag.KullaniciEmail
-                </small>
+            <div class="alert alert-danger"><i class="bi bi-exclamation-circle me-2"></i>@TempData["Hata"]</div>
+        }
+
+        @if (!seferVar)
+        {
+            <div class="od-kart text-center py-5">
+                <i class="bi bi-ticket-perforated" style="font-size:2.5rem;color:#94a3b8"></i>
+                <h4 class="mt-3">Seçili bir bilet bulunamadı</h4>
+                <p class="text-muted">Sayfa yenilendiği için seçim bilgisi kaybolmuş olabilir. Lütfen sefer arayıp koltuk seçin.</p>
+                <a href="/Anasayfa" class="btn btn-primary">Sefer ara</a>
             </div>
         }
         else
         {
-            <div class="alert alert-warning">
-                <small><strong>Uyarı:</strong> Profil bilgileriniz alınamadı. Lütfen manuel olarak doldurun.</small>
-            </div>
-        }
-        
-        <!-- Sefer Bilgileri -->
-        <div class="alert alert-success mb-4">
-            <h5 class="mb-3">Sefer Bilgileri</h5>
-            <div class="row">
-                <div class="col-md-6">
-                    <p><strong>Firma:</strong> @(TempData["FirmaAdi"] ?? "")</p>
-                    <p><strong>Güzergah:</strong> @(TempData["KalkisYeri"] ?? "") → @(TempData["VarisYeri"] ?? "")</p>
+        <form id="odemeForm" action="/Anasayfa/OdemeIslem" method="post" autocomplete="off" novalidate>
+            <input type="hidden" name="SeferId" value="@TempData["SeferId"]" />
+            <input type="hidden" name="FirmaAdi" value="@firma" />
+            <input type="hidden" name="KalkisYeri" value="@nereden" />
+            <input type="hidden" name="VarisYeri" value="@nereye" />
+            <input type="hidden" name="BaslangicSehirID" value="@TempData["BaslangicSehirID"]" />
+            <input type="hidden" name="VarisSehirID" value="@TempData["VarisSehirID"]" />
+            <input type="hidden" name="KalkisSaati" value="@saat" />
+            <input type="hidden" name="Tarih" value="@tarih" />
+            <input type="hidden" name="Koltuklar" value="@koltuklar" />
+            <input type="hidden" name="KoltukDetaylari" value="@koltukDetay" />
+            <input type="hidden" name="Fiyat" value="@toplam.ToString("0.00", tr)" />
+
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <div class="od-kart">
+                        <h5><span class="ikon"><i class="bi bi-person"></i></span> Yolcu bilgileri</h5>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="YolcuAd">Ad</label>
+                                <input type="text" class="form-control" id="YolcuAd" name="YolcuAd" value="@ViewBag.KullaniciAd" placeholder="Adınız" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="YolcuSoyad">Soyad</label>
+                                <input type="text" class="form-control" id="YolcuSoyad" name="YolcuSoyad" value="@ViewBag.KullaniciSoyad" placeholder="Soyadınız" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="YolcuTC">TC kimlik no</label>
+                                <input type="text" class="form-control" id="YolcuTC" name="YolcuTC" maxlength="11" inputmode="numeric" placeholder="11 haneli" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="YolcuTelefon">Telefon</label>
+                                <input type="tel" class="form-control" id="YolcuTelefon" name="YolcuTelefon" value="@ViewBag.KullaniciTelefon" maxlength="11" inputmode="numeric" placeholder="05xx xxx xx xx" required>
+                            </div>
+                        </div>
+                        <div class="od-ipucu"><i class="bi bi-info-circle"></i> Sık yolculuk yapıyorsanız sadık yolcu indirimi TC kimlik numaranıza göre kendiliğinden uygulanır.</div>
+                    </div>
+
+                    <div class="od-kart">
+                        <h5><span class="ikon"><i class="bi bi-tag"></i></span> İndirim kuponu <small class="text-muted fw-normal" style="font-size:.85rem">(varsa)</small></h5>
+                        <div class="input-group">
+                            <input type="text" class="form-control text-uppercase" maxlength="30" placeholder="Kupon kodu" name="KuponKodu" id="kuponKodu">
+                            <button type="button" class="btn btn-outline-primary" id="btnKupon" style="border-radius:0 10px 10px 0">Uygula</button>
+                        </div>
+                        <div id="kuponSonuc" class="od-kupon-sonuc text-muted"></div>
+                    </div>
+
+                    <div class="od-kart">
+                        <h5><span class="ikon"><i class="bi bi-credit-card"></i></span> Kart bilgileri</h5>
+                        <div class="od-sanal-kart">
+                            <div class="d-flex justify-content-between align-items-center"><span class="cip"></span><span id="kartMarka" style="font-weight:800;font-style:italic;letter-spacing:1px;font-size:1.2rem">VISA</span></div>
+                            <div class="numara" id="kartOnizNo">•••• •••• •••• ••••</div>
+                            <div class="alt"><div>Kart sahibi<b id="kartOnizAd">AD SOYAD</b></div><div class="text-end">Son kullanma<b id="kartOnizTarih">AA/YY</b></div></div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="KartAdSoyad">Kart üzerindeki ad soyad</label>
+                                <input type="text" class="form-control" id="KartAdSoyad" name="KartAdSoyad" value="@ViewBag.KullaniciAd @ViewBag.KullaniciSoyad" required>
+                            </div>
+                            <div class="col-12">
+                                <label for="KartNumara">Kart numarası</label>
+                                <input type="text" class="form-control" id="KartNumara" name="KartNumara" maxlength="19" inputmode="numeric" placeholder="0000 0000 0000 0000" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="KartSkAy">Son kullanma (ay / yıl)</label>
+                                <div class="d-flex gap-2">
+                                    <select class="form-select form-control" id="KartSkAy" autocomplete="cc-exp-month" aria-label="Son kullanma ayı" required>
+                                        <option value="">Ay</option>
+                                        @{ var ayAdlari = new[] { "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" }; }
+                                        @for (int a = 1; a <= 12; a++)
+                                        {
+                                            <option value="@a.ToString("00")">@a.ToString("00") · @ayAdlari[a - 1]</option>
+                                        }
+                                    </select>
+                                    <select class="form-select form-control" id="KartSkYil" autocomplete="cc-exp-year" aria-label="Son kullanma yılı" required>
+                                        <option value="">Yıl</option>
+                                        @for (int y = DateTime.Now.Year; y <= DateTime.Now.Year + 15; y++)
+                                        {
+                                            <option value="@y">@y</option>
+                                        }
+                                    </select>
+                                </div>
+                                <input type="hidden" id="KartSonKullanma" name="KartSonKullanma">
+                                <small class="text-muted">Kartın üzerinde 08/29 yazıyorsa: Ağustos ve 2029 seçin.</small>
+                            </div>
+                            <div class="col-6">
+                                <label for="KartCVV">CVV</label>
+                                <input type="password" class="form-control" id="KartCVV" name="KartCVV" maxlength="3" inputmode="numeric" placeholder="•••" required>
+                            </div>
+                            <div class="col-12">
+                                <label for="KartEmail">E-posta (bilet bilgisi için)</label>
+                                <input type="email" class="form-control" id="KartEmail" name="KartEmail" value="@ViewBag.KullaniciEmail" placeholder="eposta@ornek.com" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="od-ode"><i class="bi bi-lock-fill me-2"></i>Ödemeyi tamamla · <span class="js-odenecek-alt">@toplam.ToString("N2", tr) ₺</span></button>
+                    </div>
                 </div>
-                <div class="col-md-6">
-                    <p><strong>Tarih:</strong> @(TempData["Tarih"] ?? "")</p>
-                    <p><strong>Kalkış Saati:</strong> @(TempData["KalkisSaati"] ?? "")</p>
+
+                <div class="col-lg-5">
+                    <div class="od-kart od-ozet">
+                        <h5><span class="ikon"><i class="bi bi-receipt"></i></span> Sefer özeti</h5>
+                        <div class="firma">
+                            @if (ViewBag.FirmaLogo != null)
+                            {
+                                <div class="logo"><img src="@ViewBag.FirmaLogo" alt="@firma" /></div>
+                            }
+                            <div>
+                                <div style="font-weight:800;font-size:1.1rem">@firma</div>
+                                @if (ViewBag.Plaka != null) { <span class="plaka">@ViewBag.Plaka</span> }
+                            </div>
+                        </div>
+                        <div class="od-tarih"><i class="bi bi-calendar3"></i> @(binis.HasValue ? binis.Value.ToString("dd MMMM yyyy, dddd", tr) : tarih)</div>
+                        <div class="od-rota">
+                            <div><div class="saat">@(binis.HasValue ? binis.Value.ToString("HH:mm") : saat)</div><div class="sehir">@nereden</div></div>
+                            <div class="ok"><i class="bi bi-bus-front"></i><br />@ViewBag.Sure</div>
+                            <div class="text-end"><div class="saat">@(inis.HasValue ? inis.Value.ToString("HH:mm") : "")</div><div class="sehir">@nereye</div></div>
+                        </div>
+                        <div style="font-size:.82rem;font-weight:700;color:#475569;margin-bottom:6px">Koltuklar</div>
+                        <div class="od-koltuklar">
+                            @foreach (var k in koltuklar.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                            {
+                                string c; cinsiyet.TryGetValue(k.Trim(), out c);
+                                var sinif = c == "erkek" ? "erkek" : (c == "kadın" ? "kadin" : "bilinmiyor");
+                                <span class="od-koltuk @sinif"><i class="bi @(sinif == "kadin" ? "bi-person-standing-dress" : "bi-person-standing")"></i> @k.Trim()</span>
+                            }
+                        </div>
+                        <div class="od-satir"><span>Koltuk başı</span><span>@birim.ToString("N2", tr) ₺</span></div>
+                        <div class="od-satir"><span>Koltuk sayısı</span><span>× @adet</span></div>
+                        <div class="od-satir indirim" id="indirimSatiri" style="display:none"><span id="indirimAciklama">İndirim</span><span id="indirimTutar"></span></div>
+                        <div class="od-toplam">
+                            <span style="font-weight:700">Ödenecek</span>
+                            <span><span class="eski" id="eskiTutar" style="display:none">@toplam.ToString("N2", tr) ₺</span><span class="tutar" id="odenecek">@toplam.ToString("N2", tr) ₺</span></span>
+                        </div>
+                        <button type="submit" class="od-ode" id="btnOde"><i class="bi bi-lock-fill me-2"></i>Ödemeyi tamamla</button>
+                        <div class="od-guven"><span><i class="bi bi-shield-check"></i> Güvenli ödeme</span><span><i class="bi bi-ticket-perforated"></i> Anında PNR</span><span><i class="bi bi-arrow-repeat"></i> Fiyat sunucuda doğrulanır</span></div>
+                    </div>
                 </div>
             </div>
-            <div class="row mt-2">
-                <div class="col-12">
-                    <p><strong>Seçilen Koltuklar:</strong> @(TempData["Koltuklar"] ?? "")</p>
-                    <p><strong>Koltuk Detayları:</strong> @(TempData["KoltukDetaylari"] ?? "")</p>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Fiyat Bilgisi -->
-        <div class="alert alert-info text-center" id="fiyatBilgisi" style="font-size: 1.3rem; font-weight: bold;">
-            Toplam Fiyat: <span id="toplamFiyat">@(TempData["Fiyat"] ?? "0")</span> ₺
-        </div>
-        <form id="odemeForm" action="/Anasayfa/OdemeIslem" method="post" autocomplete="off">
-            <!-- Hidden Fields - Sefer Bilgileri -->
-            <input type="hidden" name="SeferId" value="@(TempData["SeferId"] ?? "")" />
-            <input type="hidden" name="FirmaAdi" value="@(TempData["FirmaAdi"] ?? "")" />
-            <input type="hidden" name="KalkisYeri" value="@(TempData["KalkisYeri"] ?? "")" />
-            <input type="hidden" name="VarisYeri" value="@(TempData["VarisYeri"] ?? "")" />
-            <!-- Yolcunun seçtiği bindi/indi şehirleri (segment) -->
-            <input type="hidden" name="BaslangicSehirID" value="@(TempData["BaslangicSehirID"] ?? "")" />
-            <input type="hidden" name="VarisSehirID" value="@(TempData["VarisSehirID"] ?? "")" />
-            <input type="hidden" name="KalkisSaati" value="@(TempData["KalkisSaati"] ?? "")" />
-            <input type="hidden" name="Tarih" value="@(TempData["Tarih"] ?? "")" />
-            <input type="hidden" name="Koltuklar" value="@(TempData["Koltuklar"] ?? "")" />
-            <input type="hidden" name="KoltukDetaylari" value="@(TempData["KoltukDetaylari"] ?? "")" />
-            <input type="hidden" name="Fiyat" value="@(TempData["Fiyat"] ?? "")" />
-            
-            <!-- Yolcu Bilgileri -->
-            <div class="form-row">
-                <div class="form-group col-md-6">
-                    <label>Yolcu Ad</label>
-                    <input type="text" class="form-control" placeholder="Adınız" name="YolcuAd" value="@ViewBag.KullaniciAd" required>
-                </div>
-                <div class="form-group col-md-6">
-                    <label>Yolcu Soyad</label>
-                    <input type="text" class="form-control" placeholder="Soyadınız" name="YolcuSoyad" value="@ViewBag.KullaniciSoyad" required>
-                </div>
-            </div>
-            <div class="form-group">
-                <label>Yolcu TC Kimlik No</label>
-                <input type="text" class="form-control" maxlength="11" placeholder="11 Haneli TC Kimlik No" name="YolcuTC" required>
-            </div>
-            <div class="form-group">
-                <label>Yolcu Telefon</label>
-                <input type="tel" class="form-control" placeholder="05xx xxx xx xx" name="YolcuTelefon" value="@ViewBag.KullaniciTelefon" required>
-            </div>
-            <hr>
-            <!-- Ödeme Bilgileri -->
-            <div class="form-group">
-                <label>Ad Soyad (Kart Sahibi)</label>
-                <input type="text" class="form-control" placeholder="Kart Sahibinin Adı Soyadı" name="KartAdSoyad" value="@ViewBag.KullaniciAd @ViewBag.KullaniciSoyad" required>
-            </div>
-            <div class="form-group">
-                <label>E-posta</label>
-                <input type="email" class="form-control" placeholder="eposta@example.com" name="KartEmail" value="@ViewBag.KullaniciEmail" required>
-            </div>
-            <hr>
-            <div class="form-group">
-                <label>Kart Numarası</label>
-                <input type="text" class="form-control" maxlength="16" placeholder="•••• •••• •••• ••••" name="KartNumara" required>
-            </div>
-            <div class="form-row">
-                <div class="form-group col-md-6">
-                    <label>Son Kullanma Tarihi</label>
-                    <input type="text" class="form-control" maxlength="5" placeholder="AA/YY" name="KartSonKullanma" required>
-                </div>
-                <div class="form-group col-md-6">
-                    <label>CVV</label>
-                    <input type="text" class="form-control" maxlength="3" placeholder="•••" name="KartCVV" required>
-                </div>
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">Ödemeyi Tamamla</button>
         </form>
+        }
     </div>
 </div>
+
 @section Scripts{
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
-// Fiyat bilgisi artık TempData'dan geliyor, localStorage'a gerek yok
-window.onload = function() {
-    console.log('=== ÖDEME SAYFASI YÜKLENDİ ===');
-    console.log('TempData Fiyat:', '@(TempData["Fiyat"])');
-    console.log('TempData SeferId:', '@(TempData["SeferId"])');
-    console.log('TempData FirmaAdi:', '@(TempData["FirmaAdi"])');
-    console.log('TempData Güzergah:', '@(TempData["KalkisYeri"]) → @(TempData["VarisYeri"])');
-    console.log('TempData Tarih:', '@(TempData["Tarih"])');
-    console.log('TempData Saat:', '@(TempData["KalkisSaati"])');
-    console.log('TempData Koltuklar:', '@(TempData["Koltuklar"])');
-    console.log('TempData Koltuk Detayları:', '@(TempData["KoltukDetaylari"])');
-}
+(function () {
+    var f = document.getElementById('odemeForm');
+    if (!f) return;
+    var $ = function (id) { return document.getElementById(id); };
+    var TOPLAM = @toplam.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var tl = function (v) { return Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'; };
 
-document.getElementById('odemeForm').onsubmit = function(e) {
-    // Ad Soyad kontrolü
-    let ad = this.yolcuAd.value.trim();
-    let soyad = this.yolcuSoyad.value.trim();
-    let kartAdSoyad = this.kartAdSoyad.value.trim();
-    let tc = this.yolcuTC.value.trim();
-    let kartNo = this.kartNumara.value.replace(/\s/g, '');
-    let sonKullanma = this.kartSonKullanma.value.trim();
-    let cvv = this.kartCVV.value.trim();
+    // Sadece rakam alanları
+    ['YolcuTC', 'YolcuTelefon', 'KartCVV'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); }); });
+    // Kart numarası 4'lü gruplar + önizleme
+    $('KartNumara').addEventListener('input', function () {
+        var d = this.value.replace(/\D/g, '').slice(0, 16);
+        this.value = d.replace(/(.{4})/g, '$1 ').trim();
+        $('kartOnizNo').textContent = (d + '••••••••••••••••').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+        $('kartMarka').textContent = d[0] === '5' ? 'MASTERCARD' : d[0] === '3' ? 'AMEX' : d[0] === '9' ? 'TROY' : 'VISA';
+    });
+    // Son kullanma: ay ve yıl ayrı seçilir (yıl 4 haneli, karışıklık olmaz); sunucuya AA/YY gider
+    function skGuncelle() {
+        var ay = $('KartSkAy').value, yil = $('KartSkYil').value;
+        $('KartSonKullanma').value = (ay && yil) ? ay + '/' + yil.slice(-2) : '';
+        $('kartOnizTarih').textContent = (ay || 'AA') + '/' + (yil ? yil.slice(-2) : 'YY');
+        $('KartSkAy').classList.remove('is-invalid'); $('KartSkYil').classList.remove('is-invalid');
+    }
+    $('KartSkAy').addEventListener('change', skGuncelle);
+    $('KartSkYil').addEventListener('change', skGuncelle);
+    $('KartAdSoyad').addEventListener('input', function () { $('kartOnizAd').textContent = (this.value || 'AD SOYAD').toLocaleUpperCase('tr-TR'); });
+    $('kartOnizAd').textContent = ($('KartAdSoyad').value.trim() || 'AD SOYAD').toLocaleUpperCase('tr-TR');
 
-    if (!/^[a-zA-ZçÇğĞıİöÖşŞüÜ\s]+$/.test(ad)) {
-        alert('Ad kısmı sadece harf ve boşluk içerebilir!');
-        this.yolcuAd.focus();
+    // Kupon / sadakat önizleme: özet kartındaki tutar güncellenir
+    function indirimGoster(d) {
+        if (d && d.Indirim > 0) {
+            $('indirimSatiri').style.display = 'flex';
+            $('indirimAciklama').textContent = d.Aciklama;
+            $('indirimTutar').textContent = '-' + tl(d.Indirim);
+            $('eskiTutar').style.display = 'inline';
+            $('odenecek').textContent = tl(d.Odenecek);
+            document.querySelectorAll('.js-odenecek-alt').forEach(function (e) { e.textContent = tl(d.Odenecek); });
+        } else {
+            $('indirimSatiri').style.display = 'none';
+            $('eskiTutar').style.display = 'none';
+            $('odenecek').textContent = tl(TOPLAM);
+            document.querySelectorAll('.js-odenecek-alt').forEach(function (e) { e.textContent = tl(TOPLAM); });
+        }
+    }
+    function indirimSor(kuponla) {
+        var q = new URLSearchParams({ SeferId: f.SeferId.value, Tutar: String(TOPLAM), KuponKodu: kuponla ? $('kuponKodu').value : '', TC: $('YolcuTC').value });
+        return fetch('/Anasayfa/IndirimKontrol?' + q.toString(), { credentials: 'same-origin' }).then(function (r) { return r.json(); });
+    }
+    $('btnKupon').addEventListener('click', function () {
+        var el = $('kuponSonuc');
+        if (!$('kuponKodu').value.trim()) { el.className = 'od-kupon-sonuc text-danger'; el.textContent = 'Kupon kodunu yazın.'; return; }
+        indirimSor(true).then(function (res) {
+            if (!res.success) { el.className = 'od-kupon-sonuc text-danger'; el.textContent = res.message; return; }
+            var d = res.data;
+            if (d.KuponHatasi) { el.className = 'od-kupon-sonuc text-danger'; el.innerHTML = '<i class="bi bi-x-circle"></i> ' + d.KuponHatasi; indirimGoster(null); }
+            else if (d.Indirim > 0) { el.className = 'od-kupon-sonuc text-success'; el.innerHTML = '<i class="bi bi-check-circle"></i> ' + d.Aciklama + ' uygulandı'; indirimGoster(d); }
+            else { el.className = 'od-kupon-sonuc text-muted'; el.textContent = 'Bu bilete indirim uygulanmıyor.'; indirimGoster(null); }
+        });
+    });
+    // TC girilince sadakat indirimi var mı bak
+    $('YolcuTC').addEventListener('change', function () {
+        if (this.value.length !== 11) return;
+        indirimSor(!!$('kuponKodu').value.trim()).then(function (res) { if (res.success && !res.data.KuponHatasi) indirimGoster(res.data); });
+    });
+
+    var harf = /^[a-zA-ZçÇğĞıİöÖşŞüÜ\s]+$/;
+    function hata(id, mesaj) {
+        $(id).classList.add('is-invalid'); $(id).focus();
+        Swal.fire({ icon: 'warning', title: 'Bilgileri kontrol edin', text: mesaj, confirmButtonText: 'Tamam', confirmButtonColor: '#1d4ed8' });
         return false;
     }
-    if (!/^[a-zA-ZçÇğĞıİöÖşŞüÜ\s]+$/.test(soyad)) {
-        alert('Soyad kısmı sadece harf ve boşluk içerebilir!');
-        this.yolcuSoyad.focus();
-        return false;
-    }
-    if (!/^[0-9]{11}$/.test(tc)) {
-        alert('TC Kimlik No 11 haneli ve sadece rakam olmalıdır!');
-        this.yolcuTC.focus();
-        return false;
-    }
-    if (!/^[a-zA-ZçÇğĞıİöÖşŞüÜ\s]+$/.test(kartAdSoyad)) {
-        alert('Kart sahibi adı sadece harf ve boşluk içerebilir!');
-        this.kartAdSoyad.focus();
-        return false;
-    }
-    if (!/^[0-9]{16}$/.test(kartNo)) {
-        alert('Kart numarası 16 haneli ve sadece rakam olmalıdır!');
-        this.kartNumara.focus();
-        return false;
-    }
-    if (!/^\d{2}\/\d{2}$/.test(sonKullanma)) {
-        alert('Son kullanma tarihi AA/YY formatında olmalıdır!');
-        this.kartSonKullanma.focus();
-        return false;
-    }
-    if (!/^[0-9]{3}$/.test(cvv)) {
-        alert('CVV 3 haneli olmalıdır!');
-        this.kartCVV.focus();
-        return false;
-    }
-    // Tüm kontroller geçtiyse submit et
-    return true;
-}
+    f.querySelectorAll('.form-control').forEach(function (i) { i.addEventListener('input', function () { this.classList.remove('is-invalid'); }); });
+
+    f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = function (id) { return $(id).value.trim(); };
+        if (!harf.test(v('YolcuAd'))) return hata('YolcuAd', 'Ad sadece harf içerebilir.');
+        if (!harf.test(v('YolcuSoyad'))) return hata('YolcuSoyad', 'Soyad sadece harf içerebilir.');
+        if (!/^[1-9][0-9]{10}$/.test(v('YolcuTC'))) return hata('YolcuTC', 'TC kimlik numarası 11 haneli olmalı ve 0 ile başlamamalı.');
+        if (!/^0?5[0-9]{9}$/.test(v('YolcuTelefon'))) return hata('YolcuTelefon', 'Telefon 05xx xxx xx xx biçiminde olmalı.');
+        if (!harf.test(v('KartAdSoyad'))) return hata('KartAdSoyad', 'Kart sahibinin adı sadece harf içerebilir.');
+        if (!/^[0-9]{16}$/.test(v('KartNumara').replace(/\s/g, ''))) return hata('KartNumara', 'Kart numarası 16 haneli olmalı.');
+        if (!v('KartSkAy')) return hata('KartSkAy', 'Kartın son kullanma ayını seçin.');
+        if (!v('KartSkYil')) return hata('KartSkYil', 'Kartın son kullanma yılını seçin (kartta 29 yazıyorsa 2029).');
+        var skAy = +v('KartSkAy'), skYil = +v('KartSkYil'), simdi = new Date();
+        if (skYil < simdi.getFullYear() || (skYil === simdi.getFullYear() && skAy < simdi.getMonth() + 1)) return hata('KartSkAy', 'Kartın son kullanma tarihi geçmiş (' + v('KartSkAy') + '/' + skYil + ').');
+        skGuncelle();
+        if (!/^[0-9]{3}$/.test(v('KartCVV'))) return hata('KartCVV', 'CVV 3 haneli olmalı.');
+        if (!/^\S+@@\S+\.\S+$/.test(v('KartEmail'))) return hata('KartEmail', 'Geçerli bir e-posta yazın.');
+
+        Swal.fire({
+            title: 'Ödemeyi onaylıyor musunuz?',
+            html: '<b>' + @Html.Raw(Json.Encode(nereden + " → " + nereye)) + '</b><br>' + @Html.Raw(Json.Encode(firma)) + ' · Koltuk ' + f.Koltuklar.value + '<br><span style="font-size:1.4rem;font-weight:800;color:#16a34a">' + $('odenecek').textContent + '</span>',
+            icon: 'question', showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-lock-fill"></i> Öde', cancelButtonText: 'Vazgeç',
+            confirmButtonColor: '#16a34a', cancelButtonColor: '#94a3b8'
+        }).then(function (r) {
+            if (!r.isConfirmed) return;
+            $('KartNumara').value = $('KartNumara').value.replace(/\s/g, '');
+            f.querySelectorAll('.od-ode').forEach(function (b) { b.disabled = true; b.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Ödeme alınıyor...'; });
+            f.submit();
+        });
+    });
+})();
 </script>
 }
-

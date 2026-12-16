@@ -37,6 +37,7 @@
             <th>Çalıştığı Firma</th>
             <th>Kullanıcı Adı</th>
             <th>Yetkili Rolü</th>
+                            <th>Otobüs</th>
                             <th>Maaş</th>
                             <th>Aktif Çalışan mı</th>
             <th>Telefon</th>
@@ -50,6 +51,7 @@
             <td>@i.FirmaAdi</td>
             <td>@i.AdSoyad</td>
             <td>@i.YetkiTipiAciklama</td>
+                            <td>@(i.OtobusPlaka ?? (i.YetkiTipi == 3 ? "Atanmadı" : "-"))</td>
                             <td>@i.Maas.ToString("C")</td>
                             <td>
                                 @if(i.AktifMi)
@@ -69,6 +71,7 @@
                                             data-firmaid="@i.FirmaID"
                                             data-kullaniciid="@i.KullaniciID"
                                             data-yetkitipi="@i.YetkiTipi"
+                                            data-otobusid="@(i.OtobusID.HasValue ? i.OtobusID.Value.ToString() : "")"
                                             data-maas="@i.Maas.ToString().Replace(",", ".")"
                                             data-aktifmi="@i.AktifMi.ToString().ToLower()"
                                             data-firmaadi="@i.FirmaAdi"
@@ -140,6 +143,7 @@
                                     <option value="1">Yönetici</option>
                                     <option value="2">Çalışan</option>
                                     <option value="3">Sürücü</option>
+                                    <option value="4">Yazıhane</option>
                                 </select>
                             </div>
                         </div>
@@ -151,6 +155,20 @@
                         </div>
                     </div>
                     
+                    <!-- Sadece Sürücü için: varsayılan (atanmış) otobüs -->
+                    <div class="form-group" id="otobusGrup" style="display:none;">
+                        <label for="otobusSelect">Atanmış Otobüs</label>
+                        <select id="otobusSelect" name="OtobusID" class="form-control">
+                            <option value="">Otobüs atanmasın</option>
+                            @foreach (var o in (ViewBag.OtobusSecenekleri as List<SelectListItem> ?? new List<SelectListItem>()))
+                            {
+                                var parca = o.Value.Split('|');
+                                <option value="@parca[0]" data-firmaid="@parca[1]">@o.Text</option>
+                            }
+                        </select>
+                        <small class="text-muted">Bir otobüse tek şoför atanır. Seçilen otobüsün mevcut şoförü otobüssüz kalır.</small>
+                    </div>
+
                     <div class="form-group">
                         <div class="custom-control custom-checkbox">
                             <input type="checkbox" class="custom-control-input" id="aktifMi" name="AktifMi" checked>
@@ -195,6 +213,21 @@
     <script>
         $(document).ready(function() {
             var silinecekPersonelID = null;
+
+            // Otobüs seçimi sadece Sürücü için görünür; listede sadece seçili firmanın otobüsleri
+            function otobusAlaniniGuncelle() {
+                var surucu = $('#yetkiTipi').val() === '3';
+                $('#otobusGrup').toggle(surucu);
+                if (!surucu) { $('#otobusSelect').val(''); return; }
+                var firmaId = $('#firmaSelect').val();
+                $('#otobusSelect option').each(function () {
+                    var f = $(this).data('firmaid');
+                    $(this).toggle(!f || String(f) === String(firmaId));
+                });
+                var secili = $('#otobusSelect option:selected');
+                if (secili.data('firmaid') && String(secili.data('firmaid')) !== String(firmaId)) $('#otobusSelect').val('');
+            }
+            $('#yetkiTipi, #firmaSelect').on('change', otobusAlaniniGuncelle);
             
             // Yeni personel ekleme
             $('#yeniPersonelBtn').click(function() {
@@ -203,6 +236,9 @@
                 // Default: aktif çalışan tikli gelsin
                 $('#aktifMi').prop('checked', true);
                 $('#personelModalTitle').text('Yeni Personel Ekle');
+                $('#kullaniciSelect').prop('disabled', false);
+                $('#otobusSelect').val('');
+                otobusAlaniniGuncelle();
                 $('#personelKaydet').text('Kaydet');
                 $('#personelModal').modal('show');
             });
@@ -230,8 +266,12 @@
                     );
                 }
                 $('#kullaniciSelect').val(kullaniciID);
+                // Düzenlemede personelin bağlı olduğu kullanıcı değiştirilemez
+                $('#kullaniciSelect').prop('disabled', true);
 
                 $('#yetkiTipi').val(yetkiTipi);
+                $('#otobusSelect').val($(this).attr('data-otobusid') || '');
+                otobusAlaniniGuncelle();
                 $('#maas').val(maas);
                 // Default: güncellemede de tikli gelsin (aktifMiRaw boş/gelmezse true kabul)
                 if (aktifMiRaw === undefined || aktifMiRaw === null || aktifMiRaw === '') {
@@ -255,7 +295,8 @@
                     KullaniciID: parseInt($('#kullaniciSelect').val()) || 0,
                     YetkiTipi: parseInt($('#yetkiTipi').val()) || 1,
                     Maas: parseFloat($('#maas').val()) || 0,
-                    AktifMi: $('#aktifMi').is(':checked')
+                    AktifMi: $('#aktifMi').is(':checked'),
+                    OtobusID: $('#yetkiTipi').val() === '3' ? (parseInt($('#otobusSelect').val()) || null) : null
                 };
                 
                 var url = isUpdate ? '/FirmaYetkili/PersonelGuncelle' : '/FirmaYetkili/PersonelEkle';
@@ -267,14 +308,13 @@
                     success: function(res) {
                         if (res.success) {
                             $('#personelModal').modal('hide');
-                            alert(isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!');
-                            window.location.reload();
+                            bildir(true, (res && res.message) ? res.message : isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!').then(function () { window.location.reload(); });
                         } else {
-                            alert('İşlem başarısız: ' + res.message);
+                            bildir(null, 'İşlem başarısız: ' + res.message);
                         }
                     },
                     error: function() {
-                        alert('Sunucu hatası, işlem yapılamadı.');
+                        bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                     }
                 });
             });
@@ -298,14 +338,13 @@
                         success: function(res) {
                             if (res.success) {
                                 $('#silmeModal').modal('hide');
-                                alert('Personel pasif hale getirildi!');
-                                window.location.reload();
+                                bildir(true, (res && res.message) ? res.message : 'Personel pasif hale getirildi!').then(function () { window.location.reload(); });
                             } else {
-                                alert('İşlem başarısız: ' + res.message);
+                                bildir(null, 'İşlem başarısız: ' + res.message);
                             }
                         },
                         error: function() {
-                            alert('Sunucu hatası, işlem yapılamadı.');
+                            bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                         }
                     });
                 }

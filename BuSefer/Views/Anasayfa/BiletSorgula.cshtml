@@ -1,0 +1,198 @@
+﻿@*
+    PNR İLE BİLET SORGULAMA (AnasayfaController.BiletSorgula)
+    Giriş gerektirmez. PNR girilince biletin sefer, koltuk ve yolcu bilgisi gösterilir; girdi sunucuda doğrulanır.
+*@
+@{
+    ViewBag.Title = "Bilet Sorgula (PNR) — BuSefer";
+    Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+    var bilet = ViewBag.BulunanBilet;
+}
+
+@section Styles {
+    <style>
+        .pnr-hero {
+            background: linear-gradient(135deg, #14213d 0%, #1f325c 65%, #005555 100%);
+            color: #ffffff;
+            padding: 64px 0 56px;
+        }
+
+        .pnr-search-card {
+            background: #ffffff;
+            border-radius: 18px;
+            padding: 32px;
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+            margin-top: -32px;
+        }
+
+        .ticket-result-card {
+            background: #ffffff;
+            border-radius: 18px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+            overflow: hidden;
+        }
+
+        .ticket-result-header {
+            background: linear-gradient(90deg, #14213d 0%, #1f325c 100%);
+            color: #ffffff;
+            padding: 20px 28px;
+        }
+
+        .pnr-code-badge {
+            font-family: 'Courier New', monospace;
+            background: rgba(252, 163, 17, 0.18);
+            color: #fca311;
+            border: 1px solid rgba(252, 163, 17, 0.45);
+            padding: 6px 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .info-tile {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 14px 16px;
+            height: 100%;
+            border: 1px solid #e2e8f0;
+        }
+
+        .info-tile-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+
+        .info-tile-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+    </style>
+}
+
+<section class="pnr-hero">
+    <div class="container text-center">
+        <span class="badge bg-warning text-dark px-3 py-2 rounded-pill mb-3 fw-semibold">
+            <i class="bi bi-search me-1"></i> Hızlı Bilet Kontrolü
+        </span>
+        <h1 class="display-6 fw-bold text-white mb-2">PNR ile Bilet Sorgulama</h1>
+        <p class="text-light opacity-75 mb-0">
+            Satın aldığınız biletin PNR kodunu girerek sefer saati, koltuk ve durum bilgilerini anında görüntüleyin.
+        </p>
+    </div>
+</section>
+
+<section class="pb-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="pnr-search-card">
+                    <form method="get" action="@Url.Action("BiletSorgula", "Anasayfa")">
+                        <label for="pnrInput" class="form-label fw-semibold text-dark">PNR Kodu</label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-light border-end-0">
+                                <i class="bi bi-ticket-perforated text-primary"></i>
+                            </span>
+                            <input type="text"
+                                   id="pnrInput"
+                                   name="pnr"
+                                   value="@ViewBag.ArananPNR"
+                                   class="form-control border-start-0"
+                                   placeholder="Örn: 123456789"
+                                   required />
+                            <button type="submit" class="btn btn-warning fw-semibold px-4 text-dark">
+                                <i class="bi bi-search me-1"></i> Sorgula
+                            </button>
+                        </div>
+                    </form>
+
+                    @if (ViewBag.SorguHata != null)
+                    {
+                        <div class="alert alert-warning mt-4 mb-0 d-flex align-items-center" role="alert">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            <span>@ViewBag.SorguHata</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (bilet != null)
+        {
+            <div class="row justify-content-center mt-4">
+                <div class="col-lg-8">
+                    <div class="ticket-result-card">
+                        <div class="ticket-result-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <div class="small text-light opacity-75">Otobüs Firması</div>
+                                <h4 class="mb-0 fw-bold text-white">@bilet.FirmaAdi</h4>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="pnr-code-badge">PNR: @bilet.PNR</span>
+                                @if ((bool)bilet.BiletDurumu)
+                                {
+                                    <span class="badge bg-success px-3 py-2">Aktif Bilet</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger px-3 py-2">İptal Edildi</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="p-4">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="info-tile">
+                                        <div class="info-tile-label">Güzergah</div>
+                                        <div class="info-tile-value">
+                                            @bilet.KalkisSehir <i class="bi bi-arrow-right mx-2 text-primary"></i> @bilet.VarisSehir
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="info-tile">
+                                        <div class="info-tile-label">Yolcu Adı Soyadı</div>
+                                        <div class="info-tile-value">@bilet.YolcuAd @bilet.YolcuSoyad</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="info-tile">
+                                        <div class="info-tile-label">Sefer Tarihi & Saati</div>
+                                        <div class="info-tile-value">
+                                            @(((DateTime)bilet.SeferTarihi).ToString("dd.MM.yyyy")) - @(((TimeSpan)bilet.KalkisZamani).ToString(@"hh\:mm"))
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="info-tile">
+                                        <div class="info-tile-label">Koltuk No & Plaka</div>
+                                        <div class="info-tile-value">Koltuk @bilet.KoltukNo (@bilet.Plaka)</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="info-tile">
+                                        <div class="info-tile-label">Bilet Tutarı</div>
+                                        <div class="info-tile-value text-success">@bilet.BiletFiyati ₺</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 pt-3 border-top">
+                                <small class="text-muted">
+                                    Satın Alma Tarihi: @(((DateTime)bilet.AlisTarihi).ToString("dd.MM.yyyy HH:mm"))
+                                </small>
+                                <a href="@Url.Action("Index", "Anasayfa")#arama-kutusu" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-plus-lg me-1"></i> Yeni Bilet Ara
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>

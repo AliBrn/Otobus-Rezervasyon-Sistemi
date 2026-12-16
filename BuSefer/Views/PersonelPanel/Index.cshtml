@@ -1,0 +1,143 @@
+@*
+    PERSONEL PANELİ: çalışan/şoför/yazıhane kendi bilgilerini ve harcamalarını görür.
+    Şoför için seferler listesi, her seferde "Yolcular (n)" butonu ve gecikme bildirme vardır.
+*@
+@{
+    ViewBag.Title = "Personel Paneli";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var seferler = ViewBag.Seferler as List<Dictionary<string, string>> ?? new List<Dictionary<string, string>>();
+    var harcamalar = ViewBag.Harcamalar as List<BuSefer.PersonelHarcama> ?? new List<BuSefer.PersonelHarcama>();
+}
+
+<div class="container mt-4">
+    <h3 class="mb-3">Personel Paneli</h3>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="card h-100">
+                <div class="card-header"><i class="fas fa-user"></i> Bilgilerim</div>
+                <div class="card-body">
+                    <table class="table table-sm mb-3">
+                        <tr><th>Ad Soyad</th><td>@ViewBag.AdSoyad</td></tr>
+                        <tr><th>Kullanıcı adı</th><td>@ViewBag.KullaniciAdi</td></tr>
+                        <tr><th>Telefon</th><td>@ViewBag.Telefon</td></tr>
+                        <tr><th>E-posta</th><td>@ViewBag.Email</td></tr>
+                        <tr><th>Firma</th><td>@ViewBag.FirmaAdi</td></tr>
+                        <tr><th>Görev</th><td>@ViewBag.YetkiTipi</td></tr>
+                    </table>
+                    <a href="/Ayarlar/Index" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-user-edit"></i> Bilgilerimi / şifremi düzenle
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        @if (ViewBag.SurucuMu == true)
+        {
+            <div class="col-md-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-header"><i class="fas fa-bus"></i> Otobüsüm</div>
+                    <div class="card-body">
+                        @if (ViewBag.OtobusVar == true)
+                        {
+                            <table class="table table-sm">
+                                <tr><th>Plaka</th><td>@ViewBag.OtobusPlaka</td></tr>
+                                <tr><th>Model</th><td>@ViewBag.OtobusModel</td></tr>
+                                <tr><th>Koltuk</th><td>@ViewBag.OtobusKoltuk</td></tr>
+                                <tr><th>Durum</th><td>@ViewBag.OtobusDurum</td></tr>
+                            </table>
+                        }
+                        else
+                        {
+                            <p class="text-muted mb-0">Size atanmış bir otobüs yok. Firma yöneticinize başvurun.</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (ViewBag.SurucuMu == true)
+    {
+        <div class="card mb-3">
+            <div class="card-header"><i class="fas fa-calendar-alt"></i> Yaklaşan seferlerim</div>
+            <div class="card-body p-0">
+                @if (seferler.Any())
+                {
+                    <table class="table table-sm table-striped mb-0">
+                        <thead><tr><th>Tarih</th><th>Saat</th><th>Güzergah</th><th>Otobüs</th><th>Tahmini varış</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var s in seferler)
+                            {
+                                <tr>
+                                    <td>@s["Tarih"]</td><td>@s["Saat"]</td><td>@s["Guzergah"]</td><td>@s["Plaka"]</td>
+                                    <td>@s["Varis"] @if (s["Gecikme"] != "0") { <span class="badge badge-warning">+@s["Gecikme"] dk</span> }</td>
+                                    <td class="text-nowrap">
+                                        <a class="btn btn-sm btn-outline-primary" href="/PersonelPanel/Yolcular/@s["SeferID"]"><i class="fas fa-users"></i> Yolcular (@s["YolcuSayisi"])</a>
+                                        @if (s["GecikmeBildirilebilir"] == "1")
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-warning gecikmeBildir" data-seferid="@s["SeferID"]">Gecikme bildir</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <p class="text-muted p-3 mb-0">Yaklaşan seferiniz yok.</p>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between">
+            <span><i class="fas fa-money-bill"></i> Harcamalarım (son 20)</span>
+            <span>Toplam: <strong>@(((decimal)ViewBag.HarcamaToplam).ToString("N2")) ₺</strong></span>
+        </div>
+        <div class="card-body p-0">
+            @if (harcamalar.Any())
+            {
+                <table class="table table-sm table-striped mb-0">
+                    <thead><tr><th>Tarih</th><th>Tür</th><th>Tip</th><th class="text-right">Tutar</th><th>Açıklama</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in harcamalar)
+                        {
+                            <tr>
+                                <td>@h.Tarih.ToString("dd.MM.yyyy")</td>
+                                <td>@h.HarcamaTuru</td>
+                                <td>@(h.HarcamaTipi ? "Kişisel" : "Otobüs")</td>
+                                <td class="text-right">@h.Tutar.ToString("N2") ₺</td>
+                                <td>@h.Aciklama</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <p class="text-muted p-3 mb-0">Kayıtlı harcamanız yok.</p>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+<script>
+    $(document).on('click', '.gecikmeBildir', function () {
+        var seferId = $(this).data('seferid');
+        var sor = (typeof Swal === 'undefined')
+            ? Promise.resolve({ value: window.prompt('Kaç dakika gecikeceksiniz?') })
+            : Swal.fire({ title: 'Gecikme bildir', input: 'number', inputLabel: 'Tahmini gecikme (dakika)', inputValue: 30,
+                          inputAttributes: { min: 5, max: 1440, step: 5 }, showCancelButton: true, confirmButtonText: 'Bildir', cancelButtonText: 'Vazgeç' });
+        sor.then(function (r) {
+            if (!r || !r.value) return;
+            $.post('/PersonelPanel/GecikmeBildir', { SeferID: seferId, Dakika: r.value }).done(function (res) {
+                bildir(res.success ? (/Dikkat/.test(res.message) ? 'uyari' : true) : false, res.message).then(function () { if (res.success) location.reload(); });
+            }).fail(function () { bildir(false, 'Sunucu hatası, gecikme bildirilemedi.'); });
+        });
+    });
+</script>
+}

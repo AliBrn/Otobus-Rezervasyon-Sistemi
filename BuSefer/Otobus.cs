@@ -26,6 +26,7 @@ namespace BuSefer
         public string Plaka { get; set; }
         public byte OtobusDurumu { get; set; }
         public Nullable<bool> Sil { get; set; }
+        public Nullable<int> SurucuID { get; set; }
     
         public virtual Firma Firma { get; set; }
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Usage", "CA2227:CollectionPropertiesShouldBeReadOnly")]

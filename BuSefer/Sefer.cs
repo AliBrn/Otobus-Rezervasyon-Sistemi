@@ -30,6 +30,12 @@ namespace BuSefer
         public byte PeriyotGun { get; set; }
         public int PeriyotSuresi { get; set; }
         public bool SeferOlusturulduMu { get; set; }
+        public Nullable<int> SurucuID { get; set; }
+        public byte Durum { get; set; }
+        public Nullable<System.DateTime> VarisZamani { get; set; }
+        public int GecikmeDakika { get; set; }
+        public string IptalNedeni { get; set; }
+        public Nullable<int> SeferPlanID { get; set; }
     
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Usage", "CA2227:CollectionPropertiesShouldBeReadOnly")]
         public virtual ICollection<Bilet> Bilet { get; set; }

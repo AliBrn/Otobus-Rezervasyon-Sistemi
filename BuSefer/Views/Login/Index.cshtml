@@ -1,203 +1,311 @@
-﻿@{
-     
-     
+﻿@*
+    GİRİŞ SAYFASI (şablonsuz). Kullanıcı adı + şifre ile giriş; 5 hatalı denemede hesap geçici kilitlenir.
+    Rolüne göre yönlendirme LoginController.Login içinde yapılır.
+*@
+@{
     Layout = null;
 }
 
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <title>Giriş Yap</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BuSefer · Otobüs Bilet Sistemi</title>
+    @Html.Partial("_Guvenlik")
+    <link rel="icon" type="image/png" sizes="32x32" href="/Content/ikon/busefer-32.png?v=3" />
+    <link rel="apple-touch-icon" href="/Content/ikon/busefer-180.png?v=3" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <style>
+        .bi{line-height:1;vertical-align:-.125em}
+        .auth-ikincil { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .auth-ikincil-btn { display: flex; align-items: center; justify-content: center; padding: 11px 12px; border-radius: 10px; font-weight: 600; }
+        @@media (max-width: 420px) { .auth-ikincil { grid-template-columns: 1fr; } }
+    </style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <style>
+        :root {
+            --bs-navy: #14213d;
+            --bs-navy-2: #1f325c;
+            --bs-accent: #fca311;
+            --bs-accent-hover: #e5920c;
+        }
+
         body {
-            font-family: Arial, sans-serif;
-            background-color: #f0f2f5;
-            display: flex;
-            height: 100vh;
-            justify-content: center;
-            align-items: center;
+            font-family: 'Work Sans', sans-serif;
+            background-color: #f1f5f9;
+            min-height: 100vh;
             margin: 0;
         }
 
-        .login-container {
-            background-color: #fff;
-            padding: 30px 35px;
-            border-radius: 10px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
-            width: min(520px, 92vw);   /* Daha geniş ama mobilde taşmaz */
-            max-width: 520px;
-        }
-
-            .login-container h2 {
-                text-align: center;
-                margin-bottom: 25px;
-                color: #333;
-            }
-
-        .form-group {
-            margin-bottom: 18px;
-        }
-
-            .form-group label {
-                display: block;
-                margin-bottom: 6px;
-                color: #444;
-            }
-
-            .form-group input {
-                width: 100%;
-                padding: 10px;
-                border: 1px solid #ccc;
-                border-radius: 5px;
-            }
-
-        .login-button {
-            width: 100%;
-            padding: 10px;
-            background-color: #3498db;
-            color: white;
-            border: none;
-            border-radius: 5px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-            .login-button:hover {
-                background-color: #2980b9;
-            }
-
-        .options {
-            margin-top: 15px;
+        .auth-wrapper {
+            min-height: 100vh;
             display: flex;
+        }
+
+        .auth-visual {
+            flex: 1;
+            position: relative;
+            background: url('/util/resimler/login-hero.jpg') center/cover no-repeat;
+            display: flex;
+            flex-direction: column;
             justify-content: space-between;
-            font-size: 14px;
+            padding: 48px;
+            color: #ffffff;
         }
 
-            .options a {
-                text-decoration: none;
-                color: #3498db;
-            }
-
-                .options a:hover {
-                    text-decoration: underline;
-                }
-
-        /* Başarı popup (ekran ortası) */
-        .overlay {
-            position: fixed;
+        .auth-visual::before {
+            content: "";
+            position: absolute;
             inset: 0;
-            background: rgba(0,0,0,0.35);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
-            padding: 16px;
+            background: linear-gradient(180deg, rgba(20, 33, 61, 0.78) 0%, rgba(20, 33, 61, 0.38) 50%, rgba(15, 23, 42, 0.92) 100%);
         }
 
-        .popup {
-            background: #fff;
-            border-radius: 14px;
-            box-shadow: 0 14px 40px rgba(0,0,0,0.2);
-            width: min(520px, 94vw);
-            padding: 18px 18px 14px 18px;
-            border: 1px solid #e5e7eb;
+        .auth-visual-content {
+            position: relative;
+            z-index: 2;
         }
 
-        .popup-title {
-            margin: 0 0 8px 0;
-            font-size: 18px;
-            font-weight: 800;
-            color: #145a2d;
-        }
-
-        .popup-msg {
-            margin: 0 0 14px 0;
-            font-size: 14px;
-            color: #333;
-            line-height: 1.45;
-        }
-
-        .popup-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-        }
-
-        .popup-btn {
-            padding: 9px 14px;
-            border-radius: 8px;
-            border: none;
-            cursor: pointer;
+        .brand-logo {
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
             font-weight: 700;
+            font-size: 38px;
+            color: #ffffff;
+            text-decoration: none;
+            display: inline-block;
+            line-height: 1;
         }
 
-        .popup-btn.ok {
-            background: #22c55e;
-            color: #fff;
+        .brand-logo span { color: var(--bs-accent); }
+
+        .brand-sub {
+            display: block;
+            font-family: 'Work Sans', sans-serif;
+            font-style: normal;
+            font-size: 13px;
+            color: #cbd5e1;
+            margin-top: 4px;
+            letter-spacing: 0.6px;
         }
 
-        .popup-btn.ok:hover {
-            background: #16a34a;
-                }
+        .auth-form-side {
+            width: 100%;
+            max-width: 520px;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 32px 36px;
+            box-shadow: -10px 0 35px rgba(15, 23, 42, 0.08);
+            position: relative;
+        }
+
+        .auth-top-actions {
+            position: absolute;
+            top: 24px;
+            right: 28px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .auth-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--bs-navy);
+            margin-bottom: 6px;
+        }
+
+        .auth-subtitle {
+            color: #64748b;
+            font-size: 15px;
+            margin-bottom: 28px;
+        }
+
+        .input-group-custom {
+            position: relative;
+        }
+
+        .input-group-custom .form-control {
+            padding: 12px 42px 12px 42px;
+            border-radius: 12px;
+            border: 1.5px solid #cbd5e1;
+            font-size: 15px;
+        }
+
+        .input-group-custom .form-control:focus {
+            border-color: var(--bs-navy);
+            box-shadow: 0 0 0 0.2rem rgba(20, 33, 61, 0.14);
+        }
+
+        .input-icon-left {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            z-index: 3;
+        }
+
+        .toggle-pass-btn {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            z-index: 3;
+        }
+
+        .btn-auth-primary {
+            width: 100%;
+            padding: 13px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, var(--bs-navy) 0%, var(--bs-navy-2) 100%);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 16px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-auth-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(20, 33, 61, 0.25);
+        }
+
+        .trust-pill {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 14px;
+        }
+
+        @@media (max-width: 991.98px) {
+            .auth-visual { display: none; }
+            .auth-form-side { max-width: 100%; padding: 32px 20px; }
+        }
     </style>
 </head>
 <body>
+@if (TempData["Uyari"] != null)
+{
+    <div id="genelUyari" role="alert" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:3000;max-width:560px;width:calc(100% - 32px);background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:10px;padding:12px 40px 12px 16px;box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:14px">
+        @TempData["Uyari"]
+        <button type="button" aria-label="Kapat" onclick="this.parentNode.remove()" style="position:absolute;right:10px;top:8px;border:0;background:none;font-size:20px;line-height:1;color:#9a3412">&times;</button>
+    </div>
+    <script>setTimeout(function () { var u = document.getElementById('genelUyari'); if (u) u.remove(); }, 7000);</script>
+}
 
-    @if (TempData["Basarili"] != null)
-    {
-        <div class="overlay" id="successOverlay" role="dialog" aria-modal="true" aria-labelledby="successTitle">
-            <div class="popup">
-                <div class="popup-title" id="successTitle">Şifreniz başarıyla değişti</div>
-                <p class="popup-msg">@TempData["Basarili"]</p>
-                <div class="popup-actions">
-                    <button type="button" class="popup-btn ok" onclick="closeSuccessOverlay()">Tamam</button>
+    <div class="auth-wrapper">
+        <div class="auth-visual">
+            <div class="auth-visual-content">
+                <div class="brand-logo">
+                    Bu<span>Sefer</span>
+                    <span class="brand-sub">kolay biletin adresi</span>
+                </div>
+            </div>
+
+            <div class="auth-visual-content">
+                <h2 class="fw-bold display-6 mb-3">Yolculuğunuz Güvenle Başlasın</h2>
+                <p class="text-light opacity-75 mb-4" style="max-width: 460px;">
+                    Türkiye'nin dört bir yanına yüzlerce sefer arasından seçiminizi yapın, koltuğunuzu anında ayırtın.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <div class="trust-pill"><i class="bi bi-shield-check text-warning me-2"></i>Güvenli Ödeme</div>
+                    <div class="trust-pill"><i class="bi bi-ticket-perforated text-warning me-2"></i>Anında PNR</div>
+                    <div class="trust-pill"><i class="bi bi-headset text-warning me-2"></i>7/24 Destek</div>
                 </div>
             </div>
         </div>
-        <script>
-            function closeSuccessOverlay() {
-                var el = document.getElementById('successOverlay');
-                if (el) el.style.display = 'none';
-            }
-            // Arka plana tıklayınca kapat
-            document.addEventListener('click', function (e) {
-                var overlay = document.getElementById('successOverlay');
-                if (!overlay) return;
-                if (e.target === overlay) closeSuccessOverlay();
-            });
-            // İstersen otomatik kapansın (3 sn)
-            setTimeout(closeSuccessOverlay, 3000);
-        </script>
-    }
 
-    <form class="login-container" method="post" action="/Login/Login">
-        <h2>Giriş Yap</h2>
+        <div class="auth-form-side">
+            <div class="auth-card mt-4 mt-lg-0">
 
-        @if (ViewBag.Hata != null)
-        {
-            <div style="background:#ffecec;border:1px solid #ffb4b4;color:#7a1f1f;padding:10px;border-radius:6px;margin-bottom:12px;font-size:14px;">
-                @ViewBag.Hata
+                <h1 class="auth-title">Hoş Geldiniz</h1>
+                <p class="auth-subtitle">Bilet işlemleriniz için hesabınıza giriş yapın.</p>
+
+                @if (TempData["Basarili"] != null)
+                {
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        <i class="bi bi-check-circle me-2"></i>@TempData["Basarili"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+                    </div>
+                }
+
+                @if (ViewBag.Hata != null)
+                {
+                    <div class="alert alert-danger d-flex align-items-center" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <span>@ViewBag.Hata</span>
+                    </div>
+                }
+
+                <form method="post" action="/Login/Login">
+                    <div class="mb-3">
+                        <label for="username" class="form-label fw-semibold">Kullanıcı Adı</label>
+                        <div class="input-group-custom">
+                            <i class="bi bi-person input-icon-left"></i>
+                            <input type="text" class="form-control" id="username" name="KullaniciAdi" value="@ViewBag.KullaniciAdi" required autocomplete="username" placeholder="Kullanıcı adınızı girin" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label fw-semibold">Şifre</label>
+                        <div class="input-group-custom">
+                            <i class="bi bi-lock input-icon-left"></i>
+                            <input type="password" class="form-control" id="password" name="Sifre" required placeholder="Şifrenizi girin" />
+                            <button type="button" class="toggle-pass-btn" onclick="togglePass('password', this)" aria-label="Şifreyi Göster">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-auth-primary mt-2">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Giriş Yap
+                    </button>
+                </form>
+
+                <div class="auth-ikincil mt-4 pt-3 border-top">
+                    <a href="/Login/KayitOl" class="btn btn-outline-primary auth-ikincil-btn">
+                        <i class="bi bi-person-plus me-2"></i>Kayıt Ol
+                    </a>
+                    <a href="/Login/SifremiUnuttum" class="btn btn-outline-secondary auth-ikincil-btn">
+                        <i class="bi bi-key me-2"></i>Şifremi Unuttum
+                    </a>
+                </div>
             </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function togglePass(inputId, btn) {
+            var input = document.getElementById(inputId);
+            var icon = btn.querySelector('i');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('bi-eye');
+                icon.classList.add('bi-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('bi-eye-slash');
+                icon.classList.add('bi-eye');
+            }
         }
-
-        <div class="form-group">
-            <label for="username">Kullanıcı Adı</label>
-            <input type="text" id="username" name="KullaniciAdi" required placeholder="Kullanıcı adınızı girin">
-        </div>
-
-        <div class="form-group">
-            <label for="password">Şifre</label>
-            <input type="password" id="password" name="Sifre" required placeholder="Şifrenizi girin">
-        </div>
-
-        <button type="submit" class="login-button">Giriş Yap</button>
-
-        <div class="options">
-            <a href="/Login/KayitOl">Yeni Kayıt Ol</a>
-            <a href="/Login/SifremiUnuttum">Şifremi Unuttum</a>
-        </div>
-    </form>
-
+    </script>
 </body>
 </html>

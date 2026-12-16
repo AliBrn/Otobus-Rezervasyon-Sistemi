@@ -1,0 +1,250 @@
+﻿@*
+    İNDİRİM VE KUPONLAR: kupon kodları (yüzde/tutar, tarih, limit) ve sadık yolcu kuralları yönetimi.
+*@
+@using BuSefer.Infrastructure
+@{
+    ViewBag.Title = "İndirim ve Kuponlar";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var kuponlar = ViewBag.Kuponlar as List<IndirimServisi.Kupon> ?? new List<IndirimServisi.Kupon>();
+    var kurallar = ViewBag.Kurallar as List<IndirimServisi.SadakatKurali> ?? new List<IndirimServisi.SadakatKurali>();
+    var firmalar = ViewBag.FirmaListesi as List<SelectListItem>;
+    int firmaId = ViewBag.FirmaID;
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var simdi = DateTime.Now;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+@section Styles{
+    <style>
+        .ozet-kutu { border-radius: .9rem; padding: 1.1rem 1.3rem; color: #fff; height: 100%; }
+        .ozet-kutu .sayi { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+        .kupon-kod { font-family: Consolas, monospace; font-size: 1.1rem; font-weight: 700; letter-spacing: .05em; background: #eef4ff; border: 1px dashed #7aa2f7; border-radius: .4rem; padding: .15rem .55rem; color: #1d4ed8; }
+        .kural-kart { border: 1px solid #e3e7ed; border-left: 6px solid #7c3aed; border-radius: .75rem; padding: 1rem 1.25rem; background: #faf7ff; }
+        .kural-kart .baslik { font-size: 1.1rem; font-weight: 700; }
+    </style>
+}
+
+<div class="container-fluid">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <h3 class="mb-2">İndirim ve Kuponlar</h3>
+        @if (firmalar != null)
+        {
+            <form method="get"><select name="FirmaID" class="form-control" onchange="this.form.submit()">@foreach (var f in firmalar) { <option value="@f.Value" @(f.Selected ? "selected" : "")>@f.Text</option> }</select></form>
+        }
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-6 col-lg-3 mb-3"><div class="ozet-kutu" style="background:#2563eb"><div class="sayi">@kuponlar.Count(k => k.AktifMi && k.BitisTarihi >= simdi)</div>Geçerli kupon</div></div>
+        <div class="col-6 col-lg-3 mb-3"><div class="ozet-kutu" style="background:#7c3aed"><div class="sayi">@kurallar.Count(k => k.AktifMi)</div>Aktif sadık yolcu kuralı</div></div>
+        <div class="col-6 col-lg-3 mb-3"><div class="ozet-kutu" style="background:#059669"><div class="sayi">@ViewBag.IndirimliBilet</div>İndirimli satılan bilet</div></div>
+        <div class="col-6 col-lg-3 mb-3"><div class="ozet-kutu" style="background:#ea580c"><div class="sayi">@(((decimal)ViewBag.ToplamIndirim).ToString("N0", tr)) ₺</div>Toplam yapılan indirim</div></div>
+    </div>
+
+    <div class="alert alert-info mb-4">
+        Bilet satarken kupon kodu girilebilir. Yolcu sadık yolcu kuralına uyuyorsa indirim kendiliğinden uygulanır.
+        İkisi birlikte geçerliyse <strong>büyük olan</strong> uygulanır, indirimler toplanmaz.
+    </div>
+
+    <!-- SADIK YOLCU -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h4 class="mb-0"><i class="fas fa-medal"></i> Sadık yolcu indirimi</h4>
+            <button class="btn btn-primary" id="btnYeniKural"><i class="fas fa-plus"></i> Yeni kural</button>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">Örnek: "Son 90 günde en az 4 yolculuk yapan yolcuya her yeni bilette %15 indirim". Sadece yapılmış yolculuklar sayılır (iptal edilen ve henüz kalkmamış biletler sayılmaz). Yolcu TC kimlik numarasıyla tanınır.</p>
+            @if (!kurallar.Any())
+            {
+                <div class="alert alert-light border mb-0">Henüz kural yok.</div>
+            }
+            <div class="row">
+                @foreach (var k in kurallar)
+                {
+                    <div class="col-lg-6 mb-3">
+                        <div class="kural-kart @(k.AktifMi ? "" : "text-muted")">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="baslik">@k.Ad</div>
+                                @if (k.AktifMi) { <span class="badge badge-success">Aktif</span> } else { <span class="badge badge-secondary">Pasif</span> }
+                            </div>
+                            <div class="mt-2" style="font-size:1.05rem">
+                                Son <strong>@k.GunSayisi gün</strong> içinde en az <strong>@k.GerekenSefer yolculuk</strong> yapan yolcuya
+                                <strong>@IndirimServisi.DegerMetni(k.IndirimTipi, k.IndirimDegeri)</strong> indirim
+                            </div>
+                            <div class="mt-3">
+                                <button class="btn btn-sm btn-outline-primary btnKuralDuzenle" data-id="@k.KuralID" data-ad="@k.Ad" data-g="@k.GerekenSefer" data-gun="@k.GunSayisi"
+                                        data-t="@k.IndirimTipi" data-d="@k.IndirimDegeri.ToString(inv)" data-ak="@(k.AktifMi ? "1" : "0")"><i class="fas fa-pen"></i> Düzenle</button>
+                                <button class="btn btn-sm btn-outline-danger btnKuralSil" data-id="@k.KuralID"><i class="fas fa-trash"></i> Sil</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- KUPONLAR -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h4 class="mb-0"><i class="fas fa-ticket-alt"></i> İndirim kuponları</h4>
+            <button class="btn btn-primary" id="btnYeniKupon"><i class="fas fa-plus"></i> Yeni kupon</button>
+        </div>
+        <div class="card-body">
+            @if (!kuponlar.Any())
+            {
+                <div class="alert alert-light border mb-0">Henüz kupon yok. Örnek: YILBASI25 kodu ile %25 indirim.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="thead-light"><tr><th>Kod</th><th>İndirim</th><th>Geçerlilik</th><th>Kullanım</th><th>Durum</th><th class="text-right">İşlem</th></tr></thead>
+                        <tbody>
+                            @foreach (var k in kuponlar)
+                            {
+                                var suresiDoldu = k.BitisTarihi < simdi;
+                                var limitDoldu = k.KullanimLimiti.HasValue && k.KullanimSayisi >= k.KullanimLimiti.Value;
+                                <tr class="@(k.AktifMi && !suresiDoldu ? "" : "text-muted")">
+                                    <td><span class="kupon-kod">@k.Kod</span>@if (!string.IsNullOrEmpty(k.Aciklama)) { <div class="text-muted mt-1">@k.Aciklama</div> }</td>
+                                    <td><strong style="font-size:1.1rem">@IndirimServisi.DegerMetni(k.IndirimTipi, k.IndirimDegeri)</strong>@if (k.MinTutar.HasValue) { <div class="text-muted">En az @k.MinTutar.Value.ToString("N2", tr) ₺ bilette</div> }</td>
+                                    <td class="text-nowrap">@k.BaslangicTarihi.ToString("dd.MM.yyyy") - @k.BitisTarihi.ToString("dd.MM.yyyy")</td>
+                                    <td>@k.KullanimSayisi @(k.KullanimLimiti.HasValue ? "/ " + k.KullanimLimiti : "(sınırsız)")</td>
+                                    <td>
+                                        @if (!k.AktifMi) { <span class="badge badge-secondary">Pasif</span> }
+                                        else if (suresiDoldu) { <span class="badge badge-dark">Süresi doldu</span> }
+                                        else if (limitDoldu) { <span class="badge badge-warning">Limit doldu</span> }
+                                        else if (k.BaslangicTarihi > simdi) { <span class="badge badge-info">Başlamadı</span> }
+                                        else { <span class="badge badge-success">Geçerli</span> }
+                                    </td>
+                                    <td class="text-right text-nowrap">
+                                        <button class="btn btn-sm btn-outline-primary btnKuponDuzenle" data-id="@k.KuponID" data-kod="@k.Kod" data-aciklama="@k.Aciklama" data-t="@k.IndirimTipi"
+                                                data-d="@k.IndirimDegeri.ToString(inv)" data-min="@(k.MinTutar.HasValue ? k.MinTutar.Value.ToString(inv) : "")" data-bas="@k.BaslangicTarihi.ToString("yyyy-MM-dd")"
+                                                data-bit="@k.BitisTarihi.ToString("yyyy-MM-dd")" data-limit="@k.KullanimLimiti" data-ak="@(k.AktifMi ? "1" : "0")"><i class="fas fa-pen"></i> Düzenle</button>
+                                        <button class="btn btn-sm btn-outline-secondary btnKuponAktif" data-id="@k.KuponID" data-ak="@(k.AktifMi ? "0" : "1")">@(k.AktifMi ? "Pasif yap" : "Aktif yap")</button>
+                                        <button class="btn btn-sm btn-outline-danger btnKuponSil" data-id="@k.KuponID"><i class="fas fa-trash"></i> Sil</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- KUPON MODAL -->
+<div class="modal fade" id="kuponModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="kuponBaslik">Yeni kupon</h5><button type="button" class="close" data-dismiss="modal"><span>&times;</span></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="kId" />
+                <div class="form-row">
+                    <div class="form-group col-md-5"><label>Kupon kodu</label><input id="kKod" class="form-control text-uppercase" maxlength="30" placeholder="YILBASI25" /></div>
+                    <div class="form-group col-md-7"><label>Açıklama <span class="text-muted font-weight-normal">(isteğe bağlı)</span></label><input id="kAciklama" class="form-control" maxlength="200" placeholder="Yılbaşı kampanyası" /></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-md-4"><label>İndirim tipi</label><select id="kTip" class="form-control"><option value="1">Yüzde (%)</option><option value="2">Sabit tutar (₺)</option></select></div>
+                    <div class="form-group col-md-4"><label>İndirim değeri</label><input id="kDeger" type="number" min="0" step="0.01" class="form-control" /></div>
+                    <div class="form-group col-md-4"><label>En az bilet tutarı <span class="text-muted font-weight-normal">(ops.)</span></label><input id="kMin" type="number" min="0" step="0.01" class="form-control" /></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-md-4"><label>Başlangıç</label><input id="kBas" type="date" class="form-control" /></div>
+                    <div class="form-group col-md-4"><label>Bitiş</label><input id="kBit" type="date" class="form-control" /></div>
+                    <div class="form-group col-md-4"><label>Kullanım limiti <span class="text-muted font-weight-normal">(boş = sınırsız)</span></label><input id="kLimit" type="number" min="1" class="form-control" /></div>
+                </div>
+                <div class="custom-control custom-switch"><input type="checkbox" class="custom-control-input" id="kAktif" checked /><label class="custom-control-label" for="kAktif">Aktif</label></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" data-dismiss="modal">Vazgeç</button><button class="btn btn-primary" id="btnKuponKaydet"><i class="fas fa-save"></i> Kaydet</button></div>
+        </div>
+    </div>
+</div>
+
+<!-- KURAL MODAL -->
+<div class="modal fade" id="kuralModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="kuralBaslik">Sadık yolcu kuralı</h5><button type="button" class="close" data-dismiss="modal"><span>&times;</span></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="rId" />
+                <div class="form-group"><label>Kural adı</label><input id="rAd" class="form-control" maxlength="100" placeholder="Sadık yolcu indirimi" /></div>
+                <div class="form-row">
+                    <div class="form-group col-6"><label>En az yolculuk</label><input id="rSefer" type="number" min="1" class="form-control" value="4" /></div>
+                    <div class="form-group col-6"><label>Son kaç gün içinde</label><input id="rGun" type="number" min="1" class="form-control" value="90" /></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-6"><label>İndirim tipi</label><select id="rTip" class="form-control"><option value="1">Yüzde (%)</option><option value="2">Sabit tutar (₺)</option></select></div>
+                    <div class="form-group col-6"><label>İndirim değeri</label><input id="rDeger" type="number" min="0" step="0.01" class="form-control" value="10" /></div>
+                </div>
+                <div class="custom-control custom-switch"><input type="checkbox" class="custom-control-input" id="rAktif" checked /><label class="custom-control-label" for="rAktif">Aktif</label></div>
+                <div class="alert alert-light border mt-3 mb-0" id="rOzet"></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" data-dismiss="modal">Vazgeç</button><button class="btn btn-primary" id="btnKuralKaydet"><i class="fas fa-save"></i> Kaydet</button></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+<script>
+    var FIRMA = @firmaId;
+    function sonuc(res) { bildir(res.success, res.message).then(function () { if (res.success) location.reload(); }); }
+    function iso(d) { var z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+
+    $('#btnYeniKupon').click(function () {
+        $('#kuponBaslik').text('Yeni kupon');
+        $('#kId,#kKod,#kAciklama,#kDeger,#kMin,#kLimit').val('');
+        $('#kTip').val('1');
+        var b = new Date(), s = new Date(); s.setMonth(s.getMonth() + 1);
+        $('#kBas').val(iso(b)); $('#kBit').val(iso(s)); $('#kAktif').prop('checked', true);
+        $('#kuponModal').modal('show');
+    });
+    $(document).on('click', '.btnKuponDuzenle', function () {
+        var b = $(this);
+        $('#kuponBaslik').text('Kuponu düzenle');
+        $('#kId').val(b.data('id')); $('#kKod').val(b.data('kod')); $('#kAciklama').val(b.data('aciklama')); $('#kTip').val(String(b.data('t')));
+        $('#kDeger').val(b.data('d')); $('#kMin').val(b.data('min')); $('#kBas').val(b.data('bas')); $('#kBit').val(b.data('bit')); $('#kLimit').val(b.data('limit'));
+        $('#kAktif').prop('checked', b.data('ak') == 1);
+        $('#kuponModal').modal('show');
+    });
+    $('#btnKuponKaydet').click(function () {
+        $.post('/Indirim/KuponKaydet', {
+            KuponID: $('#kId').val() || null, FirmaID: FIRMA, Kod: $('#kKod').val(), Aciklama: $('#kAciklama').val(), IndirimTipi: $('#kTip').val(),
+            IndirimDegeri: $('#kDeger').val(), MinTutar: $('#kMin').val(), BaslangicTarihi: $('#kBas').val(), BitisTarihi: $('#kBit').val(),
+            KullanimLimiti: $('#kLimit').val() || null, AktifMi: $('#kAktif').is(':checked')
+        }).done(sonuc);
+    });
+    $(document).on('click', '.btnKuponAktif', function () { $.post('/Indirim/KuponAktiflik', { KuponID: $(this).data('id'), AktifMi: $(this).data('ak') == 1, FirmaID: FIRMA }).done(sonuc); });
+    $(document).on('click', '.btnKuponSil', function () {
+        var id = $(this).data('id');
+        onayla('Kupon silinecek. Kullanılmış kupon silinemez, pasif yapılabilir.', 'Sil').then(function (ok) { if (ok) $.post('/Indirim/KuponSil', { KuponID: id, FirmaID: FIRMA }).done(sonuc); });
+    });
+
+    function kuralOzet() {
+        var t = $('#rTip').val() == '1' ? '%' + ($('#rDeger').val() || 0) : ($('#rDeger').val() || 0) + ' ₺';
+        $('#rOzet').html('Son <strong>' + ($('#rGun').val() || 0) + ' gün</strong> içinde en az <strong>' + ($('#rSefer').val() || 0) + ' yolculuk</strong> yapan yolcuya her yeni bilette <strong>' + t + '</strong> indirim.');
+    }
+    $('#kuralModal').on('input change', 'input,select', kuralOzet);
+    $('#btnYeniKural').click(function () {
+        $('#kuralBaslik').text('Yeni sadık yolcu kuralı');
+        $('#rId').val(''); $('#rAd').val('Sadık yolcu indirimi'); $('#rSefer').val(4); $('#rGun').val(90); $('#rTip').val('1'); $('#rDeger').val(10); $('#rAktif').prop('checked', true);
+        kuralOzet(); $('#kuralModal').modal('show');
+    });
+    $(document).on('click', '.btnKuralDuzenle', function () {
+        var b = $(this);
+        $('#kuralBaslik').text('Kuralı düzenle');
+        $('#rId').val(b.data('id')); $('#rAd').val(b.data('ad')); $('#rSefer').val(b.data('g')); $('#rGun').val(b.data('gun')); $('#rTip').val(String(b.data('t')));
+        $('#rDeger').val(b.data('d')); $('#rAktif').prop('checked', b.data('ak') == 1);
+        kuralOzet(); $('#kuralModal').modal('show');
+    });
+    $('#btnKuralKaydet').click(function () {
+        $.post('/Indirim/KuralKaydet', {
+            KuralID: $('#rId').val() || null, FirmaID: FIRMA, Ad: $('#rAd').val(), GerekenSefer: $('#rSefer').val(), GunSayisi: $('#rGun').val(),
+            IndirimTipi: $('#rTip').val(), IndirimDegeri: $('#rDeger').val(), AktifMi: $('#rAktif').is(':checked')
+        }).done(sonuc);
+    });
+    $(document).on('click', '.btnKuralSil', function () {
+        var id = $(this).data('id');
+        onayla('Kural silinecek.', 'Sil').then(function (ok) { if (ok) $.post('/Indirim/KuralSil', { KuralID: id, FirmaID: FIRMA }).done(sonuc); });
+    });
+</script>
+}

@@ -1,758 +1,323 @@
-﻿@using BuSefer.Models
+﻿@*
+    GÜZERGAH YÖNETİMİ: şehir sırasıyla güzergah oluşturma (komşu il önerileri, harita), rota fiyatı hesaplama,
+    şablondan kopyalama, aktif/pasif yapma ve silme.
+*@
+@using BuSefer.Controllers
 @{
-    ViewBag.Title = "Index";
+    ViewBag.Title = "Güzergah Yönetimi";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var firmaninkiler = ViewBag.FirmaGuzergahlari as List<GuzergahSatir> ?? new List<GuzergahSatir>();
+    var sablonlar = ViewBag.Sablonlar as List<GuzergahSatir> ?? new List<GuzergahSatir>();
+    var adminMi = ViewBag.AdminMi == true;
+    var sehirler = ViewBag.SehirList as List<SelectListItem> ?? new List<SelectListItem>();
 }
-@model List<GuzergahListItemViewModel>
 
-<style>
-    /* Güzergah (kalkış/varış) dropdown görünümü */
-    .guzergah-select {
-        height: 48px;
-        padding: 10px 14px;
-        font-size: 1rem;
-        border-radius: 10px;
-    }
-
-    .guzergah-arrow-badge {
-        display: inline-block;
-        min-width: 42px;
-        text-align: center;
-        font-size: 1.1rem;
-        line-height: 1;
-        padding: 10px 0;
-        border-radius: 12px;
-    }
-</style>
+@section Styles{
+    <style>
+        .durak-chip { display: inline-block; background: #eef4ff; border: 1px solid #c9dbfb; border-radius: 1rem; padding: .25rem .75rem; margin: .2rem .1rem; font-size: .95rem; }
+        .durak-ok { color: #8a94a3; margin: 0 .15rem; }
+        .guz-ad { font-size: 1.05rem; font-weight: 600; }
+        .guz-no { display: inline-block; min-width: 2rem; padding: .1rem .45rem; margin-right: .5rem; border-radius: 6px; background: #1f2a44; color: #fff; font-weight: 700; text-align: center; font-size: .95rem; }
+        .guz-duraklar { color: #4b5563; margin-top: .35rem; line-height: 1.6; }
+        .islem-grup .btn { margin: .15rem .1rem; }
+        .fiyat-buyuk { font-size: 1.15rem; font-weight: 700; }
+        .akis-not { background: #f0f6ff; border: 1px solid #c9dbfb; border-radius: .75rem; padding: 1rem 1.25rem; }
+        #sehirIzgara { max-height: 260px; overflow-y: auto; padding: .25rem; border: 1px solid #e3e7ed; border-radius: .6rem; background: #fff; }
+        #sehirIzgara .sehir-btn { margin: .2rem; font-size: 1rem; padding: .35rem .8rem; }
+        #sehirIzgara .sehir-btn:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
+        #durakListe { min-height: 3rem; padding: .75rem; border: 1px dashed #cfd6df; border-radius: .6rem; background: #fafbfc; }
+        #canliFiyat td, #canliFiyat th { padding: .5rem .75rem; }
+    </style>
+}
 
 <div class="container-fluid">
-    <!-- Header Section -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h2 class="mb-1"><i class="fas fa-route text-primary me-2"></i>Güzergah Yönetimi</h2>
-                    <p class="text-muted mb-0">Güzergah filonuzu yönetin ve takip edin</p>
-                </div>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#guzergahModal">
-                    <i class="fas fa-plus me-2"></i>Yeni Güzergah Ekle
-                </button>
-            </div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <h3 class="mb-2">Güzergah Yönetimi</h3>
+        <button type="button" class="btn btn-primary btn-lg mb-2" id="btnYeni"><i class="fas fa-plus"></i> Yeni güzergah</button>
+    </div>
+
+    <div class="akis-not mb-4">
+        <strong>Sıra:</strong> önce <a href="/Sehir/Index">Şehirler ve Fiyatlar</a> sayfasında komşu iller arasındaki fiyatları girin, sonra burada güzergahı il il kurun.
+        Güzergahın toplam fiyatı bu fiyatlardan otomatik hesaplanır. Kaydedilen güzergahın dönüş yönü de otomatik oluşur.
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header"><h4 class="mb-0">@(adminMi ? "Firma güzergahları" : "Firmamın güzergahları") <span class="badge badge-light">@firmaninkiler.Count</span></h4></div>
+        <div class="card-body">
+            @if (!firmaninkiler.Any())
+            {
+                <div class="alert alert-info mb-0">Henüz güzergah yok. <strong>Yeni güzergah</strong> ile oluşturun veya aşağıdaki ortak şablonlardan kopyalayın.</div>
+            }
+            else
+            {
+                @Tablo(firmaninkiler, adminMi, false, false)
+            }
         </div>
     </div>
 
-    <!-- Summary Cards -->
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body py-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-muted mb-1">Aktif Güzergah</h6>
-                            <h4 class="mb-0 fw-bold">@ViewBag.AktifGuzergahSayisi</h4>
-                        </div>
-                        <div class="bg-success bg-opacity-10 p-2 rounded">
-                            <i class="fas fa-route text-success"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h4 class="mb-0">Ortak şablonlar <span class="badge badge-light">@sablonlar.Count</span></h4>
+            <button class="btn btn-outline-secondary btn-sm" type="button" data-toggle="collapse" data-target="#sablonAlan"><i class="fas fa-chevron-down"></i> Göster / gizle</button>
         </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body py-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-muted mb-1">Pasif Güzergah</h6>
-                            <h4 class="mb-0 fw-bold">@ViewBag.PasifGuzergahSayisi</h4>
-                        </div>
-                        <div class="bg-danger bg-opacity-10 p-2 rounded">
-                            <i class="fas fa-times-circle text-danger"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body py-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-muted mb-1">Toplam Durak</h6>
-                            <h4 class="mb-0 fw-bold">@ViewBag.ToplamDurakSayisi</h4>
-                        </div>
-                        <div class="bg-info bg-opacity-10 p-2 rounded">
-                            <i class="fas fa-map-marker-alt text-info"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Türkiye Haritası -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0">
-                    <h5 class="mb-0"><i class="fas fa-map me-2"></i>Türkiye Haritası - Güzergah Durumu</h5>
-                </div>
-                <div class="card-body text-center">
-                    <div class="d-flex justify-content-center">
-                        <div style="width: 300px; height: 300px; background: linear-gradient(135deg, #e3f2fd, #bbdefb); border-radius: 10px; display: flex; align-items: center; justify-content: center; border: 2px solid #2196f3;">
-                            <div class="text-center">
-                                <i class="fas fa-map-marked-alt" style="font-size: 4rem; color: #1976d2;"></i>
-                                <h5 class="mt-3 text-primary">Türkiye Haritası</h5>
-                                <p class="text-muted mb-0"> @ViewBag.AktifGuzergahSayisi / @ViewBag.PasifGuzergahSayisi</p>
-                                <div class="mt-2">
-                                    <span class="badge bg-success me-2">Aktif Güzergah</span>
-                                    <span class="badge bg-danger">Pasif Güzergah</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Güzergah Listesi -->
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white border-0">
-            <div class="d-flex justify-content-between align-items-center">
-                <h5 class="mb-0"><i class="fas fa-list me-2"></i>Güzergah Listesi</h5>
-            </div>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th class="border-0">Güzergah</th>
-                            <th class="border-0">Mesafe</th>
-                            <th class="border-0">Süre</th>
-                            <th class="border-0">Durak Sayısı</th>
-                            <th class="border-0">Fiyat Aralığı</th>
-                            <th class="border-0">Günlük Sefer</th>
-                            
-                            <th class="border-0">Durum</th>
-                            <th class="border-0 text-end">İşlemler</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in Model)
-                        {
-                            <tr id="guzergah-@item.GuzergahID"
-                                data-guzergah="@item.GuzergahAdi"
-                                data-duraksayisi="@item.DurakSayisi"
-                                data-mesafekm="@item.MesafeKm"
-                                data-suresaat="@item.SureSaat"
-                                data-aktifmi="@item.AktifMi.ToString().ToLower()">
-
-
-                                <td><strong>@item.GuzergahAdi</strong></td>
-                                <td>@item.MesafeKm km</td>
-                                <td>@item.SureSaat.ToString("0.##") saat</td>
-                                <td>@item.DurakSayisi</td>
-                                <td>₺@item.MinFiyat.ToString("0.##") - ₺@item.MaxFiyat.ToString("0.##")</td>
-                                <td>12 sefer</td>
-                                
-                                <td>
-                                    @if (item.AktifMi)
-                                    {
-                                        <button class="btn btn-sm btn-success btnGuzergahAktiflik" data-id="@item.GuzergahID" data-aktif="false">Aktif</button>
-                                    }
-                                    else
-                                    {
-                                        <button class="btn btn-sm btn-danger btnGuzergahAktiflik" data-id="@item.GuzergahID" data-aktif="true">Pasif</button>
-                                    }
-                                </td>
-                                <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-primary me-1" onclick="duzenleGuzergah(@item.GuzergahID)">
-                                        <i class="fas fa-edit me-1"></i>Düzenle
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-info" onclick="detayGoster(@item.GuzergahID)">
-                                        <i class="fas fa-map me-1"></i>Harita Şehir
-                                    </button>
-                                </td>
-                            </tr>
-                        }
-
-                    </tbody>
-                </table>
+        <div id="sablonAlan" class="collapse @(adminMi ? "show" : "")">
+            <div class="card-body">
+                <p class="text-muted">Tüm firmalara açık hazır güzergahlar. <strong>Firmama kopyala</strong> ile kendi listenize alın. Kırmızı uyarılı olanlarda komşu olmayan geçiş var, kopyaladıktan sonra düzeltin.</p>
+                @Tablo(sablonlar, false, true, !adminMi)
             </div>
         </div>
     </div>
 </div>
 
-<!-- Güzergah Ekleme/Düzenleme Modal -->
-<div class="modal fade" id="guzergahModal" tabindex="-1">
+@helper Tablo(List<BuSefer.Controllers.GuzergahSatir> liste, bool firmaSutunu, bool sablon, bool kopyalanabilir)
+{
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead class="thead-light">
+                <tr>
+                    @if (firmaSutunu) { <th>Firma</th> }
+                    <th>No · Güzergah ve duraklar</th><th>Süre</th><th>Mesafe</th><th>Toplam fiyat</th><th>Aktif sefer</th><th>Durum</th><th class="text-right">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var g in liste)
+                {
+                    <tr class="@(g.AktifMi ? "" : "text-muted")">
+                        @if (firmaSutunu) { <td>@g.FirmaAdi</td> }
+                        <td style="min-width:320px">
+                            <div class="guz-ad">@if (g.GuzergahNo.HasValue) { <span class="guz-no" title="Güzergah numarası (gidiş tek, dönüşü bir sonraki çift numara)">@g.GuzergahNo</span> }@g.GuzergahAdi</div>
+                            <div class="guz-duraklar">@g.Duraklar</div>
+                            @if (!string.IsNullOrEmpty(g.KomsulukHatasi))
+                            {
+                                <div class="text-danger mt-1"><i class="fas fa-exclamation-triangle"></i> Komşu olmayan geçiş: @g.KomsulukHatasi</div>
+                            }
+                        </td>
+                        <td class="text-nowrap">@(g.SureSaat > 0 ? g.SureSaat.ToString("0.##") + " saat" : "—")</td>
+                        <td class="text-nowrap">@(g.MesafeKm > 0 ? g.MesafeKm.ToString() + " km" : "—")</td>
+                        <td class="text-nowrap">
+                            @if (g.ToplamFiyat.HasValue)
+                            {
+                                <span class="fiyat-buyuk">@g.ToplamFiyat.Value.ToString("N2") ₺</span>
+                            }
+                            else
+                            {
+                                <span class="text-danger"><i class="fas fa-exclamation-circle"></i> Fiyat eksik</span>
+                            }
+                        </td>
+                        <td>@g.AktifSeferSayisi</td>
+                        <td>@if (g.AktifMi) { <span class="badge badge-success">Aktif</span> } else { <span class="badge badge-secondary">Pasif</span> }</td>
+                        <td class="text-right islem-grup" style="min-width:230px">
+                            <button type="button" class="btn btn-sm btn-outline-info btnFiyat" data-ad="@g.GuzergahAdi" data-duraklar="@g.DurakIdleri" data-firma="@(g.FirmaID.HasValue ? "1" : "0")"><i class="fas fa-lira-sign"></i> Fiyat dökümü</button>
+                            @if (g.Duzenlenebilir)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-primary btnDuzenle"
+                                        data-id="@g.GuzergahID" data-ad="@g.GuzergahAdi" data-km="@g.MesafeKm" data-sure="@g.SureSaat.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-aktif="@(g.AktifMi ? "1" : "0")" data-duraklar="@g.DurakIdleri" data-adlar="@g.Duraklar"><i class="fas fa-pen"></i> Düzenle</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary btnAktiflik" data-id="@g.GuzergahID" data-aktif="@(g.AktifMi ? "0" : "1")">@(g.AktifMi ? "Pasif yap" : "Aktif yap")</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger btnSil" data-id="@g.GuzergahID"><i class="fas fa-trash"></i> Sil</button>
+                            }
+                            @if (sablon && kopyalanabilir)
+                            {
+                                <button type="button" class="btn btn-sm btn-primary btnKopyala" data-id="@g.GuzergahID"><i class="fas fa-copy"></i> Firmama kopyala</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<!-- GÜZERGAH OLUŞTUR / DÜZENLE -->
+<div class="modal fade" id="guzModal" tabindex="-1">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="modalTitle">
-                    <i class="fas fa-plus me-2"></i>Yeni Güzergah Ekle
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title" id="guzBaslik">Yeni güzergah</h5>
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
             </div>
             <div class="modal-body">
-                <form id="guzergahForm">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h6 class="text-primary mb-3"><i class="fas fa-route me-2"></i>Güzergah Bilgileri</h6>
-
-                            <div class="mb-3" id="guzergahPartsWrap">
-                                <label class="form-label">Güzergah</label>
-                                <div class="row g-2 align-items-center">
-                                    <div class="col-md-5">
-                                        <select class="form-select guzergah-select" id="guzergahBaslangicSehir">
-                                            <option value="">Kalkış seçin...</option>
-                                            @foreach (var s in (IEnumerable<SelectListItem>)ViewBag.SehirList)
-                                            {
-                                                <option value="@s.Value">@s.Text</option>
-                                            }
-                                        </select>
-                                    </div>
-                                    <div class="col-md-2 text-center">
-                                        <span class="badge bg-light text-dark border guzergah-arrow-badge">→</span>
-                                    </div>
-                                    <div class="col-md-5">
-                                        <select class="form-select guzergah-select" id="guzergahVarisSehir">
-                                            <option value="">Varış seçin...</option>
-                                            @foreach (var s in (IEnumerable<SelectListItem>)ViewBag.SehirList)
-                                            {
-                                                <option value="@s.Value">@s.Text</option>
-                                            }
-                                        </select>
-                                    </div>
-                                </div>
-                                <small class="text-muted">Güzergah adı otomatik oluşur.</small>
+                <input type="hidden" id="gId" />
+                <div class="row">
+                    <div class="col-lg-7">
+                        <label>1. Durakları sırayla ekleyin</label>
+                        <div id="durakListe" class="mb-3"></div>
+                        <div class="form-group">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong id="sehirBaslik">Başlangıç ilini tıklayın</strong>
+                                <input type="text" id="sehirAra" class="form-control" style="max-width:220px" placeholder="İl ara..." autocomplete="off" />
                             </div>
-
-                            <div class="mb-3" id="guzergahAdiWrap" style="display:none;">
-                                <label class="form-label">Güzergah Adı</label>
-                                <input type="text" class="form-control" id="guzergahAdi" readonly>
-                                <small class="text-muted">Not: Düzenleme sırasında güzergah adı değiştirilemez.</small>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label class="form-label">Mesafe (km)</label>
-                                <input type="number" class="form-control" id="mesafeKm" name="mesafe" placeholder="450" required>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label class="form-label">Süre (saat)</label>
-                                        <input type="text" class="form-control" id="sureSaat" name="sure" placeholder="Örn: 5,5 (veya 5.5)" required>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="mb-3 form-check">
-                                        <input type="checkbox" class="form-check-input" id="aktifMiGuzergah" checked>
-                                        <label class="form-check-label" for="aktifMiGuzergah">Aktif</label>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label class="form-label">Günlük Sefer Sayısı</label>
-                                        <input type="number" class="form-control" name="gunlukSefer" placeholder="12" required>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label class="form-label">Minimum Fiyat (₺)</label>
-                                        <input type="text" class="form-control" id="minFiyat" name="minFiyat" value="0" readonly>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label class="form-label">Maksimum Fiyat (₺)</label>
-                                        <input type="text" class="form-control" id="maxFiyat" name="maxFiyat" value="0" readonly>
-                                    </div>
-                                </div>
-                            </div>
+                            <div id="sehirIzgara"></div>
+                            <small class="form-text text-muted">İle tıklayınca durak olarak eklenir. Başlangıçtan sonra sadece son durağa komşu iller gösterilir.</small>
+                        </div>
+                        <div class="mb-4">
+                            <button type="button" class="btn btn-outline-secondary" id="btnSonGeriAl"><i class="fas fa-undo"></i> Son durağı çıkar</button>
+                            <button type="button" class="btn btn-outline-danger ml-2" id="btnTemizle"><i class="fas fa-times"></i> Baştan başla</button>
                         </div>
 
-                        <div class="col-md-6">
-                            <h6 class="text-success mb-3"><i class="fas fa-map-marker-alt me-2"></i>Durak Ekleme</h6>
-
-                            <div class="mb-3">
-                                <label class="form-label">Şehir Seçin</label>
-                                <div class="input-group">
-                                    <select class="form-select" id="sehirSelect">
-                                        <option value="">Şehir seçin...</option>
-                                        @foreach (var s in (IEnumerable<SelectListItem>)ViewBag.SehirList)
-                                        {
-                                            <option value="@s.Value">@s.Text</option>
-                                        }
-                                    </select>
-                                    <button type="button" class="btn btn-success" onclick="durakEkle()">
-                                        <i class="fas fa-plus me-1"></i>Durak Ekle
-                                    </button>
-                                </div>
+                        <label>2. Güzergah bilgileri</label>
+                        <div class="form-row">
+                            <div class="form-group col-md-12">
+                                <input id="gAd" class="form-control" maxlength="120" placeholder="Güzergah adı (boş bırakırsanız İlk il - Son il)" />
                             </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Güzergah Durakları</label>
-                                <div id="durakListesi" class="border rounded p-3" style="min-height: 200px; max-height: 300px; overflow-y: auto;">
-                                    <p class="text-muted text-center mb-0">Henüz durak eklenmedi</p>
-                                </div>
+                            <div class="form-group col-md-4">
+                                <label class="font-weight-normal">Süre (saat)</label>
+                                <input id="gSure" type="number" step="0.25" min="0.25" class="form-control" />
                             </div>
-
-                            <div class="alert alert-info">
-                                <i class="fas fa-info-circle me-2"></i>
-                                <strong>Bilgi:</strong> İlk eklenen şehir başlangıç, son eklenen şehir bitiş noktası olacaktır.
+                            <div class="form-group col-md-4">
+                                <label class="font-weight-normal">Mesafe (km)</label>
+                                <input id="gKm" type="number" min="0" class="form-control" />
+                            </div>
+                            <div class="form-group col-md-4">
+                                <label class="font-weight-normal">Durum</label>
+                                <select id="gAktif" class="form-control"><option value="true">Aktif</option><option value="false">Pasif</option></select>
                             </div>
                         </div>
                     </div>
-                </form>
+                    <div class="col-lg-5">
+                        <label>Fiyat (şehirler arası fiyatlardan)</label>
+                        <div id="canliFiyat" class="border rounded p-3 bg-light">
+                            <span class="text-muted">İki il ekleyince fiyatlar burada görünür.</span>
+                        </div>
+                    </div>
+                </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
-                <button type="button" class="btn btn-primary" onclick="kaydetGuzergah()">Kaydet</button>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-primary" id="btnGuzKaydet"><i class="fas fa-save"></i> Kaydet</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Detay Modal -->
-<!--
-<div class="modal fade" id="detayModal" tabindex="-1">
+<!-- FİYAT DÖKÜMÜ -->
+<div class="modal fade" id="fiyatModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">
-                    <i class="fas fa-map me-2"></i>Güzergah Detayları
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title" id="fiyatBaslik">Fiyat dökümü</h5>
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
             </div>
             <div class="modal-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <h6 class="text-primary mb-3">Güzergah Bilgileri</h6>
-                        <table class="table table-borderless">
-                            <tr>
-                                <td><strong>Güzergah:</strong></td>
-                                <td id="detayGuzergah">İstanbul - Ankara</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Mesafe:</strong></td>
-                                <td id="detayMesafe">450 km</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Süre:</strong></td>
-                                <td id="detaySure">5s 30dk</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Durak Sayısı:</strong></td>
-                                <td id="detayDurakSayisi">8 durak</td>
-                            </tr>
-                        </table>
-                    </div>
-                    <div class="col-md-6">
-                        <h6 class="text-success mb-3">Durak Listesi</h6>
-                        <div id="detayDurakListesi">
-                            <ol class="list-group list-group-numbered">
-                                <li class="list-group-item">İstanbul</li>
-                                <li class="list-group-item">Kocaeli</li>
-                                <li class="list-group-item">Sakarya</li>
-                                <li class="list-group-item">Düzce</li>
-                                <li class="list-group-item">Bolu</li>
-                                <li class="list-group-item">Ankara</li>
-                            </ol>
-                        </div>
-                    </div>
-                </div>
+                <div id="fiyatIcerik"></div>
             </div>
-        </div>
-    </div>
-</div>
-    -->
-
-
-<div class="modal fade" id="detayModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">
-                    <i class="fas fa-map me-2"></i>Durak Listesi
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <!-- Üst Bilgi: Güzergah ve Durak Sayısı -->
-                <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
-                    <h5 class="mb-0 text-primary">
-                        <i class="fas fa-route me-2"></i>
-                        <span id="detayGuzergah">Güzergah Adı</span>
-                    </h5>
-                    <span class="badge bg-secondary" id="detayDurakSayisi">0 durak</span>
-                </div>
-
-                <!-- Dinamik Durak Listesi -->
-                <div id="detayDurakListesi">
-                    <!-- AJAX ile şehirler buraya gelecek -->
-                </div>
+            <div class="modal-footer">
+                <a href="/Sehir/Index" class="btn btn-outline-primary"><i class="fas fa-city"></i> Şehirler arası fiyatları düzenle</a>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Kapat</button>
             </div>
         </div>
     </div>
 </div>
 
-
+@section Scripts{
 <script>
-   
-   
-    function detayGoster(guzergahId) {
-        let row = $(`#guzergah-${guzergahId}`);
-        $('#detayGuzergah').text(row.data("guzergah"));
-        $('#detayDurakSayisi').text(row.data("duraksayisi") + " durak");
-        $.ajax({
-            url: '/Guzergah/GuzergahSehirSirasi',
-            type: 'POST',
-            data: { guzergahId: guzergahId },
-            success: function (res) {
-                if (res.basarili) {
-                    let html = '<ol class="list-group list-group-numbered">';
-                    res.sehirler.forEach(function (item) {
-                        html += `<li class="list-group-item">${item.Sehir}</li>`;
-                    });
-                    html += '</ol>';
+    var duraklar = []; // [{id, ad}]
+    function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+    function sonuc(res) {
+        bildir(res.success ? true : false, res.message).then(function () { if (res.success) location.reload(); });
+    }
 
-                    $('#detayDurakListesi').html(html);
-                    $('#detayModal').modal('show');
-                } else {
-                    alert("Veri alınamadı.");
-                }
-            },
-            error: function () {
-                alert("Hata oluştu.");
-            }
+    function duraklariCiz() {
+        fiyatTablosu(duraklar.map(function (d) { return d.id; }), $('#canliFiyat'));
+        $('#durakListe').html(duraklar.length
+            ? duraklar.map(function (d, i) { return (i ? '<span class="durak-ok">→</span>' : '') + '<span class="durak-chip">' + (i + 1) + '. ' + esc(d.ad) + '</span>'; }).join('')
+            : '<span class="text-muted">Henüz durak yok. Aşağıdan başlangıç iline tıklayın.</span>');
+        $('#sehirAra').val('');
+        if (!duraklar.length) {
+            $('#sehirBaslik').text('Başlangıç ilini tıklayın');
+            sehirleriCiz(TUM_SEHIRLER);
+            return;
+        }
+        var son = duraklar[duraklar.length - 1];
+        $('#sehirBaslik').text(son.ad + ' sonrası: komşu ile tıklayın');
+        $('#sehirIzgara').html('<span class="text-muted p-2 d-inline-block">Yükleniyor...</span>');
+        $.get('/Guzergah/KomsuSehirler', { sehirId: son.id }).done(function (res) {
+            var ekli = duraklar.map(function (d) { return d.id; });
+            sehirleriCiz((res.data || []).filter(function (s) { return ekli.indexOf(s.SehirID) === -1; }).map(function (s) { return { id: s.SehirID, ad: s.Sehir }; }));
         });
     }
 
-
-
-
-
-
-
-
-</script>
-
-@section Scripts {
-<script>
-    // Bootstrap uyumsuzluğu düzeltmesi:
-    // Layout'ta Bootstrap 4.6 + jQuery var; bu view'da Bootstrap 5 data-bs-* attribute'leri kullanılıyor.
-    // UI'ya dokunmadan modal ve event bağlamalarını JS ile fail-safe yapıyoruz.
-
-    // Sayfa state
-    var guzergahState = {
-        mode: 'create', // 'create' | 'edit'
-        guzergahId: null,
-        duraklar: [], // { id: number, name: string }[]
-        originalDuraklar: []
-    };
-
-    function showModal(modalSelector) {
-        if (window.jQuery && jQuery.fn && jQuery.fn.modal) {
-            jQuery(modalSelector).modal('show');
-        }
+    var TUM_SEHIRLER = @Html.Raw(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(sehirler.Select(s => new { id = int.Parse(s.Value), ad = s.Text })));
+    var gosterilen = [];
+    function sehirleriCiz(liste) {
+        gosterilen = liste;
+        var q = ($('#sehirAra').val() || '').toLocaleLowerCase('tr-TR');
+        var f = liste.filter(function (s) { return !q || s.ad.toLocaleLowerCase('tr-TR').indexOf(q) !== -1; });
+        $('#sehirIzgara').html(f.length
+            ? f.map(function (s) { return '<button type="button" class="btn btn-outline-primary sehir-btn" data-id="' + s.id + '">' + esc(s.ad) + '</button>'; }).join('')
+            : '<span class="text-muted p-2 d-inline-block">' + (liste.length ? 'Eşleşen il yok.' : 'Eklenebilecek komşu il kalmadı.') + '</span>');
     }
+    $('#sehirAra').on('input', function () { sehirleriCiz(gosterilen); });
+    $(document).on('click', '#sehirIzgara .sehir-btn', function () {
+        duraklar.push({ id: parseInt($(this).data('id')), ad: $(this).text() });
+        duraklariCiz();
+    });
+    $('#btnSonGeriAl').click(function () { duraklar.pop(); duraklariCiz(); });
+    $('#btnTemizle').click(function () { duraklar = []; duraklariCiz(); });
 
-    function hideModal(modalSelector) {
-        if (window.jQuery && jQuery.fn && jQuery.fn.modal) {
-            jQuery(modalSelector).modal('hide');
-        }
-    }
-
-    function renderDurakListesi() {
-        var $list = $('#durakListesi');
-        if (!$list.length) return;
-
-        if (!guzergahState.duraklar || guzergahState.duraklar.length === 0) {
-            $list.html('<p class="text-muted text-center mb-0">Henüz durak eklenmedi</p>');
-            return;
-        }
-
-        var html = '<div class="list-group">';
-        guzergahState.duraklar.forEach(function (sehir) {
-            html += '<div class="list-group-item d-flex justify-content-between align-items-center">'
-                + '<span>' + sehir.name + '</span>'
-                + '<button type="button" class="btn btn-sm btn-outline-danger durak-remove" data-sehir-id="' + sehir.id + '">-</button>'
-                + '</div>';
-        });
-        html += '</div>';
-        $list.html(html);
-        updateFiyatOzet();
-    }
-
-    function updateFiyatOzet() {
-        try {
-            var cityIds = (guzergahState.duraklar || []).map(function (x) { return x.id; });
-            if (!cityIds || cityIds.length < 2) {
-                $('#minFiyat').val('0');
-                $('#maxFiyat').val('0');
-                return;
-            }
-
-            $.ajax({
-                url: '/Guzergah/FiyatOzetHesapla',
-                type: 'POST',
-                traditional: true,
-                data: { sehirIdSirasi: cityIds },
-                success: function (res) {
-                    if (res && res.success) {
-                        $('#minFiyat').val((res.minFiyat != null) ? res.minFiyat : 0);
-                        $('#maxFiyat').val((res.maxFiyat != null) ? res.maxFiyat : 0);
-                    } else {
-                        $('#minFiyat').val('0');
-                        $('#maxFiyat').val('0');
-                    }
-                },
-                error: function () {
-                    $('#minFiyat').val('0');
-                    $('#maxFiyat').val('0');
-                }
-            });
-        } catch (e) {
-            $('#minFiyat').val('0');
-            $('#maxFiyat').val('0');
-        }
-    }
-
-    function openCreateModal() {
-        guzergahState.mode = 'create';
-        guzergahState.guzergahId = null;
-        guzergahState.duraklar = [];
-        guzergahState.originalDuraklar = [];
-
-        $('#modalTitle').html('<i class="fas fa-plus me-2"></i>Yeni Güzergah Ekle');
-        $('#guzergahPartsWrap').show();
-        $('#guzergahAdiWrap').hide();
-        $('#guzergahBaslangicSehir').val('');
-        $('#guzergahVarisSehir').val('');
-        $('#mesafeKm').val('');
-        $('#sureSaat').val('');
-        $('#aktifMiGuzergah').prop('checked', true);
-        $('#minFiyat').val('0');
-        $('#maxFiyat').val('0');
-        $('#sehirSelect').val('');
-        renderDurakListesi();
-        showModal('#guzergahModal');
-    }
-
-    // HTML’de onclick="duzenleGuzergah(1)" hardcoded olduğu için parametreyi kullanmıyoruz.
-    // Inline handler üzerinden window.event ile butonun ait olduğu satırı bulup gerçek ID’yi çıkarıyoruz.
-    window.duzenleGuzergah = function (_) {
-        try {
-            var e = window.event;
-            var btn = e && e.target ? e.target.closest('button') : null;
-            var tr = btn ? btn.closest('tr[id^="guzergah-"]') : null;
-            if (!tr) {
-                alert('Düzenleme için güzergah satırı bulunamadı.');
-                return;
-            }
-
-            var idText = (tr.id || '').replace('guzergah-', '');
-            var guzergahId = parseInt(idText, 10);
-            if (!guzergahId) {
-                alert('Güzergah ID okunamadı.');
-                return;
-            }
-
-            guzergahState.mode = 'edit';
-            guzergahState.guzergahId = guzergahId;
-            guzergahState.duraklar = [];
-            guzergahState.originalDuraklar = [];
-
-            $('#modalTitle').html('<i class="fas fa-edit me-2"></i>Güzergah Düzenle');
-            $('#guzergahPartsWrap').hide();
-            $('#guzergahAdiWrap').show();
-            $('#guzergahAdi').val($(tr).data('guzergah') || '');
-            $('#mesafeKm').val($(tr).data('mesafekm') || 0);
-            $('#sureSaat').val($(tr).data('suresaat') || 0);
-            $('#aktifMiGuzergah').prop('checked', ($(tr).data('aktifmi') + '') === 'true');
-            $('#minFiyat').val('0');
-            $('#maxFiyat').val('0');
-            $('#sehirSelect').val('');
-            renderDurakListesi();
-
-            $.ajax({
-                url: '/Guzergah/GuzergahSehirSirasi',
-                type: 'POST',
-                data: { guzergahId: guzergahId },
-                success: function (res) {
-                    if (res && res.basarili && Array.isArray(res.sehirler)) {
-                        guzergahState.duraklar = res.sehirler.map(function (x) { return { id: x.SehirID, name: x.Sehir }; });
-                        guzergahState.originalDuraklar = guzergahState.duraklar.slice();
-                        renderDurakListesi();
-                        updateFiyatOzet();
-                    }
-                    showModal('#guzergahModal');
-                },
-                error: function () {
-                    alert('Şehirler alınamadı.');
-                    showModal('#guzergahModal');
-                }
-            });
-        } catch (err) {
-            alert('Düzenlemede hata: ' + err.message);
-        }
-    };
-
-    window.durakEkle = function () {
-        var id = parseInt($('#sehirSelect').val(), 10);
-        if (!id) return;
-        var name = $('#sehirSelect option:selected').text();
-
-        if (guzergahState.duraklar.some(function (x) { return x.id === id; })) {
-            alert('Bu şehir zaten eklendi.');
-            return;
-        }
-
-        guzergahState.duraklar.push({ id: id, name: name });
-        renderDurakListesi();
-    };
-
-    // Dinamik eklenen elementlerde delegation ile kaldırma
-    $(document).on('click', '.durak-remove', function () {
-        var sehirId = parseInt($(this).data('sehir-id'), 10);
-        guzergahState.duraklar = guzergahState.duraklar.filter(function (x) { return x.id !== sehirId; });
-        renderDurakListesi();
+    $('#btnYeni').click(function () {
+        $('#guzBaslik').text('Yeni güzergah');
+        $('#gId').val(''); $('#gAd').val(''); $('#gSure').val(''); $('#gKm').val(''); $('#gAktif').val('true');
+        duraklar = []; duraklariCiz();
+        $('#guzModal').modal('show');
     });
 
-    window.kaydetGuzergah = function () {
-        var cityIds = (guzergahState.duraklar || []).map(function (x) { return x.id; });
-        if (cityIds.length < 2) {
-            alert('En az 2 şehir seçmelisiniz.');
-            return;
-        }
-        var mesafeKm = parseInt($('#mesafeKm').val(), 10) || 0;
-        var sureSaat = parseFloat($('#sureSaat').val()) || 0;
-        var aktifMi = $('#aktifMiGuzergah').is(':checked');
+    $(document).on('click', '.btnDuzenle', function () {
+        var b = $(this);
+        $('#guzBaslik').text('Güzergahı düzenle');
+        $('#gId').val(b.data('id')); $('#gAd').val(b.data('ad')); $('#gSure').val(b.data('sure')); $('#gKm').val(b.data('km'));
+        $('#gAktif').val(b.data('aktif') == 1 ? 'true' : 'false');
+        var ids = String(b.data('duraklar') || '').split(',').filter(Boolean), adlar = String(b.data('adlar') || '').split(' → ');
+        duraklar = ids.map(function (id, i) { return { id: parseInt(id), ad: adlar[i] }; });
+        duraklariCiz();
+        $('#guzModal').modal('show');
+    });
 
-        if (guzergahState.mode === 'create') {
-            var basId = parseInt($('#guzergahBaslangicSehir').val(), 10) || 0;
-            var varisId = parseInt($('#guzergahVarisSehir').val(), 10) || 0;
-            if (!basId || !varisId) {
-                alert('Kalkış ve varış şehirlerini seçmelisiniz.');
-                return;
-            }
-            if (basId === varisId) {
-                alert('Kalkış ve varış aynı şehir olamaz.');
-                return;
-            }
-            var basText = $('#guzergahBaslangicSehir option:selected').text();
-            var varisText = $('#guzergahVarisSehir option:selected').text();
-            var guzergahAdi = (basText || '').trim() + ' → ' + (varisText || '').trim();
-
-            $.ajax({
-                url: '/Guzergah/GuzergahOlustur',
-                type: 'POST',
-                traditional: true,
-                data: { guzergahAdi: guzergahAdi, sehirIdSirasi: cityIds, mesafeKm: mesafeKm, sureSaat: ($('#sureSaat').val() || '').trim(), aktifMi: aktifMi },
-                success: function (res) {
-                    if (res && res.success) {
-                        hideModal('#guzergahModal');
-                        alert(res.message || 'Güzergah eklendi.');
-                        location.reload();
-                    } else {
-                        alert((res && res.message) ? res.message : 'Kaydetme başarısız.');
-                    }
-                },
-                error: function () { alert('Sunucu hatası.'); }
-            });
-        } else {
-            $.ajax({
-                url: '/Guzergah/GuzergahDuraklariGuncelle',
-                type: 'POST',
-                traditional: true,
-                data: { guzergahId: guzergahState.guzergahId, sehirIdSirasi: cityIds, mesafeKm: mesafeKm, sureSaat: ($('#sureSaat').val() || '').trim(), aktifMi: aktifMi },
-                success: function (res) {
-                    if (res && res.success) {
-                        hideModal('#guzergahModal');
-                        alert(res.message || 'Güncellendi.');
-                        location.reload();
-                    } else {
-                        alert((res && res.message) ? res.message : 'Güncelleme başarısız.');
-                    }
-                },
-                error: function () { alert('Sunucu hatası.'); }
-            });
-        }
-    };
-
-    // Aktif/Pasif toggle
-    $(document).on('click', '.btnGuzergahAktiflik', function () {
-        var id = parseInt($(this).data('id'), 10) || 0;
-        var aktif = ($(this).data('aktif') + '') === 'true';
-        if (!id) return;
-
+    $('#btnGuzKaydet').click(function () {
+        if (duraklar.length < 2) return bildir('uyari', 'En az 2 il ekleyin.');
         $.ajax({
-            url: '/Guzergah/GuzergahAktiflikGuncelle',
-            type: 'POST',
-            data: { guzergahId: id, aktifMi: aktif },
-            success: function (res) {
-                if (res && res.success) {
-                    alert(res.message || 'Güncellendi.');
-                    location.reload();
-                } else {
-                    alert((res && res.message) ? res.message : 'İşlem başarısız.');
-                }
-            },
-            error: function () { alert('Sunucu hatası.'); }
+            type: 'POST', url: '/Guzergah/GuzergahKaydet', traditional: true,
+            data: { guzergahId: $('#gId').val() || null, guzergahAdi: $('#gAd').val(), sehirIdSirasi: duraklar.map(function (d) { return d.id; }),
+                    mesafeKm: parseInt($('#gKm').val()) || 0, sureSaat: $('#gSure').val(), aktifMi: $('#gAktif').val() }
+        }).done(sonuc).fail(function () { bildir(false, 'Sunucu hatası, kaydedilemedi.'); });
+    });
+
+    $(document).on('click', '.btnKopyala', function () {
+        $.post('/Guzergah/SablonKopyala', { guzergahId: $(this).data('id') }).done(sonuc);
+    });
+    $(document).on('click', '.btnAktiflik', function () {
+        $.post('/Guzergah/GuzergahAktiflikGuncelle', { guzergahId: $(this).data('id'), aktifMi: $(this).data('aktif') == 1 }).done(sonuc);
+    });
+    $(document).on('click', '.btnSil', function () {
+        var id = $(this).data('id');
+        onayla('Güzergah silinecek. Seferlerde kullanılmışsa silinmez, pasif yapabilirsiniz.', 'Sil').then(function (ok) {
+            if (ok) $.post('/Guzergah/GuzergahSil', { guzergahId: id }).done(sonuc);
         });
     });
 
-    // Detay fonksiyonunu override et (modal açmayı bootstrap4 ile garanti et)
-    window.detayGoster = function (guzergahId) {
-        let row = $(`#guzergah-${guzergahId}`);
-        $('#detayGuzergah').text(row.data("guzergah"));
-        $('#detayDurakSayisi').text(row.data("duraksayisi") + " durak");
-        $.ajax({
-            url: '/Guzergah/GuzergahSehirSirasi',
-            type: 'POST',
-            data: { guzergahId: guzergahId },
-            success: function (res) {
-                if (res && res.basarili) {
-                    let html = '<ol class="list-group list-group-numbered">';
-                    (res.sehirler || []).forEach(function (item) {
-                        html += `<li class="list-group-item">${item.Sehir}</li>`;
-                    });
-                    html += '</ol>';
-                    $('#detayDurakListesi').html(html);
-                    showModal('#detayModal');
-                } else {
-                    alert('Veri alınamadı.');
-                }
-            },
-            error: function () {
-                alert('Hata oluştu.');
-            }
+    // ---- Fiyat (şehirler arası fiyatların toplamı) ----
+    function fiyatTablosu(ids, hedef) {
+        if (ids.length < 2) { hedef.html('<span class="text-muted">İki il ekleyince fiyatlar burada görünür.</span>'); return; }
+        $.ajax({ type: 'POST', url: '/Guzergah/RotaFiyati', traditional: true, data: { sehirIds: ids } }).done(function (res) {
+            if (!res.success) return hedef.html('<span class="text-danger">' + esc(res.message) + '</span>');
+            var d = res.data, h = '<table class="table table-sm mb-2"><tbody>';
+            d.segmentler.forEach(function (s) {
+                h += '<tr><td>' + esc(s.Metin) + '</td><td class="text-right text-nowrap">' +
+                    (s.Fiyat != null ? tl(s.Fiyat) + '<div class="text-muted small">' + esc(s.Kaynak) + '</div>' : '<span class="text-danger">Fiyat yok</span>') + '</td></tr>';
+            });
+            h += '</tbody></table><div class="d-flex justify-content-between align-items-center"><strong>Toplam (uçtan uca)</strong><span class="fiyat-buyuk">' + tl(d.toplam) + '</span></div>';
+            if (d.eksik) h += '<div class="alert alert-warning mt-3 mb-0">' + d.eksik + ' il çiftinin fiyatı girilmemiş. Bu güzergahta bilet satılabilmesi için <a href="/Sehir/Index" target="_blank">Şehirler ve Fiyatlar</a> sayfasından girin.</div>';
+            hedef.html(h);
         });
-    };
+    }
+    function tl(v) { return Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'; }
 
-    // Bootstrap 5 data-bs-dismiss => Bootstrap 4'te çalışmaz, JS ile kapat
-    $(document).on('click', '[data-bs-dismiss="modal"]', function () {
-        var $modal = $(this).closest('.modal');
-        if ($modal.length) hideModal('#' + $modal.attr('id'));
-    });
-
-    // "Yeni Güzergah Ekle" butonu: data-bs-target bootstrap4'te çalışmadığı için manuel aç
-    $(document).on('click', 'button[data-bs-target="#guzergahModal"]', function (e) {
-        e.preventDefault();
-        openCreateModal();
+    $(document).on('click', '.btnFiyat', function () {
+        var ids = String($(this).data('duraklar') || '').split(',').filter(Boolean).map(Number);
+        $('#fiyatBaslik').text('Fiyat dökümü · ' + $(this).data('ad'));
+        $('#fiyatIcerik').html('<span class="text-muted">Yükleniyor...</span>');
+        $('#fiyatModal').modal('show');
+        fiyatTablosu(ids, $('#fiyatIcerik'));
     });
 </script>
 }

@@ -26,6 +26,7 @@ namespace BuSefer
         public int MesafeKm { get; set; }
         public decimal SureSaat { get; set; }
         public bool AktifMi { get; set; }
+        public Nullable<int> FirmaID { get; set; }
     
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Usage", "CA2227:CollectionPropertiesShouldBeReadOnly")]
         public virtual ICollection<GuzergahSehirleri> GuzergahSehirleri { get; set; }

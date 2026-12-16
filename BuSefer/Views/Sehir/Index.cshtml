@@ -1,605 +1,254 @@
-﻿@using BuSefer.Models
+﻿@*
+    ŞEHİRLER VE FİYATLAR: firmanın şehirler arası bilet fiyat tablosu (ekle, düzenle, sil, komşu il önerisi).
+*@
+@using BuSefer.Controllers
 @{
-    ViewBag.Title = "Index";
+    ViewBag.Title = "Şehirler ve Fiyatlar";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var adminMi = ViewBag.AdminMi == true;
+    var sehirler = ViewBag.Sehirler as List<SehirSatir> ?? new List<SehirSatir>();
+    var firma = ViewBag.FirmaFiyatlari as List<FiyatSatir> ?? new List<FiyatSatir>();
+    var ortak = ViewBag.OrtakFiyatlar as List<FiyatSatir> ?? new List<FiyatSatir>();
+    var benim = adminMi ? ortak : firma;   // düzenlenebilir liste
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var eksikSehir = sehirler.Count(s => s.KomsuSayisi > 0 && s.FiyatliKomsu < s.KomsuSayisi);
+    var fiyatJson = Json.Encode(benim.Select(f => new { k = Math.Min(f.AID, f.BID) + "-" + Math.Max(f.AID, f.BID), id = f.SehirFiyatID, f = f.Fiyat }));
+    var ortakJson = Json.Encode(ortak.Where(f => f.Gecerli).Select(f => new { k = Math.Min(f.AID, f.BID) + "-" + Math.Max(f.AID, f.BID), f = f.Fiyat }));
 }
-@model List<SehirFiyat_Listele_Result>
-@* Not: Layout zaten jQuery + Bootstrap 4.6 yüklüyor. Burada tekrar/Bootstrap5 yüklemiyoruz (modal uyumsuzluğu yaratıyordu). *@
+
+@section Styles{
+    <style>
+        .akis { display: flex; gap: 1rem; flex-wrap: wrap; }
+        .akis .adim { flex: 1 1 220px; border: 1px solid #e3e7ed; border-radius: .75rem; padding: 1rem 1.25rem; background: #fff; }
+        .akis .adim.aktif { border-color: #0d6efd; background: #f0f6ff; }
+        .akis .no { display: inline-flex; width: 2rem; height: 2rem; border-radius: 50%; align-items: center; justify-content: center; background: #e9eef5; font-weight: 700; margin-right: .5rem; }
+        .akis .aktif .no { background: #0d6efd; color: #fff; }
+        .akis .adim p { margin: .5rem 0 0; color: #5f6b7a; }
+        .ozet { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+        .nav-tabs .nav-link { font-size: 1.05rem; padding: .75rem 1.25rem; }
+        .ilerleme { min-width: 140px; }
+        .ilerleme .progress { height: .6rem; margin-top: .35rem; }
+        #komsuTablo input { max-width: 180px; }
+    </style>
+}
+
 <div class="container-fluid">
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="mb-0">
-            <i class="fas fa-city text-primary me-2"></i>Şehir Yönetimi
-        </h2>
-        <button class="btn btn-primary" id="btnSehirEkle">
-            <i class="fas fa-plus me-2"></i>Yeni Şehir Ekle
-        </button>
+    <h3 class="mb-4">Şehirler ve şehirler arası fiyatlar</h3>
 
+    <div class="akis mb-4">
+        <div class="adim aktif"><span class="no">1</span><strong>Şehirler arası fiyat</strong><p>Her il ile komşu illeri arasındaki bilet fiyatını girin (bu sayfa).</p></div>
+        <div class="adim"><span class="no">2</span><strong>Güzergah</strong><p>Komşu illeri sırayla seçerek güzergah kurun; toplam fiyat bu fiyatlardan hesaplanır.</p></div>
+        <div class="adim"><span class="no">3</span><strong>Sefer</strong><p>Güzergahla haftalık plan oluşturun; bilet fiyatı binilen ve inilen il arasındaki toplamdır.</p></div>
     </div>
 
-    <!-- Özet Kartları -->
     <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card bg-primary text-white">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <h4 class="mb-0">@((ViewBag.ToplamSehir != null) ? ViewBag.ToplamSehir : 0)</h4>
-                            <p class="mb-0">Toplam Şehir</p>
-                        </div>
-                        <div class="align-self-center">
-                            <i class="fas fa-city fa-2x"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card bg-success text-white">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <h4 class="mb-0">@((ViewBag.AktifGuzergah != null) ? ViewBag.AktifGuzergah : 0)</h4>
-                            <p class="mb-0">Aktif Güzergah</p>
-                        </div>
-                        <div class="align-self-center">
-                            <i class="fas fa-route fa-2x"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card bg-info text-white">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <h4 class="mb-0">@(((decimal)(ViewBag.OrtalamaFiyat ?? 0m)).ToString("N2")) ₺</h4>
-                            <p class="mb-0">Ortalama Fiyat</p>
-                        </div>
-                        <div class="align-self-center">
-                            <i class="fas fa-lira-sign fa-2x"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card bg-warning text-white">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <h4 class="mb-0">@((ViewBag.PasifGuzergah != null) ? ViewBag.PasifGuzergah : 0)</h4>
-                            <p class="mb-0">Pasif Güzergah</p>
-                        </div>
-                        <div class="align-self-center">
-                            <i class="fas fa-pause-circle fa-2x"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <div class="col-md-4 mb-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Şehir</div><div class="ozet">@sehirler.Count</div></div></div></div>
+        <div class="col-md-4 mb-3"><div class="card h-100"><div class="card-body"><div class="text-muted">@(adminMi ? "Ortak fiyatlı il çifti" : "Firmanıza özel fiyat")</div><div class="ozet">@benim.Count</div></div></div></div>
+        <div class="col-md-4 mb-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Komşu fiyatı eksik şehir</div><div class="ozet @(eksikSehir > 0 ? "text-warning" : "text-success")">@eksikSehir</div></div></div></div>
     </div>
 
-    <!-- Arama ve Filtreler -->
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="input-group">
-                <span class="input-group-text">
-                    <i class="fas fa-search"></i>
-                </span>
-                <input type="text" class="form-control" id="aramaKutusu" placeholder="Şehir adı ile arama...">
-            </div>
-        </div>
-        <div class="col-md-3">
-            <select class="form-select" id="durumFiltre">
-                <option value="">Durum Filtrele</option>
-                <option value="Aktif">Aktif</option>
-                <option value="Pasif">Pasif</option>
-            </select>
-        </div>
-        <div class="col-md-3">
-            <select class="form-select" id="fiyatFiltre">
-                <option value="">Fiyat Aralığı</option>
-                <option value="0-100">₺0 - ₺100</option>
-                <option value="100-200">₺100 - ₺200</option>
-                <option value="200+">₺200+</option>
-            </select>
-        </div>
-        <div class="col-md-2">
-            <button class="btn btn-outline-secondary w-100" onclick="filtreleriTemizle()">
-                <i class="fas fa-times me-1"></i>Temizle
-            </button>
-        </div>
-    </div>
-
-    <!-- Şehir Tablosu -->
     <div class="card">
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th class="border-0">ID</th>
-                            <th class="border-0">Başlangıç Şehri</th>
-                            <th class="border-0">Varış Şehri</th>
-                            <th class="border-0">Fiyat</th>
-                            <th class="border-0">Durum</th>
-                            <th class="border-0 text-end">İşlemler</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in Model)
-                        {
-                            <tr data-baslangic="@item.BaslangicSehirAdi" data-varis="@item.VarisSehirAdi"   data-fiyat="@item.Fiyat" data-sehirid="@item.SehirFiyatID">
-                                <td><span class="badge bg-primary">@item.SehirFiyatID</span></td>
-                                <td><strong>@item.BaslangicSehirAdi</strong></td>
-                                <td><strong>@item.VarisSehirAdi</strong></td>
-                                <td><strong class="text-success">@item.Fiyat</strong></td>
-                               
-                                <td><span class="badge bg-success">Aktif</span></td>
-                                <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-primary me-1 BtnGuncelle" 
-                                            data-sehirid="@item.SehirFiyatID"
-                                            data-baslangic="@item.BaslangicSehirAdi"
-                                            data-varis="@item.VarisSehirAdi"
-                                            data-fiyat="@item.Fiyat">
-                                        <i class="fas fa-edit me-1"></i>Düzenle
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-danger BtnSil" data-baslangic="@item.BaslangicSehirAdi" data-varis="@item.VarisSehirAdi"  data-fiyat="@item.Fiyat" data-sehirid="@item.SehirFiyatID">
-                                        <i class="fas fa-trash me-1"></i>Sil
-                                    </button>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+        <div class="card-header pb-0">
+            <ul class="nav nav-tabs card-header-tabs">
+                <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#tabSehir"><i class="fas fa-city"></i> Şehirler</a></li>
+                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabFiyat"><i class="fas fa-lira-sign"></i> @(adminMi ? "Ortak fiyatlar" : "Firma fiyatlarım") (@benim.Count)</a></li>
+                @if (!adminMi)
+                {
+                    <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tabOrtak"><i class="fas fa-globe"></i> Ortak fiyatlar (@ortak.Count)</a></li>
+                }
+            </ul>
+        </div>
+        <div class="card-body tab-content">
+            <!-- ŞEHİRLER -->
+            <div class="tab-pane fade show active" id="tabSehir">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                    <p class="text-muted mb-2 mr-3">
+                        Bir şehrin <strong>Fiyatları gir</strong> düğmesiyle o şehrin tüm komşularının fiyatını tek ekranda girin.
+                        @(adminMi ? "Girdiğiniz fiyatlar ortak fiyattır; kendi fiyatı olmayan firmalar bunu kullanır." : "Girmediğiniz yerde ortak fiyat kullanılır.")
+                    </p>
+                    <input id="sehirAra" class="form-control mb-2" style="max-width:280px" placeholder="Şehir ara..." />
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover" id="sehirTablo">
+                        <thead class="thead-light"><tr><th>Şehir</th><th>Komşu iller</th><th>Fiyatı girilen komşu</th><th class="text-right">İşlem</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in sehirler)
+                            {
+                                var oran = s.KomsuSayisi == 0 ? 100 : s.FiyatliKomsu * 100 / s.KomsuSayisi;
+                                <tr data-ad="@s.Sehir.ToLower(tr)">
+                                    <td><strong>@s.Sehir</strong></td>
+                                    <td class="text-muted">@(string.IsNullOrEmpty(s.Komsular) ? "Komşu bilgisi yok" : s.Komsular)</td>
+                                    <td class="ilerleme">
+                                        @s.FiyatliKomsu / @s.KomsuSayisi
+                                        <div class="progress"><div class="progress-bar @(oran == 100 ? "bg-success" : "bg-warning")" style="width:@(oran)%"></div></div>
+                                    </td>
+                                    <td class="text-right text-nowrap">
+                                        @if (s.KomsuSayisi > 0)
+                                        {
+                                            <button type="button" class="btn btn-primary btn-sm btnSehirFiyat" data-id="@s.SehirID" data-ad="@s.Sehir"><i class="fas fa-pen"></i> Fiyatları gir</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             </div>
+
+            <!-- FİRMA (veya admin için ortak) FİYATLARI -->
+            <div class="tab-pane fade" id="tabFiyat">
+                @FiyatTablosu(benim, true, adminMi)
+            </div>
+
+            @if (!adminMi)
+            {
+                <div class="tab-pane fade" id="tabOrtak">
+                    <p class="text-muted">Tüm firmalar için geçerli varsayılan fiyatlar. Kendi fiyatınızı girdiğiniz il çiftinde sizin fiyatınız kullanılır.</p>
+                    @FiyatTablosu(ortak, false, false)
+                </div>
+            }
         </div>
     </div>
 </div>
 
-@* Detay modalı ve butonu kaldırıldı (formaliteden olduğu için istenmedi). *@
+@helper FiyatTablosu(List<BuSefer.Controllers.FiyatSatir> liste, bool duzenlenebilir, bool adminMi)
+{
+    if (!liste.Any())
+    {
+        <div class="alert alert-info mb-0">Henüz fiyat girilmedi. <strong>Şehirler</strong> sekmesinden bir şehir seçip komşularının fiyatını girin.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="thead-light"><tr><th>İl çifti (iki yön)</th><th>Fiyat</th><th>Durum</th>@if (duzenlenebilir) {<th class="text-right">İşlem</th>}</tr></thead>
+                <tbody>
+                    @foreach (var f in liste)
+                    {
+                        <tr>
+                            <td><strong>@f.A</strong> <span class="text-muted mx-1">↔</span> <strong>@f.B</strong></td>
+                            <td>@f.Fiyat.ToString("N2", new System.Globalization.CultureInfo("tr-TR")) ₺</td>
+                            <td>
+                                @if (f.Gecerli) { <span class="badge badge-success">Geçerli</span> } else { <span class="badge badge-secondary">Süresi doldu</span> }
+                                @if (!duzenlenebilir && f.FirmadaVar) { <span class="badge badge-info">Sizin fiyatınız geçerli</span> }
+                            </td>
+                            @if (duzenlenebilir)
+                            {
+                                <td class="text-right text-nowrap">
+                                    <button type="button" class="btn btn-outline-primary btn-sm btnTekDuzenle" data-a="@f.AID" data-b="@f.BID" data-ad="@f.A ↔ @f.B" data-fiyat="@f.Fiyat.ToString(System.Globalization.CultureInfo.InvariantCulture)"><i class="fas fa-pen"></i> Düzenle</button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm btnFiyatSil" data-id="@f.SehirFiyatID" data-ad="@f.A ↔ @f.B"><i class="fas fa-trash"></i> Sil</button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
 
-<!-- Şehir Ekleme/Düzenleme Modal -->
-<div class="modal fade" id="modelModal" tabindex="-1">
+<!-- ŞEHRİN KOMŞU FİYATLARI -->
+<div class="modal fade" id="komsuModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="sehirFormBaslik">
-                    <i class="fas fa-plus me-2"></i>Yeni Şehir Ekle
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title" id="komsuBaslik">Fiyatlar</h5>
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
             </div>
-
             <div class="modal-body">
-                <form id="sehirForm">
-                    <!-- Gizli ID (Güncelleme için) -->
-                    <input type="hidden" id="sehirFiyatID" name="SehirFiyatID" />
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Başlangıç Şehri</label>
-                            <select class="form-control" id="baslangicSehri" name="BaslangicSehirAdi" required>
-                                <option value="">Şehir Seçin</option>
-                                @foreach (var s in (IEnumerable<SelectListItem>)ViewBag.SehirList)
-                                {
-                                    <option value="@s.Text">@s.Text</option>
-                                }
-                            </select>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Varış Şehri</label>
-                            <select class="form-control" id="varisSehri" name="VarisSehirAdi" required>
-                                <option value="">Önce başlangıç şehri seçin</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    
-
-                    <div class="mb-3">
-                        <label class="form-label">Fiyat (₺)</label>
-                        <input type="text" class="form-control" id="fiyat" name="Fiyat" placeholder="0.00" required>
-                    </div>
-                </form>
+                <p class="text-muted">Fiyat iki yönde de aynıdır (Malatya - Elazığ = Elazığ - Malatya). Sadece değiştirdiğiniz satırlar kaydedilir.</p>
+                <table class="table" id="komsuTablo">
+                    <thead class="thead-light"><tr><th>Komşu il</th>@if (!adminMi) {<th>Ortak fiyat</th>}<th>@(adminMi ? "Ortak fiyat (₺)" : "Firma fiyatınız (₺)")</th></tr></thead>
+                    <tbody></tbody>
+                </table>
             </div>
-
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
-                <button type="submit" class="btn btn-primary" id="SehirFiyatKaydet">
-                    <i class="fas fa-save me-2"></i>Kaydet
-                </button>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-primary" id="btnKomsuKaydet"><i class="fas fa-save"></i> Kaydet</button>
             </div>
         </div>
     </div>
 </div>
 
-@section Scripts {
+@section Scripts{
 <script>
+    var ADMIN = @(adminMi ? "true" : "false");
+    var fiyatlar = {}, ortakFiyatlar = {};
+    (@Html.Raw(fiyatJson)).forEach(function (x) { fiyatlar[x.k] = x; });
+    (@Html.Raw(ortakJson)).forEach(function (x) { ortakFiyatlar[x.k] = x.f; });
+    function anahtar(a, b) { return Math.min(a, b) + '-' + Math.max(a, b); }
+    function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+    function tl(v) { return Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'; }
+    var seciliSehir = null;
 
-$(function () {
-
-
-
-
-    /* SehirKaydetme */
-
-    /*
-    $('#btnSehirEkle').click(function () {    // Bu kısım komple modaldaki idleri getircen
-        $('sehirForm').text('Sehir Ekle');
-        $('#SehirFiyatKaydet').text('Ekle');  // Buton ismi
-        $('#sehirFiyatID').val(0);
-        $('#baslangicSehri').val('');
-        $('#varisSehri').val('');
-        $('#baslangicTarihi').val('');
-        $('#bitisTarihi').val('');
-        $('#fiyat').val('');
-        $('#modelModal').modal('show');
+    $('#sehirAra').on('input', function () {
+        var q = this.value.toLocaleLowerCase('tr-TR').trim();
+        $('#sehirTablo tbody tr').each(function () { $(this).toggle(!q || $(this).data('ad').indexOf(q) >= 0); });
     });
 
-    // Düzenle butonuna tıklayınca modalı firma verisiyle doldur ve aç
-    $('#BtnGuncelle').click(function () {  // modaldaki id
-        var row = $('tr[data-sehirid="' + sehirFiyatID+ '"]');  // Gerçek değeri aldın
-        var BaslangicTarihi = row.data('baslama');
-        var BitisTarihi = row.data('bitis');
-        var Fiyat = row.data('fiyat');
-        var BaslangicSehri = row.data('baslangic');  //x
-        var VarisSehri = row.data('varis'); //x
+    $(document).on('click', '.btnSehirFiyat', function () {
+        seciliSehir = { id: $(this).data('id'), ad: $(this).data('ad') };
+        $('#komsuBaslik').text(seciliSehir.ad + ' ile komşu illerin fiyatları');
+        $('#komsuTablo tbody').html('<tr><td colspan="3" class="text-muted">Yükleniyor...</td></tr>');
+        $('#komsuModal').modal('show');
+        $.get('/Sehir/KomsuSehirler', { sehirId: seciliSehir.id }).done(function (res) {
+            if (!res.success) return bildir(false, res.message);
+            var h = '';
+            res.data.forEach(function (k) {
+                var key = anahtar(seciliSehir.id, k.SehirID), mevcut = fiyatlar[key], o = ortakFiyatlar[key];
+                h += '<tr><td><strong>' + esc(seciliSehir.ad) + '</strong> <span class="text-muted">↔</span> <strong>' + esc(k.Sehir) + '</strong></td>' +
+                    (ADMIN ? '' : '<td class="text-muted">' + (o ? tl(o) : 'yok') + '</td>') +
+                    '<td><input type="number" min="1" step="0.01" class="form-control komsuFiyat" data-b="' + k.SehirID + '" data-eski="' + (mevcut ? mevcut.f : '') + '"' +
+                    ' value="' + (mevcut ? mevcut.f : '') + '" placeholder="' + (ADMIN ? 'Fiyat girin' : (o ? 'Boşsa ortak: ' + o : 'Fiyat girin')) + '" /></td></tr>';
+            });
+            $('#komsuTablo tbody').html(h || '<tr><td colspan="3">Bu ilin veritabanında komşusu yok.</td></tr>');
+        });
+    });
 
-        // Btn sehir ekleden aldıklarını doldurdun
-        $('#sehirForm').text('Sehir Degisikligi');
-        $('#SehirFiyatKaydet').text('Güncelle');
-        $('#sehirFiyatID').val(SehirFiyatID);   // Bunlara AKTAR
-        $('#baslangicSehri').val(BaslangicSehri);
-        $('#varisSehri').val(VarisSehri),
-        $('#baslangicTarihi').val(BaslangicTarihi),
-        $('#bitisTarihi').val(BitisTarihi),
-        $('#fiyat').val(Fiyat),
-
-
-
-        $('#modelModal').modal('show');
+    function sirayla(istekler) {
+        var mesajlar = [], hata = false;
+        return istekler.reduce(function (p, d) {
+            return p.then(function () {
+                return $.post('/Sehir/Kaydet', d).then(function (r) { if (!r.success) hata = true; mesajlar.push(r.message); });
+            });
+        }, Promise.resolve()).then(function () { return { hata: hata, mesajlar: mesajlar }; });
     }
 
-
-    $('#sehirForm').submit(function (e) { // Form ismi
-        e.preventDefault();
-
-
-        var data = {  // Modaldaki değeri bunlara aktarıyor
-            SehirFiyatID:$('#sehirFiyatID').val(),
-            BaslangicSehirAdi: $('#baslangicSehri').val(),
-            VarisSehirAdi: $('#VarisSehiri').val(),
-            BaslangicTarihi: $('#baslangicTarihi').val(),
-            BitsiTarihi: $('#bitisTarihi').val(),
-            Fiyat: $('#fiyat').val(),
-
-        };
-
-        var url = data.SehirFiyatID == 0 ? '/Sehir/Ekle' : '/Sehir/Guncelle';
-
-        $.ajax({
-            type: 'POST',
-            url: url,
-            data: data,
-            success: function (response) {
-                if (response.success) {
-                    alert(response.message);
-                    $('#modelModal').modal('hide');
-                    location.reload();
-                } else {
-                    alert('Hata: ' + response.message);
-                }
-            },
-            error: function () {
-                alert('Sunucu hatası oluştu.');
-            }
+    $('#btnKomsuKaydet').click(function () {
+        var istekler = [];
+        $('.komsuFiyat').each(function () {
+            var v = (this.value || '').trim();
+            if (v && v !== String($(this).data('eski'))) istekler.push({ BaslangicSehirID: seciliSehir.id, VarisSehirID: $(this).data('b'), Fiyat: v });
         });
-    });
-    */
-    // Bootstrap 5 data-bs-dismiss => Bootstrap 4'te çalışmaz, JS ile kapat
-    $(document).on('click', '[data-bs-dismiss="modal"]', function () {
-        var $modal = $(this).closest('.modal');
-        if ($modal.length) $('#' + $modal.attr('id')).modal('hide');
+        if (!istekler.length) return bildir('uyari', 'Değişen fiyat yok.');
+        var btn = $(this).prop('disabled', true);
+        sirayla(istekler).then(function (s) {
+            btn.prop('disabled', false);
+            bildir(!s.hata, s.mesajlar.join('\n')).then(function () { location.reload(); });
+        }, function () { btn.prop('disabled', false); bildir(false, 'Sunucu hatası.'); });
     });
 
-    // Düzenle modunda varış şehrini komşular yüklendikten sonra set etmek için
-    var pendingVarisSehri = null;
-
-    function normalizeCityName(s) {
-        return (s || '').toString().trim();
-    }
-
-    // Arama + filtreleme
-    function applyFilters() {
-        var q = ($('#aramaKutusu').val() || '').toLowerCase().trim();
-        var durum = ($('#durumFiltre').val() || '').trim();
-        var fiyatAraligi = ($('#fiyatFiltre').val() || '').trim();
-
-        $('tbody tr[data-baslangic]').each(function () {
-            var $tr = $(this);
-            var bas = normalizeCityName($tr.data('baslangic')).toLowerCase();
-            var varis = normalizeCityName($tr.data('varis')).toLowerCase();
-            var fiyat = parseFloat(String($tr.data('fiyat')).replace(',', '.')) || 0;
-            var durumText = ($tr.find('td span.badge').last().text() || '').trim(); // "Aktif"
-
-            var matchesQ = !q || bas.includes(q) || varis.includes(q);
-
-            var matchesDurum = true;
-            if (durum) {
-                matchesDurum = durumText.toLowerCase() === durum.toLowerCase();
-            }
-
-            var matchesFiyat = true;
-            if (fiyatAraligi === '0-100') matchesFiyat = (fiyat >= 0 && fiyat <= 100);
-            else if (fiyatAraligi === '100-200') matchesFiyat = (fiyat > 100 && fiyat <= 200);
-            else if (fiyatAraligi === '200+') matchesFiyat = (fiyat > 200);
-
-            $tr.toggle(matchesQ && matchesDurum && matchesFiyat);
-        });
-    }
-
-    window.filtreleriTemizle = function () {
-        $('#aramaKutusu').val('');
-        $('#durumFiltre').val('');
-        $('#fiyatFiltre').val('');
-        applyFilters();
-    };
-
-    $('#aramaKutusu').on('input', applyFilters);
-    $('#durumFiltre').on('change', applyFilters);
-    $('#fiyatFiltre').on('change', applyFilters);
-
-    // Başlangıç şehri seçilince varış şehri dropdown'ını sadece komşu şehirlerle doldur
-    $('#baslangicSehri').change(function () {
-        var secilenSehirAdi = normalizeCityName($(this).val());
-        var varisDropdown = $('#varisSehri');
-        varisDropdown.empty().append('<option value="">Varış şehri seçin</option>');
-
-        if (!secilenSehirAdi) {
-            varisDropdown.empty().append('<option value="">Önce başlangıç şehri seçin</option>');
-            return;
-        }
-
-        // Şehir adı -> şehir ID eşlemesi için tabloda Sehirler listesi olmadığı için backend'e şehir adına göre ID bulduruyoruz.
-        // Kolay yol: sayfa üzerindeki option'lar zaten şehir adını taşıyor; komşuları endpoint şehirId ile ister.
-        // Bu yüzden backend'e küçük bir helper: seçilen şehir adından ID bulmak için KomsuSehirler yerine ad bazlı gidiyoruz:
-        // (SehirController KomsuSehirler sehirId alıyor; burada ad'dan ID bulmak için ekstra bir GET yapıyoruz.)
-        $.ajax({
-            url: '/Sehir/KomsuSehirlerByName',
-            type: 'GET',
-            data: { sehirAdi: secilenSehirAdi },
-            success: function (res) {
-                if (res && res.success && Array.isArray(res.data)) {
-                    res.data.forEach(function (x) {
-                        varisDropdown.append('<option value="' + x.Sehir + '">' + x.Sehir + '</option>');
-                    });
-                    // Edit akışında bekleyen varış şehrini seç
-                    if (pendingVarisSehri) {
-                        var wanted = normalizeCityName(pendingVarisSehri);
-                        if (wanted && varisDropdown.find('option[value="' + wanted.replace(/"/g, '\\"') + '"]').length === 0) {
-                            // Kayıt eski/uyumsuz ise (komşu listede yoksa) yine de gösterebilmek için ekle
-                            varisDropdown.append('<option value="' + wanted + '">' + wanted + '</option>');
-                        }
-                        varisDropdown.val(wanted);
-                        pendingVarisSehri = null;
-                    }
-                } else {
-                    // Komşu yoksa boş kalır
-                }
-            },
-            error: function () {
-                // sessiz geç
-            }
+    $(document).on('click', '.btnTekDuzenle', function () {
+        var b = $(this);
+        Swal.fire({
+            title: b.data('ad'), input: 'number', inputValue: b.data('fiyat'), inputLabel: 'Fiyat (₺)',
+            inputAttributes: { min: 1, step: '0.01' }, showCancelButton: true, confirmButtonText: 'Kaydet', cancelButtonText: 'Vazgeç'
+        }).then(function (r) {
+            if (!r.isConfirmed) return;
+            $.post('/Sehir/Kaydet', { BaslangicSehirID: b.data('a'), VarisSehirID: b.data('b'), Fiyat: r.value }).done(function (res) {
+                bildir(res.success, res.message).then(function () { if (res.success) location.reload(); });
+            });
         });
     });
 
-    // Ekle butonu
-    $('#btnSehirEkle').click(function () {
-        $('#sehirFormBaslik').text('Şehir Ekle');
-        $('#SehirFiyatKaydet').text('Ekle');  // Buton ismi
-        $('#sehirFiyatID').val(0);
-        $('#baslangicSehri').val('');
-        pendingVarisSehri = null;
-        $('#varisSehri').empty().append('<option value="">Önce başlangıç şehri seçin</option>');
-        
-        $('#fiyat').val('');
-        $('#modelModal').modal('show');
-    });
-
-    // Güncelle butonları (birden fazla olabileceği için class kullanılmalı)
-    $('.BtnGuncelle').click(function () {
-        // Butondan direkt data attribute'ları al
-        var sehirFiyatID = $(this).data('sehirid');
-        var BaslangicSehri = $(this).data('baslangic');
-        var VarisSehri = $(this).data('varis');
-        var Fiyat = $(this).data('fiyat');
-
-        // Debug: Alınan verileri kontrol et
-        console.log('Düzenleme verileri:', {
-            sehirFiyatID: sehirFiyatID,
-            BaslangicSehri: BaslangicSehri,
-            VarisSehri: VarisSehri,
-            Fiyat: Fiyat
-        });
-
-        // Debug: Buton elementini kontrol et
-        console.log('Buton data attributes:', {
-            'data-sehirid': $(this).attr('data-sehirid'),
-            'data-baslangic': $(this).attr('data-baslangic'),
-            'data-varis': $(this).attr('data-varis'),
-            'data-fiyat': $(this).attr('data-fiyat')
-        });
-
-        // Modal başlığını ve buton metnini güncelle
-        $('#sehirFormBaslik').text('Şehir Düzenle');
-        $('#SehirFiyatKaydet').text('Güncelle');
-        
-        // Form alanlarını doldur
-        $('#sehirFiyatID').val(sehirFiyatID);
-        pendingVarisSehri = normalizeCityName(VarisSehri);
-        $('#baslangicSehri').val(BaslangicSehri).trigger('change'); // varış komşuları yüklenince set edilecek
-        $('#fiyat').val(Fiyat.toString()); // Fiyatı string'e çevir
-
-        // Debug: Form alanlarına yazılan değerleri kontrol et
-        console.log('Form alanlarına yazılan değerler:', {
-            'sehirFiyatID': $('#sehirFiyatID').val(),
-            'baslangicSehri': $('#baslangicSehri').val(),
-            'varisSehri': $('#varisSehri').val(),
-            'fiyat': $('#fiyat').val()
-        });
-
-        // Modal'ı aç
-        $('#modelModal').modal('show');
-    });
-
-    // Aynı şehir çifti kontrolü
-    function ayniSehirCiftiKontrol(baslangic, varis) {
-        var mevcutSehirler = [];
-        
-        // Tablodaki mevcut şehir çiftlerini al
-        $('tr[data-baslangic]').each(function() {
-            var baslangicMevcut = $(this).data('baslangic');
-            var varisMevcut = $(this).data('varis');
-            var id = $(this).data('sehirid');
-            
-            // Güncelleme sırasında kendi ID'sini hariç tut
-            var guncellenecekID = $('#sehirFiyatID').val();
-            if (id != guncellenecekID) {
-                mevcutSehirler.push(baslangicMevcut + '-' + varisMevcut);
-                mevcutSehirler.push(varisMevcut + '-' + baslangicMevcut); // Ters yön de kontrol et
-            }
-        });
-        
-        var yeniCift = baslangic + '-' + varis;
-        var tersCift = varis + '-' + baslangic;
-        
-        return mevcutSehirler.includes(yeniCift) || mevcutSehirler.includes(tersCift);
-    }
-
-    // Komşuluk doğrulaması server tarafında yapılır (güzergah üzerindeki ardışık şehirler).
-
-    // Form submit butonu click event
-    $('#SehirFiyatKaydet').click(function (e) {
-        e.preventDefault();
-
-        var baslangicSehir = $('#baslangicSehri').val().trim();
-        var varisSehir = $('#varisSehri').val().trim();
-        var fiyat = $('#fiyat').val().trim();
-
-        // Tüm kontroller 
-
-        // Boş alan kontrolü
-        if (!baslangicSehir || !varisSehir || !fiyat) {
-            alert('Lütfen tüm alanları doldurun!');
-            return;
-        }
-
-        // Aynı şehir kontrolü
-        if (baslangicSehir === varisSehir) {
-            alert('Başlangıç ve varış şehri aynı olamaz!');
-            return;
-        }
-
-        // Aynı şehir çifti kontrolü
-        if (ayniSehirCiftiKontrol(baslangicSehir, varisSehir)) {
-            alert('Bu şehir çifti zaten tanımlı! (Aynı yön veya ters yön)');
-            return;
-        }
-
-        // Komşu olmayan şehirler server tarafında reddedilir; burada sadece temel doğrulamalar var.
-
-        // Fiyat değerini decimal'e çevir
-        var fiyatDecimal = parseFloat(fiyat.replace(',', '.')) || 0;
-        
-        var data = {
-            SehirFiyatID: $('#sehirFiyatID').val(),
-            BaslangicSehirAdi: baslangicSehir,
-            VarisSehirAdi: varisSehir,
-            Fiyat: fiyatDecimal
-        };
-        
-        console.log("Fiyat debug:", {
-            orijinalFiyat: fiyat,
-            fiyatTipi: typeof fiyat,
-            fiyatDecimal: fiyatDecimal,
-            fiyatDecimalTipi: typeof fiyatDecimal
-        });
-        console.log("Giden veri:", data);
-
-        var url = data.SehirFiyatID == 0 ? '/Sehir/Ekle' : '/Sehir/Guncelle';
-
-        $.ajax({
-            type: 'POST',
-            url: url,
-            data: data,
-            success: function (response) {
-                if (response.success) {
-                    alert(response.message);
-                    $('#modelModal').modal('hide');
-                    location.reload();
-                } else {
-                    alert('Hata: ' + response.message);
-                }
-            },
-            error: function () {
-                alert('Sunucu hatası oluştu.');
-            }
+    $(document).on('click', '.btnFiyatSil', function () {
+        var b = $(this);
+        onayla(b.data('ad') + ' fiyatı silinecek.' + (ADMIN ? '' : ' Bu il çiftinde ortak fiyat (varsa) kullanılır.'), 'Sil').then(function (ok) {
+            if (!ok) return;
+            $.post('/Sehir/Sil', { SehirFiyatID: b.data('id') }).done(function (res) {
+                bildir(res.success, res.message).then(function () { if (res.success) location.reload(); });
+            });
         });
     });
-
-}); // $(function)
-
-
-
-
-    /* function sehirKaydet() {
-         // Formdan verileri al
-         var baslangicSehirAdi = $('#baslangicSehri').val().trim();
-         var varisSehirAdi = $('#varisSehri').val().trim();
-         var fiyat = parseFloat($('#fiyat').val());
-         var baslangicTarihi = $('#baslangicTarihi').val();
-         var bitisTarihi = $('#bitisTarihi').val();
-
-         // Boş alan kontrolü (ekstra güvenlik)
-         if (!baslangicSehirAdi || !varisSehirAdi || !fiyat || !baslangicTarihi || !bitisTarihi) {
-             alert("Lütfen tüm alanları doldurun.");
-             return;
-         }
-
-         $.ajax({
-             url: '/Sehir/Ekle',
-             type: 'POST',
-             data: {
-                 BaslangicSehirAdi: baslangicSehirAdi,
-                 VarisSehirAdi: varisSehirAdi,
-                 Fiyat: fiyat,
-                 BaslangicTarihi: baslangicTarihi,
-                 BitisTarihi: bitisTarihi
-             },
-             success: function (res) {
-                 if (res.success) {
-                     alert("Kayıt başarıyla eklendi!");
-                     $('#sehirEkleModal').modal('hide');
-                     $('#sehirForm')[0].reset();
-                     location.reload// liste yenileme çağrısı yapabilirsin
-                 } else {
-                     alert("Hata oluştu: " + res.message);
-                 }
-             },
-             error: function () {
-                 alert("Bir hata oluştu. Lütfen tekrar deneyin.");
-             }
-         });
-     }
-
-     */
-
-
-
 </script>
 }
-
-

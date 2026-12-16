@@ -1,34 +1,94 @@
-﻿
+﻿@*
+    MÜŞTERİ ŞABLONU: üst menü, bildirimler, alt bilgi, CSRF (_Guvenlik), TempData["Uyari"] uyarısı
+    ve SweetAlert yardımcıları bildir(tip, mesaj) / onayla(mesaj) (müşteri sayfaları bunları kullanır).
+*@
 @{
-    ViewBag.Title = "_KullaniciLayout";
+    var currentAction = (ViewContext.RouteData.Values["action"] ?? "").ToString();
+    var currentController = (ViewContext.RouteData.Values["controller"] ?? "").ToString();
 
-    // Fail-safe: Login olmadan layout render edilmesin
-    if (Session == null || Session["KullaniciID"] == null)
+    bool isLoggedIn = Session != null && Session["KullaniciID"] != null;
+    string adSoyad = "";
+    string basHarfler = "BS";
+    var yaklasanBiletler = new List<dynamic>();
+
+    if (isLoggedIn)
     {
-        Response.Redirect(Url.Action("Index", "Login"));
-        return;
+        try
+        {
+            int kullaniciId;
+            if (int.TryParse(Session["KullaniciID"].ToString(), out kullaniciId))
+            {
+                using (var db = new BuSeferEntities())
+                {
+                    var k = db.Kullanici.FirstOrDefault(x => x.KullaniciID == kullaniciId);
+                    if (k != null)
+                    {
+                        adSoyad = ((k.Ad ?? "") + " " + (k.Soyad ?? "")).Trim();
+                        var a = !string.IsNullOrEmpty(k.Ad) ? k.Ad.Substring(0, 1).ToUpper() : "";
+                        var s = !string.IsNullOrEmpty(k.Soyad) ? k.Soyad.Substring(0, 1).ToUpper() : "";
+                        if (!string.IsNullOrEmpty(a + s))
+                        {
+                            basHarfler = a + s;
+                        }
+
+                        if (!string.IsNullOrEmpty(k.Telefon))
+                        {
+                            var bugun = DateTime.Today;
+                            var yaklasan = (from b in db.Bilet
+                                            join y in db.Yolcu on b.YolcuID equals y.YolcuID
+                                            join sf in db.Sefer on b.SeferID equals sf.SeferID
+                                            join ks in db.Sehirler on b.BaslangicSehirID equals ks.SehirID
+                                            join vs in db.Sehirler on b.VarisSehirID equals vs.SehirID
+                                            where y.Telefon == k.Telefon
+                                                  && b.BiletDurumu == true
+                                                  && sf.BaslangicTarihi >= bugun
+                                            orderby sf.BaslangicTarihi, sf.KalkisZamani
+                                            select new
+                                            {
+                                                b.PNR,
+                                                b.KoltukNo,
+                                                Kalkis = ks.Sehir,
+                                                Varis = vs.Sehir,
+                                                Tarih = sf.BaslangicTarihi,
+                                                Saat = sf.KalkisZamani
+                                            }).Take(5).ToList();
+
+                            foreach (var item in yaklasan)
+                            {
+                                yaklasanBiletler.Add(item);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // fail-safe
+        }
     }
 }
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="author" content="Untree.co" />
-    <link rel="shortcut icon" href="/util/favicon.png" />
+    <meta name="author" content="BuSefer" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/Content/ikon/busefer-32.png?v=3" />
+    <link rel="apple-touch-icon" href="/Content/ikon/busefer-180.png?v=3" />
 
-    <meta name="description" content="" />
-    <meta name="keywords" content="bootstrap, bootstrap5" />
+    <meta name="description" content="BuSefer - Türkiye'nin dört bir yanına hızlı, güvenli ve kolay otobüs bileti." />
+    <meta name="keywords" content="otobüs bileti, sefer sorgulama, busefer, online bilet" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&display=swap"
-          rel="stylesheet" />
-    <!--Sonradan Eklediğim Özellik-->
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital@1&display=swap" rel="stylesheet">
-    <!--Sonradan Eklenen-->
+    <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet" />
 
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <link rel="stylesheet" href="/util/fonts/icomoon/style.css" />
     <link rel="stylesheet" href="/util/fonts/flaticon/font/flaticon.css" />
 
@@ -36,304 +96,574 @@
     <link rel="stylesheet" href="/util/css/aos.css" />
     <link rel="stylesheet" href="/util/css/style.css" />
 
-    <title>
-        Property &mdash; Free Bootstrap 5 Website Template by Untree.co
-    </title>
+    <title>BuSefer · Otobüs Bilet Sistemi</title>
+    @Html.Partial("_Guvenlik")
 
     <style>
-
-        .menu-bg-wrap {
-            background-color: #005555;
-            padding: 20px 30px;
-            position: relative;
-            float: left;
-            width: 100%;
-            border-radius: 7px;
-            -webkit-box-shadow: 0 15px 30px -15px rgba(0, 0, 0, 0.1);
-            box-shadow: 0 15px 30px -15px rgba(0, 0, 0, 0.1);
+        :root {
+            --bs-navy: #14213d;
+            --bs-navy-light: #1f325c;
+            --bs-accent: #fca311;
+            --bs-accent-hover: #e5920c;
+            --bs-teal: #005555;
         }
 
-        .site-nav {
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+            background-color: #f5f6f8;
+            color: #1f2937;
+        }
+
+        /* Sade görünüm: açılış yükleme ekranı ve kayarak gelme animasyonları kapalı */
+        .loader, #overlayer { display: none !important; }
+        [data-aos] { opacity: 1 !important; transform: none !important; transition: none !important; }
+        h1, h2, h3, h4, h5, h6, .btn, input, select, textarea, button { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; }
+        .bi { line-height: 1; vertical-align: -0.125em; }
+        .bi-lg { font-size: 1.33em; } .bi-2x { font-size: 2em; } .bi-3x { font-size: 3em; }
+
+        body {
+            padding-top: 76px;
+        }
+
+        /* Modern Navbar */
+        .busefer-navbar {
             position: fixed;
             top: 0;
             left: 0;
-            width: 100vw;
-            background-color: #005555 !important;
-            box-shadow: none !important;
-            margin: 0;
-            padding: 0;
+            right: 0;
+            height: 76px;
+            background: linear-gradient(90deg, #121e36 0%, #1b2a49 100%);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
             z-index: 10000;
+            display: flex;
+            align-items: center;
         }
 
-
-        .site-navigation {
-            padding-top: 0.5rem;
-            padding-bottom: 0.5rem;
+        .busefer-navbar .navbar-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            gap: 16px;
         }
 
-        body {
-            margin: 0;
-            padding: 0;
-        }
-
-        /*Sonradan değiştirdikelrim*/
-
-
-
-        .site-nav {
-            background-color: #1b2a49 !important; /* Koyu lacivert */
-            box-shadow: 0 2px 8px rgba(26, 42, 73, 0.8); /* Hafif gölge */
-            float: none !important; /* float varsa iptal et */
-            display: flex !important; /* flex ile hizala */
-            justify-content: flex-end; /* menüyü sağa yasla */
-            gap: 30px;
-        }
-
-        .site-navigation,
-        .menu-bg-wrap,
-        .site-mobile-menu {
-            background-color: #1b2a49 !important;
-        }
-        /*D*/
-        /* Logo container */
+        /* Logo */
         .logo-container {
             display: flex;
             flex-direction: column;
             justify-content: center;
-            max-width: 220px; /* Taşmayı engeller */
+            text-decoration: none;
+            line-height: 1.1;
         }
 
-        /* Büyük BuSefer yazısı */
         .logo-main {
             font-family: 'Playfair Display', serif;
             font-style: italic;
             font-weight: 700;
-            font-size: 44px;
+            font-size: 32px;
             color: #ffffff;
             margin: 0;
-            line-height: 1;
-            white-space: nowrap;
+            letter-spacing: 0.3px;
         }
 
-        /* Küçük alt yazı */
+        .logo-main span {
+            color: var(--bs-accent);
+        }
+
         .logo-sub {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-style: italic;
-            font-weight: 300;
-            font-size: 12px;
-            color: #bbb;
+            font-size: 11px;
+            font-weight: 400;
+            color: #cbd5e1;
+            letter-spacing: 0.6px;
             margin-top: 2px;
+        }
+
+        /* Desktop Menu */
+        .busefer-nav-links {
+            display: flex;
+            align-items: center;
+            list-style: none;
+            margin: 0;
+            margin-left: auto;
+            margin-right: 14px;
+            padding: 0;
+            gap: 4px;
+        }
+
+        .busefer-nav-links li a {
+            color: #e2e8f0;
+            font-weight: 500;
+            font-size: 15px;
+            padding: 8px 13px;
+            border-radius: 8px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             white-space: nowrap;
         }
 
-        /* Menü linkleri canlı renk ve hover */
-        .site-menu li a {
-            color: #a8cfff;
-            font-weight: 600;
-            transition: color 0.3s ease;
+        .busefer-nav-links li a:hover {
+            color: #ffffff;
+            background-color: rgba(255, 255, 255, 0.1);
         }
 
-            .site-menu li a:hover,
-            .site-menu li.active > a {
-                color: #f0f8ff;
-                text-decoration: underline;
-            }
+        .busefer-nav-links li.active a {
+            color: #14213d;
+            background-color: var(--bs-accent);
+            font-weight: 600;
+        }
 
-        .site-nav .site-menu {
-            float: none !important; /* float varsa iptal et */
-            display: flex !important; /* flexbox yap */
-            justify-content: flex-end !important; /* menü öğelerini sağa yasla */
-            width: 100%; /* tam genişlik */
-            margin: 0; /* varsayılan margin kaldır */
-            padding: 0; /* padding kaldır */
-            list-style: none; /* madde işaretini kaldır */
+        /* Account / Auth Area */
+        .busefer-auth-area {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff !important;
+            padding: 5px 14px 5px 6px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .user-pill-btn:hover,
+        .user-pill-btn:focus {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff !important;
+        }
+
+        .user-avatar-circle {
+            width: 34px;
+            height: 34px;
+            min-width: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--bs-accent), #f97316);
+            color: #14213d;
+            font-weight: 700;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-transform: uppercase;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .btn-nav-login {
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            padding: 7px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .btn-nav-login:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+
+        .btn-nav-register {
+            background-color: var(--bs-accent);
+            color: #14213d;
+            padding: 7px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .btn-nav-register:hover {
+            background-color: var(--bs-accent-hover);
+            color: #14213d;
+        }
+
+        .dropdown-menu-busefer {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            padding: 8px;
+            min-width: 210px;
+            margin-top: 8px !important;
+        }
+
+        .dropdown-menu-busefer .dropdown-item {
+            border-radius: 8px;
+            padding: 9px 14px;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .dropdown-menu-busefer .dropdown-item:hover {
+            background-color: #f1f5f9;
+        }
+
+        /* Mobile Menu Toggle */
+        .mobile-toggler {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #ffffff;
+            border-radius: 8px;
+            padding: 6px 11px;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        /* Footer polish */
+        .site-footer {
+            background: #0f172a !important;
+            color: #e2e8f0 !important;
+            padding: 64px 0 32px !important;
+            font-size: 15.5px !important;
+            line-height: 1.7 !important;
+        }
+
+        .site-footer .widget h3 {
+            color: #fca311 !important;
+            font-size: 18px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.4px;
+            margin-bottom: 18px !important;
+            text-transform: uppercase;
+        }
+
+        .site-footer address,
+        .site-footer p {
+            color: #e2e8f0 !important;
+            font-size: 15.5px !important;
+        }
+
+        .site-footer .links li {
+            margin-bottom: 10px !important;
+        }
+
+        .site-footer .links li a {
+            color: #cbd5e1 !important;
+            font-size: 15.5px !important;
+            text-decoration: none;
+            transition: color 0.2s;
+            white-space: nowrap;
+        }
+
+        .notif-btn {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .notif-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .notif-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            background: #ef4444;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            min-width: 18px;
+            height: 18px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 5px;
+            border: 2px solid #14213d;
+        }
+
+        .notif-dropdown {
+            width: 320px;
+            max-width: 90vw;
+            padding: 0 !important;
+            overflow: hidden;
+        }
+
+        .site-footer .links li a:hover {
+            color: var(--bs-accent) !important;
+        }
+
+        .site-footer .social li a {
+            background: rgba(255,255,255,0.12) !important;
+            color: #ffffff !important;
+            width: 44px !important;
+            height: 44px !important;
+            line-height: 44px !important;
+            font-size: 17px !important;
+        }
+
+        .site-footer .social li a:hover {
+            background: var(--bs-accent) !important;
+            color: #14213d !important;
         }
     </style>
 
     @RenderSection("Styles", required: false)
-
 </head>
 <body>
-    !-- Navbar -->
-
-    <!--
-    <div class="site-mobile-menu site-navbar-target">
-        <div class="site-mobile-menu-header">
-            <div class="site-mobile-menu-close">
-                <span class="icofont-close js-menu-toggle"></span>
-            </div>
-        </div>
-        <div class="site-mobile-menu-body"></div>
+@if (TempData["Uyari"] != null)
+{
+    <div id="genelUyari" role="alert" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:3000;max-width:560px;width:calc(100% - 32px);background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:10px;padding:12px 40px 12px 16px;box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:14px">
+        @TempData["Uyari"]
+        <button type="button" aria-label="Kapat" onclick="this.parentNode.remove()" style="position:absolute;right:10px;top:8px;border:0;background:none;font-size:20px;line-height:1;color:#9a3412">&times;</button>
     </div>
+    <script>setTimeout(function () { var u = document.getElementById('genelUyari'); if (u) u.remove(); }, 7000);</script>
+}
 
-    <nav class="site-nav" style="background-color: #1b2a49;">
-        -->
-    <!-- Düz lacivert ton -->
-    <!--
-    <div class="container">
-        <div class="menu-bg-wrap">
-            <div class="site-navigation">
-                <a href="index.html"
-                   class="logo m-0 float-start"
-                   style="font-family: 'Playfair Display', serif; font-style: italic; font-size: 40px; color: #ffffff; text-decoration: none;">
-                    BuSefer
+    <!-- Navbar -->
+    <header class="busefer-navbar">
+        <div class="container-fluid px-3 px-lg-5">
+            <div class="navbar-inner">
+                <a href="@Url.Action("Index", "Anasayfa")" class="logo-container">
+                    <span class="logo-main">Bu<span>Sefer</span></span>
+                    <span class="logo-sub">kolay biletin adresi</span>
                 </a>
 
-                <ul class="js-clone-nav d-none d-lg-inline-block text-start site-menu float-end">
-                    <li class="active"><a href="/Home/Index/" style="color: #ffffff;">Anasayfa</a></li>
-                    <li class="has-children">
-                        <a href="/Properties/Index/" style="color: #ffffff;">Otobüs İşlemleri</a>
-                        <ul class="dropdown">
-                            <li><a href="#">Buy Property</a></li>
-                            <li><a href="#">Sell Property</a></li>
-                            <li class="has-children">
-                               <!-- Alt menüler eklenebilir -->
-    <!--
-    </li>
-    </ul>
-    </li>
-    <li><a href="/Services/Index/" style="color: #ffffff;">Services</a></li>
-    <li><a href="/About/Index/" style="color: #ffffff;">Hakkımızda</a></li>
-    <li><a href="/Contact/Index/" style="color: #ffffff;">İletişim</a></li>
-    </ul>
+                <ul class="busefer-nav-links d-none d-lg-flex">
+                    <li class="@(currentController == "Anasayfa" && currentAction == "Index" ? "active" : "")">
+                        <a href="@Url.Action("Index", "Anasayfa")"><i class="bi bi-house-door"></i> Anasayfa</a>
+                    </li>
+                    <li class="@(currentController == "Anasayfa" && currentAction == "BiletSorgula" ? "active" : "")">
+                        <a href="@Url.Action("BiletSorgula", "Anasayfa")"><i class="bi bi-ticket-perforated"></i> Bilet Sorgula</a>
+                    </li>
+                    <li class="@(currentController == "Anasayfa" && currentAction == "Kampanyalar" ? "active" : "")">
+                        <a href="@Url.Action("Kampanyalar", "Anasayfa")"><i class="bi bi-tags"></i> Kampanyalar</a>
+                    </li>
+                    <li class="@(currentController == "Anasayfa" && currentAction == "Hizmetlerimiz" ? "active" : "")">
+                        <a href="@Url.Action("Hizmetlerimiz", "Anasayfa")"><i class="bi bi-bus-front"></i> Hizmetlerimiz</a>
+                    </li>
+                    <li class="@(currentController == "Anasayfa" && currentAction == "Hakkımızda" ? "active" : "")">
+                        <a href="@Url.Action("Hakkımızda", "Anasayfa")"><i class="bi bi-info-circle"></i> Hakkımızda</a>
+                    </li>
+                    <li class="@(currentController == "Anasayfa" && currentAction == "İletisim" ? "active" : "")">
+                        <a href="@Url.Action("İletisim", "Anasayfa")"><i class="bi bi-envelope"></i> İletişim</a>
+                    </li>
+                </ul>
 
-    <a href="#"
-       class="burger light me-auto float-end mt-1 site-menu-toggle js-menu-toggle d-inline-block d-lg-none"
-       data-toggle="collapse"
-       data-target="#main-navbar">
-        <span></span>
-    </a>
-    </div>
-    </div>
-    </div>
-    </nav>
-    -->
-    <!--Farklı işlemler yapcam-->
-    <div class="site-mobile-menu site-navbar-target">
-        <div class="site-mobile-menu-header">
-            <div class="site-mobile-menu-close">
-                <span class="icofont-close js-menu-toggle"></span>
-            </div>
-        </div>
-        <div class="site-mobile-menu-body"></div>
-    </div>
+                <div class="busefer-auth-area">
+                    @if (isLoggedIn)
+                    {
+                        <div class="dropdown">
+                            <a href="#" class="notif-btn" id="notifDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Bildirimler">
+                                <i class="bi bi-bell"></i>
+                                @if (yaklasanBiletler.Count > 0)
+                                {
+                                    <span class="notif-badge">@yaklasanBiletler.Count</span>
+                                }
+                            </a>
+                            <div class="dropdown-menu dropdown-menu-end dropdown-menu-busefer notif-dropdown" aria-labelledby="notifDropdown">
+                                <div class="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center">
+                                    <span class="fw-bold text-dark small"><i class="bi bi-bell text-warning me-1"></i> Yaklaşan Seferler</span>
+                                    <span class="badge bg-primary rounded-pill">@yaklasanBiletler.Count</span>
+                                </div>
+                                @if (yaklasanBiletler.Count > 0)
+                                {
+                                    foreach (var b in yaklasanBiletler)
+                                    {
+                                        DateTime tarih = (DateTime)b.Tarih;
+                                        TimeSpan saat = (TimeSpan)b.Saat;
+                                        int gunFarki = (tarih.Date - DateTime.Today).Days;
+                                        string kalanText = gunFarki == 0 ? "Bugün" : (gunFarki == 1 ? "Yarın" : gunFarki + " gün sonra");
 
-    <nav class="site-nav" style="background-color: #1b2a49;">
-        <div class="container">
-            <div class="menu-bg-wrap">
-                <div class="site-navigation d-flex align-items-center justify-content-between">
+                                        <a href="@Url.Action("BiletSorgula", "Anasayfa", new { pnr = b.PNR })" class="dropdown-item flex-column align-items-start py-2 border-bottom" style="white-space: normal;">
+                                            <div class="d-flex justify-content-between w-100 align-items-center mb-1">
+                                                <span class="fw-semibold text-dark small">@b.Kalkis → @b.Varis</span>
+                                                <span class="badge @(gunFarki <= 1 ? "bg-danger" : "bg-warning text-dark")">@kalanText</span>
+                                            </div>
+                                            <small class="text-muted">
+                                                @tarih.ToString("dd.MM.yyyy") @saat.ToString(@"hh\:mm") • Koltuk @b.KoltukNo • PNR: @b.PNR
+                                            </small>
+                                        </a>
+                                    }
+                                }
+                                else
+                                {
+                                    <div class="p-3 text-center text-muted small">
+                                        <i class="bi bi-calendar-check d-block fs-4 mb-1 text-secondary"></i>
+                                        Yaklaşan aktif biletiniz bulunmuyor.
+                                    </div>
+                                }
+                                <div class="p-2 text-center bg-light">
+                                    <a href="@Url.Action("Profilim", "Anasayfa")" class="small fw-semibold text-decoration-none">Tüm Biletlerimi Gör</a>
+                                </div>
+                            </div>
+                        </div>
 
-                    <div class="logo-container">
-                        <a href="index.html" style="text-decoration: none;">
-                            <h1 class="logo-main">BuSefer</h1>
-                            <span class="logo-sub">kolay biletin adresi</span>
-                        </a>
-                    </div>
+                        <div class="dropdown">
+                            <a href="#" class="user-pill-btn dropdown-toggle" id="userAccountDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                <span class="user-avatar-circle">@basHarfler</span>
+                                <span class="d-none d-sm-inline">@(string.IsNullOrEmpty(adSoyad) ? "Hesabım" : adSoyad)</span>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end dropdown-menu-busefer" aria-labelledby="userAccountDropdown">
+                                <li>
+                                    <a class="dropdown-item" href="@Url.Action("Profilim", "Anasayfa")">
+                                        <i class="bi bi-person text-primary"></i> Hesabım & Biletlerim
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li>
+                                    <a class="dropdown-item text-danger" href="@Url.Action("Cikis", "Login")">
+                                        <i class="bi bi-box-arrow-right"></i> Çıkış Yap
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    }
+                    else
+                    {
+                        <a href="@Url.Action("Index", "Login")" class="btn-nav-login d-none d-sm-inline-block">Giriş Yap</a>
+                        <a href="@Url.Action("KayitOl", "Login")" class="btn-nav-register">Kayıt Ol</a>
+                    }
 
-                    <ul class="js-clone-nav d-none d-lg-inline-block text-start site-menu float-end">
-                        <li class="active"><a href="/Anasayfa/Index/">Anasayfa</a></li>
-
-                        <li><a href="/Anasayfa/Services/">Servis</a></li>
-                        <li><a href="/Anasayfa/Hakkımızda/">Hakkımızda</a></li>
-                        <li><a href="/Anasayfa/İletisim">İletişim</a></li>
-                        <li><a href="#">Hesabım</a></li>
-
-                    </ul>
-
-                    <a href="#"
-                       class="burger light me-auto float-end mt-1 site-menu-toggle js-menu-toggle d-inline-block d-lg-none"
-                       data-toggle="collapse"
-                       data-target="#main-navbar">
-                        <span></span>
-                    </a>
-
+                    <button class="mobile-toggler d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNavDrawer" aria-controls="mobileNavDrawer" aria-label="Menüyü Aç">
+                        <i class="bi bi-list"></i>
+                    </button>
                 </div>
             </div>
         </div>
-    </nav>
+    </header>
 
-
-
-
-    <div class="section">
-        @RenderBody()
+    <!-- Mobil Menü (Offcanvas) -->
+    <div class="offcanvas offcanvas-end text-bg-dark" tabindex="-1" id="mobileNavDrawer" aria-labelledby="mobileNavDrawerLabel" style="background-color: #14213d !important; z-index: 10050;">
+        <div class="offcanvas-header border-bottom border-secondary">
+            <h5 class="offcanvas-title" id="mobileNavDrawerLabel">BuSefer Menü</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Kapat"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column gap-2">
+            <a href="@Url.Action("Index", "Anasayfa")" class="btn btn-outline-light text-start border-0"><i class="bi bi-house-door me-2"></i> Anasayfa</a>
+            <a href="@Url.Action("BiletSorgula", "Anasayfa")" class="btn btn-outline-light text-start border-0"><i class="bi bi-ticket-perforated me-2"></i> Bilet Sorgula</a>
+            <a href="@Url.Action("Kampanyalar", "Anasayfa")" class="btn btn-outline-light text-start border-0"><i class="bi bi-tags me-2"></i> Kampanyalar</a>
+            <a href="@Url.Action("Hizmetlerimiz", "Anasayfa")" class="btn btn-outline-light text-start border-0"><i class="bi bi-bus-front me-2"></i> Hizmetlerimiz</a>
+            <a href="@Url.Action("Hakkımızda", "Anasayfa")" class="btn btn-outline-light text-start border-0"><i class="bi bi-info-circle me-2"></i> Hakkımızda</a>
+            <a href="@Url.Action("İletisim", "Anasayfa")" class="btn btn-outline-light text-start border-0"><i class="bi bi-envelope me-2"></i> İletişim</a>
+            <hr class="border-secondary" />
+            @if (isLoggedIn)
+            {
+                <a href="@Url.Action("Profilim", "Anasayfa")" class="btn btn-warning text-dark fw-semibold text-start"><i class="bi bi-person me-2"></i> Hesabım & Biletlerim</a>
+                <a href="@Url.Action("Cikis", "Login")" class="btn btn-outline-danger text-start"><i class="bi bi-box-arrow-right me-2"></i> Çıkış Yap</a>
+            }
+            else
+            {
+                <a href="@Url.Action("Index", "Login")" class="btn btn-outline-light text-start">Giriş Yap</a>
+                <a href="@Url.Action("KayitOl", "Login")" class="btn btn-warning text-dark fw-semibold text-start">Kayıt Ol</a>
+            }
+        </div>
     </div>
-    <!--fOOTER-->
 
+    <main>
+        @RenderBody()
+    </main>
 
-    <div class="site-footer">
+    <!-- Footer -->
+    <footer class="site-footer">
         <div class="container">
-            <div class="row">
+            <div class="row gy-4">
                 <div class="col-lg-4">
                     <div class="widget">
-                        <h3>İletişim</h3>
-                        <address>
-                            Esenler Otogarı,
-                            34200 İstanbul, Türkiye
+                        <h3>BuSefer</h3>
+                        <p class="mb-3">
+                            Türkiye'nin dört bir yanına hızlı, güvenli ve konforlu otobüs bileti deneyimi.
+                        </p>
+                        <address class="mb-2">
+                            <i class="bi bi-geo-alt text-warning me-2"></i>Esenler Otogarı, 34200 İstanbul
                         </address>
-                        <ul class="list-unstyled links">
-                            <li><a href="tel://02122121212">0212 21 21 212</a></li>
-                            <li><a href="tel://02122121213">0212 21 21 213</a></li>
-                            <li>
-                                <a href="mailto:busefer@bilet.com">busefer@bilet.com</a>
-                            </li>
+                        <ul class="list-unstyled links mb-0">
+                            <li><a href="tel://02122121212"><i class="bi bi-telephone text-warning me-2"></i>0212 212 12 12</a></li>
+                            <li><a href="mailto:busefer@bilet.com"><i class="bi bi-envelope text-warning me-2"></i>busefer@bilet.com</a></li>
                         </ul>
                     </div>
-                    <!-- /.widget -->
                 </div>
-                <!-- /.col-lg-4 -->
-                <div class="col-lg-4">
+                <div class="col-lg-5">
                     <div class="widget">
                         <h3>Hızlı Linkler</h3>
-                        <ul class="list-unstyled float-start links">
-                            <li><a href="#">Hakkımızda</a></li>
-                            <li><a href="#">Hizmetlerimiz</a></li>
-                            <li><a href="#">Misyonumuz&Vizyonumuz</a></li>
-                            <li><a href="#">Kullanım Koşulları</a></li>
-                            <li><a href="#">Gizlilik Politikası</a></li>
-                        </ul>
-                        <ul class="list-unstyled float-start links" style="padding-left:15px; margin-left: 30px;">
-                            <li><a href="#">Ortaklar</a></li>
-                            <li><a href="#">Kariyer</a></li>
-                            <li><a href="#" class="">Blog</a></li>
-                            <li><a href="#">İletişim</a></li>
-                        </ul>
+                        <div class="row">
+                            <div class="col-6">
+                                <ul class="list-unstyled links">
+                                    <li><a href="@Url.Action("Index", "Anasayfa")">Sefer Ara</a></li>
+                                    <li><a href="@Url.Action("BiletSorgula", "Anasayfa")">Bilet Sorgula (PNR)</a></li>
+                                    <li><a href="@Url.Action("Kampanyalar", "Anasayfa")">Kampanyalar</a></li>
+                                    <li><a href="@Url.Action("Hizmetlerimiz", "Anasayfa")">Hizmetlerimiz</a></li>
+                                </ul>
+                            </div>
+                            <div class="col-6">
+                                <ul class="list-unstyled links">
+                                    <li><a href="@Url.Action("Hakkımızda", "Anasayfa")">Hakkımızda</a></li>
+                                    <li><a href="@Url.Action("İletisim", "Anasayfa")">İletişim</a></li>
+                                    @if (isLoggedIn)
+                                    {
+                                        <li><a href="@Url.Action("Profilim", "Anasayfa")">Hesabım & Biletlerim</a></li>
+                                        <li><a href="@Url.Action("Cikis", "Login")">Çıkış Yap</a></li>
+                                    }
+                                    else
+                                    {
+                                        <li><a href="@Url.Action("Index", "Login")">Giriş Yap</a></li>
+                                        <li><a href="@Url.Action("KayitOl", "Login")">Kayıt Ol</a></li>
+                                    }
+                                </ul>
+                            </div>
+                        </div>
                     </div>
-                    <!-- /.widget -->
                 </div>
-                <!-- /.col-lg-4 -->
-                <div class="col-lg-4">
+                <div class="col-lg-3">
                     <div class="widget">
                         <h3>Sosyal Medya</h3>
-                        <ul class="list-unstyled social">
-                            <li><a href="#"><span class="icon-instagram"></span></a></li>
-                            <li><a href="#"><span class="icon-twitter"></span></a></li>
-                            <li><a href="#"><span class="icon-facebook"></span></a></li>
-                            <li><a href="#"><span class="icon-linkedin"></span></a></li>
-
+                        <p class="mb-3">Kampanya ve duyurulardan anında haberdar olun.</p>
+                        <ul class="list-unstyled social mb-3">
+                            <li><a href="@Url.Action("İletisim", "Anasayfa")" aria-label="Instagram"><span class="icon-instagram"></span></a></li>
+                            <li><a href="@Url.Action("İletisim", "Anasayfa")" aria-label="Twitter"><span class="icon-twitter"></span></a></li>
+                            <li><a href="@Url.Action("İletisim", "Anasayfa")" aria-label="Facebook"><span class="icon-facebook"></span></a></li>
+                            <li><a href="@Url.Action("İletisim", "Anasayfa")" aria-label="LinkedIn"><span class="icon-linkedin"></span></a></li>
                         </ul>
+                        <span class="badge bg-warning text-dark px-3 py-2 fw-semibold">
+                            <i class="bi bi-headset me-1"></i> 7/24 Yolcu Desteği
+                        </span>
                     </div>
-                    <!-- /.widget -->
                 </div>
-                <!-- /.col-lg-4 -->
             </div>
-            <!-- /.row -->
 
-            <div class="row mt-5">
+            <div class="row mt-5 pt-4 border-top border-secondary">
                 <div class="col-12 text-center">
-                    <p>
-                        &copy;
-                        <script>document.write(new Date().getFullYear());</script> BuSefer. Tüm hakları saklıdır.
+                    <p class="mb-1">
+                        &copy; @DateTime.Now.Year BuSefer. Tüm hakları saklıdır.
                     </p>
-                    <div>
+                    <div class="text-light opacity-75">
                         Tasarım ve geliştirme BuSefer ekibi tarafından yapılmıştır.
                     </div>
                 </div>
             </div>
         </div>
-        <!-- /.container -->
-    </div>
-    <!-- /.site-footer -->
+    </footer>
+
     <!-- Preloader -->
     <div id="overlayer"></div>
     <div class="loader">
@@ -342,16 +672,27 @@
         </div>
     </div>
 
-
     <script src="/util/js/bootstrap.bundle.min.js"></script>
     <script src="/util/js/tiny-slider.js"></script>
     <script src="/util/js/aos.js"></script>
-    <script src="/util/js/navbar.js"></script>
     <script src="/util/js/counter.js"></script>
     <script src="/util/js/custom.js"></script>
-    <script>  @RenderSection("Scripts", required: false)</script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        // Uyarı / onay pencereleri (SweetAlert). tip: true başarı, false hata, 'uyari' uyarı
+        window.bildir = window.bildir || function (tip, mesaj) {
+            var icon = tip === true ? 'success' : (tip === false ? 'error' : 'warning');
+            var baslik = tip === true ? 'İşlem başarılı' : (tip === false ? 'İşlem yapılamadı' : 'Uyarı');
+            if (typeof Swal === 'undefined') { window.alert(mesaj); return Promise.resolve(); }
+            return Swal.fire({ icon: icon, title: baslik, text: mesaj || '', confirmButtonText: 'Tamam', confirmButtonColor: '#2563eb' });
+        };
+        window.onayla = window.onayla || function (mesaj, onayMetni) {
+            if (typeof Swal === 'undefined') return Promise.resolve(window.confirm(mesaj));
+            return Swal.fire({ icon: 'question', title: 'Emin misiniz?', text: mesaj, showCancelButton: true,
+                confirmButtonText: onayMetni || 'Evet', cancelButtonText: 'Vazgeç', confirmButtonColor: '#d33' })
+                .then(function (r) { return r.isConfirmed; });
+        };
+    </script>
+    @RenderSection("Scripts", required: false)
 </body>
 </html>
-
-
-

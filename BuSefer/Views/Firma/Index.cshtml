@@ -1,7 +1,10 @@
-﻿@using BuSefer.Models
+﻿@*
+    FİRMA YÖNETİMİ (yalnızca Admin): firma ekleme, ad/IBAN güncelleme ve pasife alma. Sonuçlar SweetAlert ile gösterilir.
+*@
+@using BuSefer.Models
 @{
     
-    ViewBag.Title = "Index";
+    ViewBag.Title = "Firma Yönetimi";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 @model List<FirmaBilgiOzeti_Result>
@@ -169,15 +172,14 @@
                 data: data,
                 success: function (response) {
                     if (response.success) {
-                        alert(response.message);
                         $('#firmaModal').modal('hide');
-                        location.reload();
+                        bildir(true, response.message).then(function () { location.reload(); });
                     } else {
-                        alert('Hata: ' + response.message);
+                        bildir(false, response.message);
                     }
                 },
                 error: function () {
-                    alert('Sunucu hatası oluştu.');
+                    bildir(false, 'Sunucu hatası oluştu.');
                 }
             });
         });
@@ -201,15 +203,14 @@
                     data: { FirmaID: silinecekFirmaID },
                     success: function (response) {
                         if (response.success) {
-                            alert(response.message);
                             $('#silmeModal').modal('hide');
-                            location.reload();
+                            bildir(true, response.message).then(function () { location.reload(); });
                         } else {
-                            alert('Hata: ' + response.message);
+                            bildir(false, response.message);
                         }
                     },
                     error: function () {
-                        alert('Sunucu hatası oluştu.');
+                        bildir(false, 'Sunucu hatası oluştu.');
                     }
                 });
             }

@@ -1,3 +1,7 @@
+﻿@*
+    YOLCU YÖNETİMİ: satılmış biletlerin yolcu listesi, iptal (neden yazılır) ve iptali geri alma.
+    Kalkışa 24 saatten az kalan bilet iptal edilemez (sunucuda kontrol edilir).
+*@
 @model List<BuSefer.Models.YolcuBiletListItemViewModel>
 @{
     ViewBag.Title = "Yolcu Yönetimi";
@@ -145,7 +149,7 @@
                 var neden = $('#iptalNedeni').val();
 
                 if (!biletID) {
-                    alert('Bilet seçilemedi.');
+                    bildir(null, 'Bilet seçilemedi.');
                     return;
                 }
 
@@ -156,14 +160,13 @@
                     success: function (res) {
                         if (res && res.success) {
                             $('#iptalModal').modal('hide');
-                            alert('Bilet iptal edildi.');
-                            window.location.reload();
+                            bildir(true, (res && res.message) ? res.message : 'Bilet iptal edildi.').then(function () { window.location.reload(); });
                         } else {
-                            alert('İşlem başarısız: ' + (res ? res.message : 'Bilinmeyen hata'));
+                            bildir(null, 'İşlem başarısız: ' + (res ? res.message : 'Bilinmeyen hata'));
                         }
                     },
                     error: function () {
-                        alert('Sunucu hatası, işlem yapılamadı.');
+                        bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                     }
                 });
             });
@@ -174,23 +177,23 @@
                 var koltuk = $(this).data('koltuk');
                 if (!biletID) return;
 
-                if (!confirm('Bileti tekrar aktif etmek istiyor musunuz? (Koltuk: ' + koltuk + ')')) return;
-
+                onayla('Bileti tekrar aktif etmek istiyor musunuz? (Koltuk: ' + koltuk + ')', 'Evet, aktif et').then(function (ok) {
+                if (!ok) return;
                 $.ajax({
                     type: 'POST',
                     url: '/Yolcu/BiletAktifEt',
                     data: { biletID: biletID },
                     success: function (res) {
                         if (res && res.success) {
-                            alert('Bilet tekrar aktif edildi.');
-                            window.location.reload();
+                            bildir(true, (res && res.message) ? res.message : 'Bilet tekrar aktif edildi.').then(function () { window.location.reload(); });
                         } else {
-                            alert('İşlem başarısız: ' + (res ? res.message : 'Bilinmeyen hata'));
+                            bildir(null, 'İşlem başarısız: ' + (res ? res.message : 'Bilinmeyen hata'));
                         }
                     },
                     error: function () {
-                        alert('Sunucu hatası, işlem yapılamadı.');
+                        bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                     }
+                });
                 });
             });
         });

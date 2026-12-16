@@ -1,4 +1,10 @@
-﻿
+﻿@*
+    BİLET İŞLEMLERİ (BiletController.Index) - Admin, firma yöneticisi, yazıhane
+    Sefer listesi: doluluk çubuğu, gelir, yolcu sayısı ve "Otobüsü Gör" butonu.
+    "Otobüsü Gör" -> #seferOtobusModal içine _SeferKoltukGorunumu yüklenir (koltuk planı + gişe satışı).
+    Gişeden satış yapılıp pencere kapanınca liste yenilenir (sayılar güncel kalsın diye).
+*@
+
 @{
     /*
      * ===========================================
@@ -29,7 +35,7 @@
      * 3. FİYAT YÖNETİMİ VE OTOMATİK HESAPLAMA:
      *    - BiletFiyatlariniGuncelle(): Mevcut bilet fiyatlarını güncelle
      *    - BiletFiyatlariniSifirlaVeGuncelle(): Tüm fiyatları sıfırla ve yeniden hesapla
-     *    - SehirFiyatiHesapla() stored procedure kullanımı
+     *    - Fiyat: /Bilet/SehirFiyatiHesapla (sunucuda FiyatServisi ile hesaplanır)
      *    - Otomatik fiyat hesaplama: Şehir seçimi değiştiğinde
      *    - Güzergah bazlı fiyatlandırma sistemi
      *    - Real-time fiyat güncelleme
@@ -121,7 +127,7 @@
  }
 
 <div class="container-fluid">
-    @if ((Session["Rol"] as string) == "FirmaYetkili")
+    @if ((Session["Rol"] as string) == "FirmaYetkili" || (Session["Rol"] as string) == "Yazihane")
     {
         <div class="row">
             <div class="col-12">
@@ -292,8 +298,8 @@
                                                 <button type="button" class="btn btn-danger btn-sm biletSil" 
                                                         data-biletid="@bilet.BiletID"
                                                         data-pnr="@bilet.PNR"
-                                                        title="Sil">
-                                                    <i class="fas fa-trash"></i>
+                                                        title="Bileti iptal et">
+                                                    <i class="fas fa-ban"></i> İptal
                                                 </button>
                                             </td>
                                         </tr>
@@ -412,6 +418,14 @@
                             </div>
                         </div>
                     </div>
+                    <div id="indirimAlan" class="border rounded p-3" style="background:#f7f9ff">
+                        <label class="mb-2"><i class="fas fa-percent"></i> İndirim</label>
+                        <div class="form-row align-items-center">
+                            <div class="col-md-6 mb-2"><input type="text" id="kuponKodu" class="form-control text-uppercase" maxlength="30" placeholder="Kupon kodu (varsa)" /></div>
+                            <div class="col-md-6 mb-2"><button type="button" class="btn btn-outline-primary btn-block" id="btnIndirimHesapla"><i class="fas fa-calculator"></i> İndirimi hesapla</button></div>
+                        </div>
+                        <div id="indirimSonuc" class="text-muted">Sadık yolcu indirimi yolcuya göre kendiliğinden uygulanır. Kupon varsa yazıp hesaplayın.</div>
+                    </div>
                 </form>
             </div>
             <div class="modal-footer">
@@ -447,18 +461,18 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Bilet Silme Onayı</h5>
+                <h5 class="modal-title">Bilet İptal Onayı</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
-                <p>PNR: <strong id="silinecekPNR"></strong> olan bilet silinecek. Bu işlem geri alınamaz!</p>
+                <p>PNR: <strong id="silinecekPNR"></strong> olan bilet iptal edilecek ve koltuk boşa çıkacak. Kayıt silinmez, iptal geçmişinde kalır; Yolcu Yönetimi'nden tekrar aktif edilebilir.</p>
                 <p>Devam etmek istediğinizden emin misiniz?</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
-                <button type="button" class="btn btn-danger" id="silmeOnayBtn">Evet, Sil</button>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-danger" id="silmeOnayBtn">Evet, iptal et</button>
             </div>
         </div>
     </div>
@@ -466,6 +480,7 @@
 
 @section Scripts{
     <script>
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
         var silinecekBiletID = null;
 
         // FirmaYetkili: Sefer → Otobüs görünümü
@@ -493,48 +508,50 @@
             $('#biletForm')[0].reset();
             $('#biletModalTitle').text('Yeni Bilet Ekle');
             $('#biletKaydet').text('Kaydet');
+            $('#indirimAlan').show();
+            $('#indirimSonuc').removeClass().addClass('text-muted').text('Sadık yolcu indirimi yolcuya göre kendiliğinden uygulanır. Kupon varsa yazıp hesaplayın.');
         }
         
         // Bilet fiyatlarını güncelle
         function biletFiyatlariniGuncelle() {
-            if (confirm('Tüm bilet fiyatları güncellenecek. Devam etmek istediğinizden emin misiniz?')) {
+            onayla('Tüm bilet fiyatları güncellenecek. Devam etmek istediğinizden emin misiniz?').then(function (onay) {
+ if (!onay) return;
                 $.ajax({
                     type: 'POST',
                     url: '/Bilet/BiletFiyatlariniGuncelle',
                     success: function(res) {
                         if (res.success) {
-                            alert(res.message);
-                            window.location.reload();
+                            bildir(true, (res && res.message) ? res.message : res.message).then(function () { window.location.reload(); });
                         } else {
-                            alert('Hata: ' + res.message);
+                            bildir(null, 'Hata: ' + res.message);
                         }
                     },
                     error: function() {
-                        alert('Sunucu hatası, işlem yapılamadı.');
+                        bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                     }
                 });
-            }
+            });
         }
         
         // Bilet fiyatlarını sıfırla ve yeniden hesapla
         function biletFiyatlariniSifirlaVeGuncelle() {
-            if (confirm('DİKKAT: Tüm bilet fiyatları sıfırlanacak ve yeni sistemdeki hesaplamaya göre yeniden hesaplanacak. Bu işlem geri alınamaz! Devam etmek istiyor musunuz?')) {
+            onayla('DİKKAT: Tüm bilet fiyatları sıfırlanacak ve yeni sistemdeki hesaplamaya göre yeniden hesaplanacak. Bu işlem geri alınamaz! Devam etmek istiyor musunuz?').then(function (onay) {
+ if (!onay) return;
                 $.ajax({
                     type: 'POST',
                     url: '/Bilet/BiletFiyatlariniSifirlaVeGuncelle',
                     success: function(res) {
                         if (res.success) {
-                            alert(res.message);
-                            window.location.reload();
+                            bildir(true, (res && res.message) ? res.message : res.message).then(function () { window.location.reload(); });
                         } else {
-                            alert('Hata: ' + res.message);
+                            bildir(null, 'Hata: ' + res.message);
                         }
                     },
                     error: function() {
-                        alert('Sunucu hatası, işlem yapılamadı.');
+                        bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                     }
                 });
-            }
+            });
         }
 
         // Bilet güncelleme
@@ -559,6 +576,7 @@
 
             $('#biletModalTitle').text('Bilet Düzenle');
             $('#biletKaydet').text('Güncelle');
+            $('#indirimAlan').hide();
             $('#biletModal').modal('show');
         });
 
@@ -588,13 +606,10 @@
                                 success: function(fiyatRes) {
                                     if (fiyatRes.success) {
                                         $('#biletFiyati').val(fiyatRes.fiyat);
-                                        console.log('Hesaplanan fiyat:', fiyatRes.fiyat);
                                     } else {
-                                        console.log('Fiyat hesaplanamadı:', fiyatRes.message);
                                     }
                                 },
                                 error: function(xhr, status, error) {
-                                    console.log('Fiyat hesaplama hatası:', error);
                                 }
                             });
                         }
@@ -613,6 +628,27 @@
             fiyatHesapla();
         });
 
+        // İndirim önizleme (sadık yolcu + kupon)
+        function tl(v) { return Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'; }
+        $('#btnIndirimHesapla').click(function () {
+            var sefer = $('#seferSelect').val();
+            if (!sefer) return bildir('uyari', 'Önce sefer seçin.');
+            $.get('/Indirim/Hesapla', { SeferID: sefer, Tutar: $('#biletFiyati').val(), KuponKodu: $('#kuponKodu').val(), YolcuID: $('#yolcuSelect').val() || null })
+                .done(function (res) {
+                    if (!res.success) return $('#indirimSonuc').removeClass().addClass('text-danger').text(res.message);
+                    var d = res.data, h = '';
+                    if (d.KuponHatasi) h += '<div class="text-danger"><i class="fas fa-times-circle"></i> ' + $('<div>').text(d.KuponHatasi).html() + '</div>';
+                    if (d.Indirim > 0) h += '<div class="text-success" style="font-size:1.05rem"><i class="fas fa-check-circle"></i> ' + $('<div>').text(d.Aciklama).html() +
+                        ': <strong>-' + tl(d.Indirim) + '</strong> → ödenecek <strong>' + tl(d.Odenecek) + '</strong></div>';
+                    else h += '<div>İndirim uygulanmıyor. Ödenecek: <strong>' + tl(d.Tutar) + '</strong></div>';
+                    if (d.Notlar) h += '<div class="text-muted mt-1">' + $('<div>').text(d.Notlar).html() + '</div>';
+                    $('#indirimSonuc').removeClass().html(h);
+                });
+        });
+        $('#kuponKodu, #yolcuSelect, #seferSelect, #biletFiyati').on('change', function () {
+            $('#indirimSonuc').removeClass().addClass('text-muted').text('Değişiklik oldu; indirimi yeniden hesaplayabilirsiniz. Kaydederken indirim yine otomatik uygulanır.');
+        });
+
         // Bilet kaydet/güncelle
         $('#biletKaydet').click(function () {
             var isUpdate = $('#biletID').val() !== '';
@@ -625,7 +661,8 @@
                 BiletFiyati: parseFloat($('#biletFiyati').val()) || 0,
                 BaslangicSehirID: parseInt($('#baslangicSehir').val()) || 0,
                 VarisSehirID: parseInt($('#varisSehir').val()) || 0,
-                BiletDurumu: $('#biletDurumu').val() === 'true'
+                BiletDurumu: $('#biletDurumu').val() === 'true',
+                KuponKodu: $('#kuponKodu').val()
             };
 
             var url = isUpdate ? '/Bilet/BiletGuncelle' : '/Bilet/BiletEkle';
@@ -637,14 +674,13 @@
                 success: function (res) {
                     if (res.success) {
                         $('#biletModal').modal('hide');
-                        alert(isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!');
-                        window.location.reload();
+                        bildir(true, (res && res.message) ? res.message : isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!').then(function () { window.location.reload(); });
                     } else {
-                        alert('İşlem başarısız: ' + res.message);
+                        bildir(null, 'İşlem başarısız: ' + res.message);
                     }
                 },
                 error: function () {
-                    alert('Sunucu hatası, işlem yapılamadı.');
+                    bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                 }
             });
         });
@@ -664,17 +700,17 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <h6>Bilet Bilgileri</h6>
-                                    <p><strong>PNR:</strong> ${bilet.PNR}</p>
-                                    <p><strong>Koltuk No:</strong> ${bilet.KoltukNo}</p>
-                                    <p><strong>Fiyat:</strong> ${bilet.BiletFiyati} TL</p>
+                                    <p><strong>PNR:</strong> ${esc(bilet.PNR)}</p>
+                                    <p><strong>Koltuk No:</strong> ${esc(bilet.KoltukNo)}</p>
+                                    <p><strong>Fiyat:</strong> ${esc(bilet.BiletFiyati)} TL</p>
                                     <p><strong>Durum:</strong> ${bilet.BiletDurumu ? 'Aktif' : 'Pasif'}</p>
                                    
                                 </div>
                                 <div class="col-md-6">
                                     <h6>Yolcu Bilgileri</h6>
-                                    <p><strong>Ad Soyad:</strong> ${bilet.Ad} ${bilet.Soyad}</p>
-                                    <p><strong>TC:</strong> ${bilet.TC}</p>
-                                    <p><strong>Telefon:</strong> ${bilet.Telefon}</p>
+                                    <p><strong>Ad Soyad:</strong> ${esc(bilet.Ad)} ${esc(bilet.Soyad)}</p>
+                                    <p><strong>TC:</strong> ${esc(bilet.TC)}</p>
+                                    <p><strong>Telefon:</strong> ${esc(bilet.Telefon)}</p>
                                 </div>
                             </div>
                             <div class="row mt-3">
@@ -686,21 +722,21 @@
                                 </div>
                                 <div class="col-md-6">
                                     <h6>Otobüs Bilgileri</h6>
-                                    <p><strong>Plaka:</strong> ${bilet.Plaka}</p>
-                                    <p><strong>Model:</strong> ${bilet.ModelAdi}</p>
+                                    <p><strong>Plaka:</strong> ${esc(bilet.Plaka)}</p>
+                                    <p><strong>Model:</strong> ${esc(bilet.ModelAdi)}</p>
                                     <h6>Güzergah</h6>
-                                    <p><strong>${bilet.BaslangicSehir} → ${bilet.VarisSehir}</strong></p>
+                                    <p><strong>${esc(bilet.BaslangicSehir)} → ${esc(bilet.VarisSehir)}</strong></p>
                                 </div>
                             </div>
                         `;
                         $('#biletDetayContent').html(detayHTML);
                         $('#biletDetayModal').modal('show');
                     } else {
-                        alert('Detay yüklenemedi: ' + res.message);
+                        bildir(null, 'Detay yüklenemedi: ' + res.message);
                     }
                 },
                 error: function () {
-                    alert('Sunucu hatası, detay yüklenemedi.');
+                    bildir(null, 'Sunucu hatası, detay yüklenemedi.');
                 }
             });
         });
@@ -723,14 +759,13 @@
                 success: function (res) {
                     if (res.success) {
                         $('#silmeModal').modal('hide');
-                        alert('Silme başarılı!');
-                        window.location.reload();
+                        bildir(true, (res && res.message) ? res.message : 'Silme başarılı!').then(function () { window.location.reload(); });
     } else {
-                        alert('Silme başarısız: ' + res.message);
+                        bildir(null, 'İptal edilemedi: ' + res.message);
                     }
                 },
                 error: function () {
-                    alert('Sunucu hatası, silme yapılamadı.');
+                    bildir(null, 'Sunucu hatası, silme yapılamadı.');
                 }
             });
   });

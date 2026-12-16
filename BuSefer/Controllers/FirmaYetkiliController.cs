@@ -1,4 +1,5 @@
 ﻿using BuSefer.Models;
+using BuSefer.Infrastructure;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -75,9 +76,46 @@ namespace BuSefer.Controllers
                 ToplamHarcama = db.PersonelHarcama.Count(ph => ph.FirmaPersonel.FirmaID == firmaID)
             };
 
+            // Zengin panel verileri
+            var simdi = DateTime.Now;
+            var ayBasi = new DateTime(simdi.Year, simdi.Month, 1);
+            SeferPlanlayici.TamamlananlariKapat(db, firmaID);
+            OtobusStatusService.RefreshUpcomingStatuses(db, firmaID);
+            var filo = FiloServisi.Hesapla(db, firmaID, simdi);
+            ViewBag.Filo = filo;
+
+            var personel = db.FirmaPersonel.Where(p => p.FirmaID == firmaID && p.AktifMi).Select(p => p.YetkiTipi).ToList();
+            ViewBag.YoneticiSayisi = personel.Count(t => t == YetkiTipleri.Yonetici);
+            ViewBag.CalisanSayisi = personel.Count(t => t == YetkiTipleri.Calisan);
+            ViewBag.SurucuSayisi = personel.Count(t => t == YetkiTipleri.Surucu);
+            ViewBag.YazihaneSayisi = personel.Count(t => t == YetkiTipleri.Yazihane);
+
+            var aktifSeferler = filo.Seferler.Where(s => s.Durum == SeferDurumlari.Aktif).ToList();
+            ViewBag.Yolda = aktifSeferler.Count(s => s.Kalkis <= simdi && simdi < s.Varis);
+            ViewBag.BugunKalkan = aktifSeferler.Count(s => s.Kalkis.Date == simdi.Date);
+            ViewBag.YarinKalkan = aktifSeferler.Count(s => s.Kalkis.Date == simdi.Date.AddDays(1));
+            ViewBag.Gelecek7Gun = aktifSeferler.Count(s => s.Kalkis > simdi && s.Kalkis <= simdi.AddDays(7));
+            ViewBag.YaklasanSeferler = aktifSeferler.Where(s => s.Varis > simdi).OrderBy(s => s.Kalkis).Take(8).ToList();
+            ViewBag.SoforsuzSefer = aktifSeferler.Count(s => s.Kalkis > simdi && !s.SurucuID.HasValue);
+            ViewBag.Gecikmeli = aktifSeferler.Count(s => s.GecikmeDakika > 0 && s.Varis > simdi);
+
+            var aylikBilet = db.Bilet.Where(b => b.Sefer.Otobus.FirmaID == firmaID && b.BiletDurumu && b.AlisTarihi >= ayBasi);
+            ViewBag.AyBiletSayisi = aylikBilet.Count();
+            ViewBag.AyGelir = aylikBilet.Select(b => (decimal?)b.BiletFiyati).Sum() ?? 0m;
+            ViewBag.BekleyenAktarim = db.Bilet.Count(b => b.Sefer.Otobus.FirmaID == firmaID && b.BiletDurumu && b.Sefer.Durum == SeferDurumlari.Iptal);
+
+            var harcamalar = db.PersonelHarcama.Where(h => h.FirmaPersonel.FirmaID == firmaID);
+            ViewBag.AyHarcama = harcamalar.Where(h => h.Tarih >= ayBasi).Select(h => (decimal?)h.Tutar).Sum() ?? 0m;
+            ViewBag.SonHarcamalar = (from h in harcamalar
+                                     join k in db.Kullanici on h.FirmaPersonel.KullaniciID equals k.KullaniciID
+                                     orderby h.Tarih descending, h.HarcamaID descending
+                                     select new { h.Tarih, h.HarcamaTuru, h.Tutar, AdSoyad = k.Ad + " " + k.Soyad }).Take(5).ToList()
+                                     .Select(x => new Tuple<DateTime, string, decimal, string>(x.Tarih, x.HarcamaTuru, x.Tutar, x.AdSoyad)).ToList();
+
             return View(model);
         }
         
+        // Personel listesi: firma yöneticisi kendi personelini, Admin seçili firmanın personelini görür.
         public ActionResult PersonelIndex()
         {
             // GÜVENLİK KONTROLÜ 1: Giriş yapmış mı?
@@ -111,13 +149,35 @@ namespace BuSefer.Controllers
                     AdSoyad = fp.Kullanici.Ad + " " + fp.Kullanici.Soyad,
                     Telefon = fp.Kullanici.Telefon,
                     YetkiTipi = fp.YetkiTipi,
-                    YetkiTipiAciklama = fp.YetkiTipi == 1 ? "Yönetici" : (fp.YetkiTipi == 2 ? "Çalışan" : (fp.YetkiTipi == 3 ? "Sürücü" : "Bilinmiyor")),
+                    YetkiTipiAciklama = fp.YetkiTipi == 1 ? "Yönetici" : (fp.YetkiTipi == 2 ? "Çalışan" : (fp.YetkiTipi == 3 ? "Sürücü" : (fp.YetkiTipi == 4 ? "Yazıhane" : "Bilinmiyor"))),
                     Maas = fp.Maas,
                     AktifMi = fp.AktifMi
                 })
                 .OrderByDescending(x => x.AktifMi)
                 .ThenBy(x => x.AdSoyad)
                 .ToList();
+
+            // Aktif otobüsler (personel düzenlemede şoförün otobüsünü seçmek için)
+            var otobusler = db.Otobus
+                .Where(o => (o.Sil == true || o.Sil == null) && (!firmaID.HasValue || o.FirmaID == firmaID.Value))
+                .Select(o => new { o.OtobusID, o.Plaka, o.FirmaID, o.SurucuID, FirmaAdi = o.Firma.FirmaAdi })
+                .OrderBy(o => o.Plaka)
+                .ToList();
+            var adlar = deger.ToDictionary(x => x.PersonelID, x => x.AdSoyad);
+            foreach (var p in deger)
+            {
+                var o = otobusler.FirstOrDefault(x => x.SurucuID == p.PersonelID);
+                if (o != null) { p.OtobusID = o.OtobusID; p.OtobusPlaka = o.Plaka; }
+            }
+            ViewBag.OtobusSecenekleri = otobusler.Select(o => new
+            {
+                o.OtobusID,
+                o.FirmaID,
+                Metin = o.Plaka + (firmaID.HasValue ? "" : " (" + o.FirmaAdi + ")")
+                        + (o.SurucuID.HasValue && adlar.ContainsKey(o.SurucuID.Value) ? " - şoför: " + adlar[o.SurucuID.Value] : " - şoförsüz")
+            }).ToList()
+              .Select(x => new SelectListItem { Value = x.OtobusID + "|" + x.FirmaID, Text = x.Metin })
+              .ToList();
 
             if (rol == "FirmaYetkili")
             {
@@ -134,14 +194,8 @@ namespace BuSefer.Controllers
             else
             {
                 // Admin tüm firmaları görebilir
-                ViewBag.FirmaListesi = db.Firma
-                    .Where(f => f.Sil != false)
-                    .OrderBy(f => f.FirmaAdi)
-                    .Select(f => new SelectListItem
-                    {
-                        Value = f.FirmaID.ToString(),
-                        Text = f.FirmaAdi
-                    })
+                ViewBag.FirmaListesi = FirmaSecenekleri.Liste(db)
+                    .Select(f => new SelectListItem { Value = f.FirmaID.ToString(), Text = f.Etiket })
                     .ToList();
             }
             
@@ -163,8 +217,9 @@ namespace BuSefer.Controllers
         
         
         
+        // Firmaya personel ekler (Çalışan, Sürücü, Yazıhane...). Sürücü ise seçilen otobüse atanır.
         [HttpPost]
-        public JsonResult PersonelEkle(int FirmaID, int KullaniciID, byte YetkiTipi, decimal Maas, bool AktifMi)
+        public JsonResult PersonelEkle(int FirmaID, int KullaniciID, byte YetkiTipi, decimal Maas, bool AktifMi, int? OtobusID = null)
         {
             try
             {
@@ -191,6 +246,11 @@ namespace BuSefer.Controllers
                     }
                 }
 
+                if (!YetkiTipleri.Gecerli(YetkiTipi))
+                    return Json(new { success = false, message = "Geçersiz yetki tipi." });
+                if (Maas < 0)
+                    return Json(new { success = false, message = "Maaş negatif olamaz." });
+
                 // Aynı kullanıcı aynı firmaya birden fazla kez eklenmesin
                 // KURAL: 1 kullanıcı sadece 1 firmaya bağlı personel olabilir (firma fark etmeksizin)
                 var zatenVar = db.FirmaPersonel.Any(fp => fp.KullaniciID == KullaniciID);
@@ -213,19 +273,33 @@ namespace BuSefer.Controllers
                     AktifMi = AktifMi
                 };
                 
-                db.FirmaPersonel.Add(yeniPersonel);
-                db.SaveChanges();
-                
-                return Json(new { success = true, message = "Personel başarıyla eklendi." });
+                using (var tx = db.Database.BeginTransaction())
+                {
+                    db.FirmaPersonel.Add(yeniPersonel);
+                    db.SaveChanges();
+
+                    string hata;
+                    var notlar = OtobusAtamasiniUygula(yeniPersonel, OtobusID, out hata);
+                    if (hata != null)
+                        return Json(new { success = false, message = hata }); // tx commit edilmez, kayıt geri alınır
+
+                    db.SaveChanges();
+                    tx.Commit();
+
+                    var mesaj = "Personel başarıyla eklendi.";
+                    if (notlar.Any()) mesaj += " " + string.Join(" ", notlar);
+                    return Json(new { success = true, message = mesaj });
+                }
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
+        // Personelin yetki tipi, maaş, aktiflik ve otobüs atamasını günceller.
         [HttpPost]
-        public JsonResult PersonelGuncelle(int PersonelID, int FirmaID, int KullaniciID, byte YetkiTipi, decimal Maas, bool AktifMi)
+        public JsonResult PersonelGuncelle(int PersonelID, int FirmaID, int KullaniciID, byte YetkiTipi, decimal Maas, bool AktifMi, int? OtobusID = null)
         {
             try
             {
@@ -270,38 +344,50 @@ namespace BuSefer.Controllers
                         }
                     }
 
-                    // Aynı kullanıcı aynı firmada duplicate olmasın (kendisi hariç)
-                    // KURAL: 1 kullanıcı sadece 1 firmaya bağlı personel olabilir (kendisi hariç)
-                    var duplicate = db.FirmaPersonel.Any(fp =>
-                        fp.KullaniciID == KullaniciID &&
-                        fp.PersonelID != personel.PersonelID);
-                    if (duplicate)
+                    if (!YetkiTipleri.Gecerli(YetkiTipi))
+                        return Json(new { success = false, message = "Geçersiz yetki tipi." });
+                    if (Maas < 0)
+                        return Json(new { success = false, message = "Maaş negatif olamaz." });
+
+                    // Personel kaydının bağlı olduğu kullanıcı değiştirilemez (başka birinin hesabına geçirilmesin)
+                    if (KullaniciID != personel.KullaniciID)
+                        return Json(new { success = false, message = "Personelin bağlı olduğu kullanıcı değiştirilemez. Gerekirse yeni personel kaydı ekleyin." });
+
+                    var hata = YoneticiKuraliKontrol(personel, YetkiTipi, AktifMi, rol);
+                    if (hata != null)
+                        return Json(new { success = false, message = hata });
+
+                    using (var tx = db.Database.BeginTransaction())
                     {
-                        return Json(new { success = false, message = "Bu kullanıcı zaten bir firmaya personel olarak kayıtlı." });
+                        personel.FirmaID = FirmaID;
+                        personel.YetkiTipi = YetkiTipi;
+                        personel.Maas = Maas;
+                        personel.AktifMi = AktifMi;
+
+                        // Otobüs ataması: aktif Sürücü ise seçilen otobüse atanır;
+                        // değilse (veya otobüs seçilmediyse) kayıtlı olduğu otobüsten çıkarılır.
+                        string atamaHata;
+                        var notlar = OtobusAtamasiniUygula(personel, OtobusID, out atamaHata);
+                        if (atamaHata != null)
+                            return Json(new { success = false, message = atamaHata });
+
+                        db.SaveChanges();
+                        tx.Commit();
+
+                        var mesaj = "Personel başarıyla güncellendi.";
+                        if (notlar.Any()) mesaj += " " + string.Join(" ", notlar);
+                        return Json(new { success = true, message = mesaj });
                     }
-
-                    // Admin kullanıcı personel olamaz
-                    var isAdminUser = db.Admin.Any(a => a.KullaniciID == KullaniciID);
-                    if (isAdminUser)
-                        return Json(new { success = false, message = "Admin kullanıcı personel/firma yetkili olarak atanamaz." });
-
-                    personel.FirmaID = FirmaID;
-                    personel.KullaniciID = KullaniciID;
-                    personel.YetkiTipi = YetkiTipi;
-                    personel.Maas = Maas;
-                    personel.AktifMi = AktifMi;
-                    
-                    db.SaveChanges();
-                    return Json(new { success = true, message = "Personel başarıyla güncellendi." });
                 }
                 return Json(new { success = false, message = "Personel bulunamadı." });
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
+        // Personeli pasife alır; sürücüyse otobüslerinden de çıkarılır.
         [HttpPost]
         public JsonResult PersonelSil(int PersonelID)
         {
@@ -342,20 +428,97 @@ namespace BuSefer.Controllers
                         }
                     }
 
+                    var hata = YoneticiKuraliKontrol(personel, personel.YetkiTipi, false, rol);
+                    if (hata != null)
+                        return Json(new { success = false, message = hata });
+
                     personel.AktifMi = false; // Aktif değil yap
+                    var alinan = SurucuAtamaServisi.OtobuslerdenCikar(db, personel.PersonelID);
                     db.SaveChanges();
-                    return Json(new { success = true, message = "Personel pasif hale getirildi." });
+
+                    var mesaj = "Personel pasif hale getirildi.";
+                    if (alinan.Any())
+                        mesaj += " Şu otobüsler şoförsüz kaldı: " + string.Join(", ", alinan) + ".";
+                    return Json(new { success = true, message = mesaj });
                 }
                 return Json(new { success = false, message = "Personel bulunamadı." });
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
 
 
        
+        // Personelin otobüs atamasını uygular. Hata varsa "hata" doldurulur.
+        // - Aktif Sürücü + otobüs seçildi: o otobüse atanır (önceki şoförü ve kendi eski otobüsü boşa çıkar)
+        // - Aksi halde: kayıtlı olduğu otobüslerden çıkarılır
+        // Çağıran transaction içinde olmalı (şoför-otobüs tekil indeksi için ara kayıt yapılabilir).
+        private List<string> OtobusAtamasiniUygula(FirmaPersonel personel, int? otobusId, out string hata)
+        {
+            hata = null;
+            var notlar = new List<string>();
+            bool aktifSurucu = personel.AktifMi && personel.YetkiTipi == YetkiTipleri.Surucu;
+
+            if (aktifSurucu && otobusId.HasValue && otobusId.Value > 0)
+            {
+                var otobus = db.Otobus.FirstOrDefault(o => o.OtobusID == otobusId.Value && (o.Sil == true || o.Sil == null));
+                if (otobus == null)
+                {
+                    hata = "Seçilen otobüs bulunamadı veya silinmiş.";
+                    return notlar;
+                }
+                if (otobus.FirmaID != personel.FirmaID)
+                {
+                    hata = "Seçilen otobüs personelin firmasına ait değil.";
+                    return notlar;
+                }
+                if (otobus.SurucuID == personel.PersonelID)
+                    return notlar; // zaten bu otobüste
+
+                notlar.AddRange(SurucuAtamaServisi.Ata(db, otobus, personel.PersonelID));
+                notlar.Add("Şoför " + otobus.Plaka + " otobüsüne atandı.");
+                return notlar;
+            }
+
+            var alinan = SurucuAtamaServisi.OtobuslerdenCikar(db, personel.PersonelID);
+            if (alinan.Any())
+            {
+                notlar.Add(aktifSurucu
+                    ? "Şoför şu otobüsten çıkarıldı: " + string.Join(", ", alinan) + "."
+                    : "Kişi artık aktif sürücü olmadığı için şu otobüslerden çıkarıldı: " + string.Join(", ", alinan) + ".");
+            }
+            return notlar;
+        }
+
+        // Yönetici kuralları:
+        // - Firma Yöneticisi kendi kaydını pasif yapamaz veya kendi yetkisini düşüremez
+        // - Firmada en az bir aktif Yönetici kalmalıdır
+        private string YoneticiKuraliKontrol(FirmaPersonel personel, byte yeniYetkiTipi, bool yeniAktifMi, string rol)
+        {
+            bool yoneticiKalir = yeniAktifMi && yeniYetkiTipi == YetkiTipleri.Yonetici;
+
+            if (rol == "FirmaYetkili" && Session["PersonelID"] != null
+                && Convert.ToInt32(Session["PersonelID"]) == personel.PersonelID && !yoneticiKalir)
+            {
+                return "Kendi hesabınızı pasif yapamaz veya kendi yetkinizi düşüremezsiniz. Bunu başka bir Yönetici yapabilir.";
+            }
+
+            bool suAnYonetici = personel.AktifMi && personel.YetkiTipi == YetkiTipleri.Yonetici;
+            if (suAnYonetici && !yoneticiKalir)
+            {
+                bool baskaYoneticiVar = db.FirmaPersonel.Any(fp =>
+                    fp.FirmaID == personel.FirmaID &&
+                    fp.PersonelID != personel.PersonelID &&
+                    fp.AktifMi && fp.YetkiTipi == YetkiTipleri.Yonetici);
+                if (!baskaYoneticiVar)
+                    return "Firmada en az bir aktif Yönetici kalmalıdır. Önce başka bir personeli Yönetici yapın.";
+            }
+
+            return null;
+        }
+
         // PERSONEL HARCAMA YÖNETİMİ
         
 
@@ -450,6 +613,27 @@ namespace BuSefer.Controllers
                     Value = o.OtobusID.ToString(),
                     Text = (firmaID.HasValue ? (o.Plaka + " - " + o.OtobusModel.ModelAdi) : (o.Plaka + " - " + o.Firma.FirmaAdi + " - " + o.OtobusModel.ModelAdi))
                 }).ToList();
+
+            // Giriş yapan personelin ID'si (varsayılan seçim için)
+            int? currentPersonelId = Session["PersonelID"] as int?;
+            if (!currentPersonelId.HasValue && Session["KullaniciID"] != null)
+            {
+                int kid = Convert.ToInt32(Session["KullaniciID"]);
+                currentPersonelId = db.FirmaPersonel
+                    .Where(fp => fp.KullaniciID == kid && fp.AktifMi)
+                    .Select(fp => (int?)fp.PersonelID)
+                    .FirstOrDefault();
+            }
+            ViewBag.CurrentPersonelID = currentPersonelId;
+
+            // Sürücü -> Varsayılan Otobüs eşleşmesi
+            var surucuOtobusMap = db.Otobus
+                .Where(o => o.SurucuID.HasValue && (o.Sil == true || o.Sil == null) && (!firmaID.HasValue || o.FirmaID == firmaID.Value))
+                .Select(o => new { SurucuID = o.SurucuID.Value, o.OtobusID })
+                .ToList()
+                .GroupBy(x => x.SurucuID)
+                .ToDictionary(g => g.Key.ToString(), g => g.First().OtobusID); // JavaScriptSerializer sadece string anahtar kabul eder
+            ViewBag.SurucuOtobusMapJson = new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(surucuOtobusMap);
            
             return View(deger);
         }
@@ -505,13 +689,14 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
         
         
        
+        // Personele gider/harcama kaydı ekler (yakıt, yemek, avans vb.).
         [HttpPost]
         public JsonResult HarcamaEkle(int PersonelID, string HarcamaTuru, decimal Tutar, string Aciklama, bool HarcamaTipi, DateTime Tarih, int? OtobusID)
         {
@@ -549,9 +734,26 @@ namespace BuSefer.Controllers
                     }
                 }
 
-                // Otobüs seçimi opsiyonel; seçildiyse firmaya ait mi kontrol et
-                if (OtobusID.HasValue && OtobusID.Value > 0)
+                // Kural: Kişisel harcamada (HarcamaTipi == true) OtobusID daima null;
+                // Otobüs harcamasında (HarcamaTipi == false) OtobusID yoksa personelin varsayılan otobüsünü al, yine yoksa hata dön.
+                if (HarcamaTipi)
                 {
+                    OtobusID = null;
+                }
+                else
+                {
+                    if (!OtobusID.HasValue || OtobusID.Value <= 0)
+                    {
+                        var defaultBusId = db.Otobus
+                            .Where(o => o.SurucuID == firmaPersonel.PersonelID && (o.Sil == true || o.Sil == null))
+                            .Select(o => (int?)o.OtobusID)
+                            .FirstOrDefault();
+                        if (defaultBusId.HasValue)
+                            OtobusID = defaultBusId.Value;
+                        else
+                            return Json(new { success = false, message = "Otobüs harcaması için lütfen bir otobüs seçin." });
+                    }
+
                     if (rol == "FirmaYetkili")
                     {
                         var kullaniciFirmaID = (int)Session["FirmaID"];
@@ -567,10 +769,6 @@ namespace BuSefer.Controllers
                         if (!otobusOk)
                             return Json(new { success = false, message = "Seçilen otobüs aktif değil veya bulunamadı." });
                     }
-                }
-                else
-                {
-                    OtobusID = null;
                 }
 
                 // Tarih boş/invalid gelirse bugünü kullan
@@ -602,11 +800,12 @@ namespace BuSefer.Controllers
             {
                 
                 
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
         
+        // Harcama kaydını günceller.
         [HttpPost]
         public JsonResult HarcamaGuncelle(int HarcamaID, int PersonelID, string HarcamaTuru, decimal Tutar, string Aciklama, bool HarcamaTipi, DateTime Tarih, int? OtobusID)
         {
@@ -705,7 +904,7 @@ namespace BuSefer.Controllers
             catch (Exception ex)
             {
                 
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
@@ -713,6 +912,7 @@ namespace BuSefer.Controllers
        
        
         
+        // Harcama kaydını siler.
         [HttpPost]
         public JsonResult HarcamaSil(int HarcamaID)
         {
@@ -756,7 +956,7 @@ namespace BuSefer.Controllers
             catch (Exception ex)
             {
                 // 5. HATA YÖNETİMİ
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
 

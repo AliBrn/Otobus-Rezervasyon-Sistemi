@@ -40,6 +40,7 @@ namespace BuSefer
         public virtual DbSet<OtobusModel> OtobusModel { get; set; }
         public virtual DbSet<PersonelHarcama> PersonelHarcama { get; set; }
         public virtual DbSet<Sefer> Sefer { get; set; }
+        public virtual DbSet<SeferPlan> SeferPlan { get; set; }
         public virtual DbSet<SehirFiyat> SehirFiyat { get; set; }
         public virtual DbSet<Sehirler> Sehirler { get; set; }
         public virtual DbSet<Yolcu> Yolcu { get; set; }

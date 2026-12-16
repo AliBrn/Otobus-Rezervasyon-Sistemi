@@ -1,10 +1,18 @@
-using BuSefer.Models;
+﻿using BuSefer.Models;
 using System;
 using System.Linq;
 using System.Web.Mvc;
+using BuSefer.Infrastructure;
 
 namespace BuSefer.Controllers
-{
+{
+    /*
+     * YOLCU CONTROLLER - Satılmış biletlerin yolcu listesi (Admin, firma yöneticisi, yazıhane)
+     * - YolcuYonetimi: biletler yolcu bilgileriyle listelenir (firma kullanıcıları kendi firmasını görür).
+     * - BiletIptalEt: kalkışa 24 saatten az kalan bilet iptal EDİLEMEZ (kural bilerek tüm rollerde geçerli).
+     * - BiletAktifEt: iptal edilen bilet, koltuk boşsa ve sefer kalkmadıysa geri açılır.
+     * - Başka firmanın biletine işlem yapılamaz; firma kontrolü durum kontrolünden önce yapılır.
+     */
     public class YolcuController : Controller
     {
         private readonly BuSeferEntities db = new BuSeferEntities();
@@ -16,14 +24,14 @@ namespace BuSefer.Controllers
                 return RedirectToAction("Index", "Login");
 
             var rol = Session["Rol"] as string;
-            if (rol != "Admin" && rol != "FirmaYetkili")
+            if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
             {
                 if (rol == "Kullanici") return RedirectToAction("Index", "Anasayfa");
                 return RedirectToAction("Index", "Login");
             }
 
             int? firmaID = null;
-            if (rol == "FirmaYetkili")
+            if (rol == "FirmaYetkili" || rol == "Yazihane")
                 firmaID = (int)Session["FirmaID"];
 
             var list = (from b in db.Bilet
@@ -57,6 +65,7 @@ namespace BuSefer.Controllers
             return View(list);
         }
 
+        // Bileti iptal eder. KURAL: kalkışa 24 saatten az kalan biletler iptal edilemez (yazıhane dahil).
         [HttpPost]
         public JsonResult BiletIptalEt(int biletID, string iptalNedeni)
         {
@@ -66,17 +75,14 @@ namespace BuSefer.Controllers
                     return Json(new { success = false, message = "Oturum süresi dolmuş. Lütfen tekrar giriş yapın." });
 
                 var rol = Session["Rol"] as string;
-                if (rol != "Admin" && rol != "FirmaYetkili")
+                if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
                     return Json(new { success = false, message = "Bu işlem için yetkiniz yok." });
 
                 var bilet = db.Bilet.FirstOrDefault(b => b.BiletID == biletID);
                 if (bilet == null)
                     return Json(new { success = false, message = "Bilet bulunamadı." });
 
-                if (bilet.BiletDurumu == false)
-                    return Json(new { success = false, message = "Bu bilet zaten iptal edilmiş." });
-
-                if (rol == "FirmaYetkili")
+                if (rol == "FirmaYetkili" || rol == "Yazihane")
                 {
                     var firmaID = (int)Session["FirmaID"];
                     var ok = (from b in db.Bilet
@@ -88,6 +94,9 @@ namespace BuSefer.Controllers
                     if (!ok)
                         return Json(new { success = false, message = "Sadece kendi firmanızın biletini iptal edebilirsiniz." });
                 }
+
+                if (bilet.BiletDurumu == false)
+                    return Json(new { success = false, message = "Bu bilet zaten iptal edilmiş." });
 
                 // 24 saat kuralı: kalkışa 24 saatten az kaldıysa iptal yok
                 var sefer = db.Sefer.FirstOrDefault(s => s.SeferID == bilet.SeferID);
@@ -112,16 +121,16 @@ namespace BuSefer.Controllers
                 }
                 db.SaveChanges();
 
-                System.Diagnostics.Debug.WriteLine("Bilet iptal edildi. BiletID=" + biletID + ", Neden=" + (iptalNedeni ?? ""));
 
                 return Json(new { success = true, message = "Bilet iptal edildi." });
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
 
+        // İptal edilmiş bileti geri açar; koltuk o arada başkasına satıldıysa izin vermez.
         [HttpPost]
         public JsonResult BiletAktifEt(int biletID)
         {
@@ -131,17 +140,14 @@ namespace BuSefer.Controllers
                     return Json(new { success = false, message = "Oturum süresi dolmuş. Lütfen tekrar giriş yapın." });
 
                 var rol = Session["Rol"] as string;
-                if (rol != "Admin" && rol != "FirmaYetkili")
+                if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
                     return Json(new { success = false, message = "Bu işlem için yetkiniz yok." });
 
                 var bilet = db.Bilet.FirstOrDefault(b => b.BiletID == biletID);
                 if (bilet == null)
                     return Json(new { success = false, message = "Bilet bulunamadı." });
 
-                if (bilet.BiletDurumu == true)
-                    return Json(new { success = false, message = "Bu bilet zaten aktif." });
-
-                if (rol == "FirmaYetkili")
+                if (rol == "FirmaYetkili" || rol == "Yazihane")
                 {
                     var firmaID = (int)Session["FirmaID"];
                     var ok = (from b in db.Bilet
@@ -154,10 +160,15 @@ namespace BuSefer.Controllers
                         return Json(new { success = false, message = "Sadece kendi firmanızın biletini aktif edebilirsiniz." });
                 }
 
+                if (bilet.BiletDurumu == true)
+                    return Json(new { success = false, message = "Bu bilet zaten aktif." });
+
                 var sefer = db.Sefer.FirstOrDefault(s => s.SeferID == bilet.SeferID);
                 if (sefer == null)
                     return Json(new { success = false, message = "Sefer bulunamadı." });
 
+                if (sefer.Durum != 1)
+                    return Json(new { success = false, message = "Sefer aktif değil (iptal/tamamlandı); bilet aktif edilemez." });
                 var kalkis = sefer.BaslangicTarihi.Date.Add(sefer.KalkisZamani);
                 if (kalkis <= DateTime.Now)
                     return Json(new { success = false, message = "Kalkış geçmiş seferlerde bilet tekrar aktif edilemez." });
@@ -175,7 +186,7 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
 

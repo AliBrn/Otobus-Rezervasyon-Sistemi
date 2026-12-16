@@ -1,3 +1,7 @@
+@*
+    HESAP AYARLARI (panel kullanıcıları: Admin, firma yöneticisi, personel, yazıhane)
+    Sol: profil bilgileri (/Ayarlar/ProfilGuncelle). Sağ: şifre değiştirme (/Ayarlar/SifreGuncelle, mevcut şifre gerekir).
+*@
 @model BuSefer.Models.HesapAyarlarViewModel
 @{
     ViewBag.Title = "Ayarlar";
@@ -12,7 +16,7 @@
             <div class="d-flex justify-content-between align-items-center">
                 <div>
                     <h2 class="mb-1"><i class="fas fa-cog text-primary mr-2"></i>Ayarlar</h2>
-                    @if (rol == "FirmaYetkili")
+                    @if (rol == "FirmaYetkili" || rol == "Personel" || rol == "Yazihane")
                     {
                         <div class="text-muted">@(!string.IsNullOrWhiteSpace(firmaAdi) ? firmaAdi : "Firma") - Hesap işlemleri</div>
                     }
@@ -100,11 +104,11 @@
                         <div class="form-row">
                             <div class="form-group col-md-6">
                                 <label>Yeni Şifre</label>
-                                <input name="YeniSifre" type="password" class="form-control" minlength="6" required />
+                                <input name="YeniSifre" type="password" class="form-control" minlength="8" maxlength="64" required />
                             </div>
                             <div class="form-group col-md-6">
                                 <label>Yeni Şifre (Tekrar)</label>
-                                <input name="YeniSifreTekrar" type="password" class="form-control" minlength="6" required />
+                                <input name="YeniSifreTekrar" type="password" class="form-control" minlength="8" maxlength="64" required />
                             </div>
                         </div>
                         <button type="submit" class="btn btn-warning">

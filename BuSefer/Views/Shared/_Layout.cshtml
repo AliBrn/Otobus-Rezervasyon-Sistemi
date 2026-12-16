@@ -1,4 +1,8 @@
-﻿<!DOCTYPE html>
+﻿@*
+    PANEL ŞABLONU (Admin, firma yöneticisi, personel, yazıhane): rol bazlı yan menü, üst bar, CSRF (_Guvenlik),
+    SweetAlert yardımcıları bildir(tip, mesaj) ve onayla(mesaj). Menüde yalnızca rolün erişebildiği sayfalar görünür.
+*@
+<!DOCTYPE html>
 @{
     // Fail-safe: Login olmadan layout render edilmesin
     if (Session == null || Session["KullaniciID"] == null)
@@ -8,7 +12,9 @@
     }
 
     var rol = Session["Rol"] as string;
-    var isPanelUser = (rol == "Admin" || rol == "FirmaYetkili");
+    // Yönetim menüsü sadece Admin ve firma Yöneticisi için; Personel (Çalışan/Sürücü) sadece kendi panelini görür
+    var isYonetimUser = (rol == "Admin" || rol == "FirmaYetkili");
+    var isPanelUser = isYonetimUser || rol == "Personel" || rol == "Yazihane";
 
     // Karşılama metni için (Layout içinde hızlı çözüm)
     string adSoyad = "";
@@ -26,7 +32,7 @@
                 adSoyad = ((k.Ad ?? "") + " " + (k.Soyad ?? "")).Trim();
             }
 
-            if (rol == "FirmaYetkili" && Session["FirmaID"] != null)
+            if ((rol == "FirmaYetkili" || rol == "Personel" || rol == "Yazihane") && Session["FirmaID"] != null)
             {
                 int firmaId;
                 if (int.TryParse(Session["FirmaID"].ToString(), out firmaId))
@@ -49,9 +55,12 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Deneme</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/Content/ikon/busefer-32.png?v=3" />
+    <link rel="apple-touch-icon" href="/Content/ikon/busefer-180.png?v=3" />
+    <title>BuSefer · Otobüs Bilet Sistemi</title>
+    @Html.Partial("_Guvenlik")
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <script src="https://kit.fontawesome.com/a2e0c6a8bb.js" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <style>
         body {
             background-color: #f8f9fa;
@@ -74,9 +83,9 @@
             .sidebar a {
                 color: white;
                 display: block;
-                padding: 0.25rem 0.5rem; /* Küçültülmüş padding */
+                padding: 0.5rem 0.75rem;
                 text-decoration: none;
-                font-size: 0.85rem; /* Küçültülmüş font */
+                font-size: 0.95rem;
                 border-radius: 0.25rem;
             }
 
@@ -124,10 +133,36 @@
             background-color: #343a40;
         }
 
+        /* ===== Panel teması: okunur yazı, ferah boşluk ===== */
+        body { font-size: 1rem; color: #1f2937; }
+        small, .small { font-size: .9rem !important; }
+        .text-muted { color: #5f6b7a !important; }
+        h3, .h3 { font-size: 1.6rem; }
+        .card { border: 1px solid #e3e7ed; border-radius: .75rem; box-shadow: 0 1px 3px rgba(16,24,40,.06); }
+        .card-header { background: #fff; padding: 1.1rem 1.5rem; border-bottom: 1px solid #e3e7ed; border-radius: .75rem .75rem 0 0 !important; }
+        .card-body { padding: 1.5rem; }
+        .table { font-size: .97rem; }
+        .table th { font-weight: 600; white-space: nowrap; }
+        .table td, .table th { padding: .8rem .9rem; vertical-align: middle; }
+        .table-sm td, .table-sm th { padding: .6rem .75rem; }
+        .thead-light th { background: #f3f5f8 !important; color: #374151; }
+        .btn { border-radius: .5rem; }
+        .btn-sm { font-size: .9rem; padding: .35rem .7rem; }
+        .badge { font-size: .85rem; padding: .4em .65em; font-weight: 600; }
+        .form-group { margin-bottom: 1.25rem; }
+        label { font-weight: 600; margin-bottom: .4rem; }
+        .form-control { font-size: 1rem; }
+        .modal-header { padding: 1.1rem 1.5rem; }
+        .modal-body { padding: 1.5rem; }
+        .modal-footer { padding: 1rem 1.5rem; }
+        .modal-title { font-size: 1.3rem; font-weight: 600; }
+        .alert { border-radius: .6rem; padding: 1rem 1.25rem; }
+        .btn i + span, .btn i { margin-right: .3rem; }
+
         /* Ana içerik padding */
         .main-content {
             margin-left: 250px;
-            padding: 1.5rem !important;
+            padding: 2rem !important;
             min-height: 100vh;
         }
 
@@ -150,22 +185,56 @@
     @RenderSection("Styles", required: false)
 </head>
 <body>
+@if (TempData["Uyari"] != null)
+{
+    <div id="genelUyari" role="alert" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:3000;max-width:560px;width:calc(100% - 32px);background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:10px;padding:12px 40px 12px 16px;box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:14px">
+        @TempData["Uyari"]
+        <button type="button" aria-label="Kapat" onclick="this.parentNode.remove()" style="position:absolute;right:10px;top:8px;border:0;background:none;font-size:20px;line-height:1;color:#9a3412">&times;</button>
+    </div>
+    <script>setTimeout(function () { var u = document.getElementById('genelUyari'); if (u) u.remove(); }, 7000);</script>
+}
+
     <div class="container-fluid p-0">
             <!-- Sidebar -->
             <div class="sidebar bg-dark text-white vh-100 p-3">
                 <h4 class="text-center mb-4">Otobüs Yönetimi</h4>
 
                 <div class="d-grid gap-2">
-                    <a href="#" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-home"></i>Anasayfa</a>
-                    <a href="/Admin/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-tachometer-alt"></i>Dashboard</a>
+                    @if (rol == "Admin")
+                    {
+                        <a href="/Admin/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-tachometer-alt"></i>Admin Dashboard</a>
+                    }
+                    else if (rol == "FirmaYetkili")
+                    {
+                        <a href="/FirmaYetkili/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-tachometer-alt"></i>Firma Dashboard</a>
+                    }
+                    else if (rol == "Personel")
+                    {
+                        <a href="/PersonelPanel/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-id-badge"></i>Personel Paneli</a>
+                    }
+                    else if (rol == "Yazihane")
+                    {
+                        <a href="/Sefer/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-calendar-alt"></i>Sefer Operasyonu</a>
+                        <a href="/Sefer/Filo" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-bus"></i>Filo Durumu</a>
+                        <a href="/Sefer/Harita" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-map-marked-alt"></i>Sefer Haritası</a>
+                        <a href="/Bilet/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-ticket-alt"></i>Bilet İşlemleri</a>
+                        <a href="/Yolcu/YolcuYonetimi" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-users"></i>Yolcular</a>
+                        <a href="/PersonelPanel/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-id-badge"></i>Bilgilerim</a>
+                    }
                 </div>
+
+                @if (isYonetimUser)
+                {
 
                 <hr class="bg-light" />
 
                 <!-- Firma İşlemleri -->
                 <h5 class="text-uppercase mb-3"><i class="fas fa-building"></i> Firma İşlemleri</h5>
                 <div class="d-grid gap-2">
-                    <a href="/Firma/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-building"></i>Firma Yönetimi</a>
+                    @if (rol == "Admin")
+                    {
+                        <a href="/Firma/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-building"></i>Firma Yönetimi</a>
+                    }
                     <a href="/FirmaYetkili/PersonelIndex" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-users"></i>Personel Yönetimi</a>
                     <a href="/FirmaYetkili/PersonelHarcamaIndex" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-money-bill"></i>Personel Harcamaları</a>
                 </div>
@@ -183,8 +252,11 @@
                 <!-- Sefer İşlemleri -->
                 <h5 class="text-uppercase mb-3"><i class="fas fa-route"></i> Sefer İşlemleri</h5>
                 <div class="d-grid gap-2">
-                    <a href="/Sefer/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-calendar-alt"></i>Sefer Yönetimi</a>
-                    <a href="/Guzergah/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-map-marked-alt"></i>Güzergah Yönetimi</a>
+                    <a href="/Sehir/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-city"></i>1. Şehirler ve Fiyatlar</a>
+                    <a href="/Guzergah/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-map-marked-alt"></i>2. Güzergah Yönetimi</a>
+                    <a href="/Sefer/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-calendar-alt"></i>3. Sefer Yönetimi</a>
+                    <a href="/Sefer/Filo" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-bus"></i>Filo Durumu</a>
+                        <a href="/Sefer/Harita" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-map-marked-alt"></i>Sefer Haritası</a>
                 </div>
 
                 <hr class="bg-light" />
@@ -194,29 +266,12 @@
                 <div class="d-grid gap-2">
                     <a href="/Yolcu/YolcuYonetimi" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-users"></i>Yolcu Yönetimi</a>
                     <a href="/Bilet/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-ticket-alt"></i>Bilet Yönetimi</a>
+                    <a href="/Indirim/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-percent"></i>İndirim ve Kuponlar</a>
                 </div>
 
                 <hr class="bg-light" />
 
-                <!-- Ödeme İşlemleri -->
-                <h5 class="text-uppercase mb-3"><i class="fas fa-credit-card"></i> Ödeme İşlemleri</h5>
-                <div class="d-grid gap-2">
-                    <a href="#" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-money-bill-wave"></i>Ödeme Yönetimi</a>
-                    <a href="#" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-file-invoice"></i>Fatura Yönetimi</a>
-                </div>
-
-                <hr class="bg-light" />
-
-                <!-- Şehir İşlemleri -->
-                <h5 class="text-uppercase mb-3"><i class="fas fa-city"></i> Şehir İşlemleri</h5>
-                <div class="d-grid gap-2">
-                    <a href="/Sehir/Index" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-map"></i>Şehir Yönetimi</a>
-                    <a href="#" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-tags"></i>Şehir Fiyatları</a>
-                </div>
-
-                <hr class="bg-light" />
-
-                @if (rol == "Admin")
+                if (rol == "Admin")
                 {
                     <!-- Kullanıcı İşlemleri -->
                     <h5 class="text-uppercase mb-3"><i class="fas fa-user-cog"></i> Kullanıcı İşlemleri</h5>
@@ -233,6 +288,7 @@
                     <a href="/Raporlar/GelirAnalizi" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-chart-line"></i>Gelir Analizi</a>
                     <a href="/Raporlar/GiderAnalizi" class="btn btn-outline-light btn-sm text-start"><i class="fas fa-chart-area"></i>Gider Analizi</a>
                 </div>
+                }
 
                 @if (isPanelUser)
                 {
@@ -265,6 +321,14 @@
                             @if (rol == "FirmaYetkili")
                             {
                                 <span><strong>@(string.IsNullOrWhiteSpace(firmaAdi) ? "Firma" : firmaAdi)</strong> Firma Yetkilisi <strong>@(string.IsNullOrWhiteSpace(adSoyad) ? "Kullanıcı" : adSoyad)</strong>, hoşgeldiniz.</span>
+                            }
+                            else if (rol == "Yazihane")
+                            {
+                                <span><strong>@(string.IsNullOrWhiteSpace(firmaAdi) ? "Firma" : firmaAdi)</strong> yazıhane görevlisi <strong>@(string.IsNullOrWhiteSpace(adSoyad) ? "Kullanıcı" : adSoyad)</strong>, hoşgeldiniz.</span>
+                            }
+                            else if (rol == "Personel")
+                            {
+                                <span><strong>@(string.IsNullOrWhiteSpace(firmaAdi) ? "Firma" : firmaAdi)</strong> personeli <strong>@(string.IsNullOrWhiteSpace(adSoyad) ? "Kullanıcı" : adSoyad)</strong>, hoşgeldiniz.</span>
                             }
                             else
                             {
@@ -315,6 +379,33 @@
     }
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        // Ekle / düzenle / sil işlemlerinin sonucunu pop-up ile gösterir.
+        // tip: true = başarılı, false = hata, null = mesajdan tahmin edilir. Promise döner (kapanınca devam).
+        function bildir(tip, mesaj) {
+            mesaj = (mesaj === undefined || mesaj === null) ? '' : String(mesaj);
+            if (tip === null || tip === undefined) {
+                if (/başarısız|hata|bulunamadı|yetki/i.test(mesaj)) tip = false;
+                else if (/başarı|eklendi|güncellendi|silindi|kaydedildi|tamamlandı/i.test(mesaj)) tip = true;
+                else tip = 'uyari';
+            }
+            var icon = tip === true ? 'success' : (tip === false ? 'error' : 'warning');
+            var baslik = tip === true ? 'İşlem başarılı' : (tip === false ? 'İşlem yapılamadı' : 'Uyarı');
+            if (typeof Swal === 'undefined') { window.alert(baslik + '\n' + mesaj); return Promise.resolve(); }
+            return Swal.fire({ icon: icon, title: baslik, text: mesaj, confirmButtonText: 'Tamam' });
+        }
+
+        // Onay penceresi: Promise<bool>
+        function onayla(mesaj, onayMetni) {
+            if (typeof Swal === 'undefined') return Promise.resolve(window.confirm(mesaj));
+            return Swal.fire({
+                icon: 'question', title: 'Emin misiniz?', text: mesaj,
+                showCancelButton: true, confirmButtonText: onayMetni || 'Evet', cancelButtonText: 'Vazgeç',
+                confirmButtonColor: '#d33'
+            }).then(function (r) { return r.isConfirmed; });
+        }
+    </script>
     @RenderSection("Scripts", required: false)
 </body>
 </html>

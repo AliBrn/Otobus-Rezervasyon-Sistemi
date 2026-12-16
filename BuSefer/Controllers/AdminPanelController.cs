@@ -1,4 +1,5 @@
-﻿using BuSefer.Models;
+﻿using BuSefer.Infrastructure;
+using BuSefer.Models;
 using System;
 using System.Collections.Generic;
 using System.Data.Entity;
@@ -81,8 +82,9 @@ namespace BuSefer.Controllers
                 .DefaultIfEmpty(0m)
                 .Max() ?? 0m;
 
-            // Toplam gelir: tüm firmalardaki biletlerden (iptal dahil), basit toplam
+            // Toplam gelir: tüm firmalardaki geçerli (iptal edilmemiş) biletler; BiletFiyati indirimden sonraki ödenen tutardır
             var toplamGelir = db.Bilet
+                .Where(b => b.BiletDurumu)
                 .Select(b => (decimal?)b.BiletFiyati)
                 .DefaultIfEmpty(0m)
                 .Sum() ?? 0m;
@@ -92,11 +94,11 @@ namespace BuSefer.Controllers
                 .DefaultIfEmpty(0m)
                 .Sum() ?? 0m;
 
-            // “Aktif sefer” admin tanımı: sistemde oluşturulmuş toplam sefer sayısı
-            var aktifSefer = db.Sefer.Count();
+            // Aktif sefer: durumu Aktif olan (iptal edilmemiş, tamamlanmamış) seferler
+            var aktifSefer = db.Sefer.Count(s => s.Durum == SeferDurumlari.Aktif);
 
             // “Toplam fatura” yerine: bugün kalkan sefer sayısı
-            var bugunKalkanSefer = db.Sefer.Count(s =>
+            var bugunKalkanSefer = db.Sefer.Count(s => s.Durum != SeferDurumlari.Iptal &&
                 System.Data.Entity.DbFunctions.TruncateTime(s.BaslangicTarihi) == today);
 
             // Rol kümeleri (distinct + çakışma toleranslı)
@@ -119,19 +121,19 @@ namespace BuSefer.Controllers
                 .Sum() ?? 0m;
 
             // Toplam kullanıcı: Admin + FirmaYetkili hariç (kalan “normal kullanıcı”) – tek role düşsün
-            var toplamNormalKullanici = db.Kullanici.Count(k => !adminUserIds.Contains(k.KullaniciID) && !personelUserIds.Contains(k.KullaniciID));
+            var toplamNormalKullanici = db.Kullanici.Count(k => k.Sil != false && !adminUserIds.Contains(k.KullaniciID) && !personelUserIds.Contains(k.KullaniciID));
 
             var degerler = new Degerler
             {
                 // FİRMA İSTATİSTİKLERİ (soft delete filtreli)
                 // Toplam firma: sistemde kayıtlı tüm firmalar (aktif/pasif dahil)
-                ToplamFirma = db.Firma.Count(),
+                ToplamFirma = db.Firma.Count(f => f.Sil != false),
                 ToplamCalisan = toplamAktifCalisan,
                 FirmaCalisan = db.FirmaPersonel.Count(),
 
                 // ULAŞIM İSTATİSTİKLERİ
                 // Toplam otobüs: sistemde kayıtlı tüm otobüsler (aktif/pasif dahil)
-                ToplamOtobus = db.Otobus.Count(),
+                ToplamOtobus = db.Otobus.Count(o => o.Sil != false),
                 // “Toplam güzergah” kartı aktif güzergahı gösterecek; bu alanı genel sayım için koruyoruz.
                 TanimliGuzergah = db.Guzergah.Count(),
                 ToplamSehir = db.Sehirler.Count(),

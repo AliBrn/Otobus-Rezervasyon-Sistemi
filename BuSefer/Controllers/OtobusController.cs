@@ -41,6 +41,38 @@ namespace BuSefer.Controllers
         // Entity Framework veritabanı bağlantısı
         BuSeferEntities db = new BuSeferEntities();
         
+        // Plakayı tek biçime getirir: baştaki/sondaki boşluklar silinir, büyük harf, tek boşluk
+        private static string PlakaDuzenle(string plaka)
+        {
+            if (string.IsNullOrWhiteSpace(plaka)) return null;
+            var parcalar = plaka.Trim().ToUpper(new System.Globalization.CultureInfo("tr-TR"))
+                .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return string.Join(" ", parcalar);
+        }
+
+        // Koltuk sayısı ve düzeni: düzen 1+1 / 2+1 / 2+2, sayı 10-80
+        private static string KoltukHatasi(OtobusViewModel m)
+        {
+            var duzen = (m.KoltukDuzeni ?? "").Replace(" ", "");
+            if (duzen != "1+1" && duzen != "2+1" && duzen != "2+2")
+                return "Koltuk düzeni 2+1, 2+2 ya da 1+1 olmalı.";
+            if (m.KoltukSayisi < 10 || m.KoltukSayisi > 80)
+                return "Koltuk sayısı 10 ile 80 arasında olmalı.";
+            m.KoltukDuzeni = duzen;
+            return null;
+        }
+
+        // Aynı plaka (boşluklar yok sayılarak) silinmemiş başka bir otobüste var mı?
+        private bool PlakaKullaniliyor(string plaka, int? haricOtobusId)
+        {
+            var bosluksuz = plaka.Replace(" ", "");
+            return db.Otobus
+                .Where(o => (o.Sil == true || o.Sil == null) && (!haricOtobusId.HasValue || o.OtobusID != haricOtobusId.Value))
+                .Select(o => o.Plaka)
+                .ToList()
+                .Any(p => (p ?? "").Replace(" ", "").ToUpper(new System.Globalization.CultureInfo("tr-TR")) == bosluksuz);
+        }
+
         // GET: Otobus - Otobüs yönetim sayfası
         public ActionResult Index()
         {
@@ -79,6 +111,10 @@ namespace BuSefer.Controllers
             var liste = (from o in otobusQuery
                          join f in db.Firma on o.FirmaID equals f.FirmaID
                          join m in db.OtobusModel on o.ModelID equals m.ModelID
+                         join fp in db.FirmaPersonel on o.SurucuID equals fp.PersonelID into fpJoin
+                         from surucu in fpJoin.DefaultIfEmpty()
+                         join sk in db.Kullanici on surucu.KullaniciID equals sk.KullaniciID into skJoin
+                         from surucuUser in skJoin.DefaultIfEmpty()
                          select new OtobusViewModel
                          {
                              OtobusID = o.OtobusID,
@@ -94,18 +130,37 @@ namespace BuSefer.Controllers
                              Klima = m.Klima,
                              Internet = m.Internet,
                              SarjTipi = m.SarjTipi,
-                             ModelAdi = m.ModelAdi
+                             ModelAdi = m.ModelAdi,
+                             SurucuID = o.SurucuID,
+                             SurucuAdi = surucuUser != null ? (surucuUser.Ad + " " + surucuUser.Soyad) : "Atanmamış"
                          }).ToList();
+
+            // Aktif sürücü listesi (YetkiTipi == 3)
+            var surucuQuery = db.FirmaPersonel.Where(fp => fp.YetkiTipi == 3 && fp.AktifMi);
+            if (rol == "FirmaYetkili")
+            {
+                var firmaID = (int)Session["FirmaID"];
+                surucuQuery = surucuQuery.Where(fp => fp.FirmaID == firmaID);
+            }
+            // Sürücünün şu an kayıtlı olduğu otobüs de gösterilir (bir şoför = bir otobüs)
+            ViewBag.SurucuListesi = (from fp in surucuQuery
+                                     join k in db.Kullanici on fp.KullaniciID equals k.KullaniciID
+                                     let mevcutPlaka = db.Otobus.Where(o => o.SurucuID == fp.PersonelID && o.Sil == true).Select(o => o.Plaka).FirstOrDefault()
+                                     orderby k.Ad, k.Soyad
+                                     select new SelectListItem
+                                     {
+                                         Value = fp.PersonelID.ToString(),
+                                         Text = k.Ad + " " + k.Soyad + " (" + fp.Firma.FirmaAdi + ")"
+                                                + (mevcutPlaka != null ? " - şu an " + mevcutPlaka : " - otobüssüz")
+                                     }).ToList();
 
             // Firma Dropdown listelemek (rol bazlı filtreleme)
             if (rol == "Admin")
             {
                 // Admin tüm firmaları görebilir
-                ViewBag.FirmaListesi = db.Firma.Where(f => f.Sil != false).Select(f => new SelectListItem
-                {
-                    Value = f.FirmaID.ToString(),
-                    Text = f.FirmaAdi
-                }).ToList();
+                ViewBag.FirmaListesi = FirmaSecenekleri.Liste(db)
+                    .Select(f => new SelectListItem { Value = f.FirmaID.ToString(), Text = f.Etiket })
+                    .ToList();
             }
             else if (rol == "FirmaYetkili")
             {
@@ -124,6 +179,24 @@ namespace BuSefer.Controllers
 
             // İstatistikleri hesapla (SADE 3 durum) - rol filtreli, güncel veri
             ViewBag.ToplamArac = otobusQuery.Count();
+            // Anlık durum ayrıntısı: dinlenmede = sefer arası mola (planlı sonraki seferi var), boşta = park halinde
+            foreach (var fid in liste.Select(x => x.FirmaID).Distinct().ToList())
+            {
+                var filo = FiloServisi.Hesapla(db, fid);
+                foreach (var d in filo.Otobusler)
+                {
+                    var vm = liste.FirstOrDefault(x => x.OtobusID == d.OtobusID);
+                    if (vm == null) continue;
+                    vm.DurumRenk = d.DurumRenk;
+                    vm.Renk = d.Renk;
+                    vm.Konum = d.Konum;
+                    vm.DurumMetin = d.Durum == "Dinlenmede" ? "Sefer arası dinlenme" : d.Durum == "Boşta" ? "Boşta (park halinde)" : d.Durum;
+                    vm.DurumAlt = d.Detay;
+                }
+            }
+            ViewBag.BostaArac = liste.Count(x => x.DurumMetin != null && x.DurumMetin.StartsWith("Boşta"));
+            ViewBag.MolaArac = liste.Count(x => x.DurumMetin == "Sefer arası dinlenme");
+
             ViewBag.SeferdeArac = otobusQuery.Count(o => o.OtobusDurumu == OtobusStatusService.Seferde);
             ViewBag.BakimdaArac = otobusQuery.Count(o => o.OtobusDurumu == OtobusStatusService.Bakimda);
             ViewBag.DinlenmedeArac = otobusQuery.Count(o => o.OtobusDurumu == OtobusStatusService.Dinlenmede);
@@ -138,11 +211,14 @@ namespace BuSefer.Controllers
 
         }
 
+        // Güncelleme listedeki pencereden yapılır; adres doğrudan açılırsa listeye döner.
         public ActionResult Guncelle()
         {
-            return View();
+            // Güncelleme Otobüs listesindeki pencereden yapılır; doğrudan açılırsa listeye dön
+            return RedirectToAction("Index");
         }
 
+        // Otobüs bilgilerini (plaka, koltuk düzeni, durum, şoför) günceller. Şoför başka otobüsteyse oradan alınır.
         [HttpPost]
         public ActionResult Guncelle(OtobusViewModel model)
         {
@@ -180,14 +256,58 @@ namespace BuSefer.Controllers
                         }
                     }
 
+                    // Plaka kontrolü (boş olamaz, başka aktif otobüste olamaz)
+                    var plaka = PlakaDuzenle(model.Plaka);
+                    if (string.IsNullOrEmpty(plaka))
+                        return Json(new { success = false, message = "Plaka boş olamaz." });
+                    if (PlakaKullaniliyor(plaka, guncellenecekOtobus.OtobusID))
+                        return Json(new { success = false, message = "Bu plaka başka bir otobüste kayıtlı: " + plaka });
+                    var koltukHata = KoltukHatasi(model);
+                    if (koltukHata != null)
+                        return Json(new { success = false, message = koltukHata });
+
+                    // Koltuk sayısı düşürülüyorsa: gelecek seferlerde satılmış en büyük koltuk numarasının altına inemez
+                    var simdi = DateTime.Now;
+                    var oid = guncellenecekOtobus.OtobusID;
+                    var satilan = db.Bilet.Where(b => b.BiletDurumu && b.Sefer.OtobusID == oid && b.Sefer.Durum == 1 && b.Sefer.BaslangicTarihi >= System.Data.Entity.DbFunctions.AddDays(simdi, -2))
+                        .Select(b => b.KoltukNo).ToList()
+                        .SelectMany(k => KoltukServisi.Ayristir(k)).DefaultIfEmpty(0).Max();
+                    if (model.KoltukSayisi < satilan)
+                        return Json(new { success = false, message = "Gelecek seferlerde " + satilan + " numaralı koltuğa bilet satılmış; koltuk sayısı " + satilan + "'ten az olamaz." });
+
+                    if (model.OtobusDurumu < OtobusStatusService.Seferde || model.OtobusDurumu > OtobusStatusService.Dinlenmede)
+                        return Json(new { success = false, message = "Geçersiz otobüs durumu." });
+
+                    if (rol == "Admin" && !db.Firma.Any(f => f.FirmaID == model.FirmaID))
+                        return Json(new { success = false, message = "Seçilen firma bulunamadı." });
+
+                    // Şoför kontrolü: aynı firmada, aktif ve Sürücü olmalı
+                    int? surucuId = (model.SurucuID.HasValue && model.SurucuID.Value > 0) ? model.SurucuID : null;
+                    if (surucuId.HasValue)
+                    {
+                        var surucuHata = SurucuAtamaServisi.SurucuDogrula(db, surucuId.Value, model.FirmaID);
+                        if (surucuHata != null)
+                            return Json(new { success = false, message = surucuHata });
+                    }
+
+                    using (var tx = db.Database.BeginTransaction())
+                    {
                     // Otobüs bilgilerini güncelle
-                    guncellenecekOtobus.Plaka = model.Plaka;
+                    guncellenecekOtobus.Plaka = plaka;
                     guncellenecekOtobus.OtobusDurumu = (byte)model.OtobusDurumu;
                     guncellenecekOtobus.FirmaID = model.FirmaID;
-                    guncellenecekOtobus.ModelID = model.ModelID;
+                    var notlar = SurucuAtamaServisi.Ata(db, guncellenecekOtobus, surucuId);
 
-                    // Model bilgilerini güncelle
-                    var guncellenecekModel = db.OtobusModel.Find(model.ModelID);
+                    // Model bilgilerini güncelle.
+                    // ModelID formdan alınmaz (başka otobüsün modeli düzenlenmesin).
+                    // Model başka otobüslerle ortaksa bu otobüse ayrı bir kopya açılır; diğer otobüsler etkilenmez.
+                    var guncellenecekModel = db.OtobusModel.Find(guncellenecekOtobus.ModelID);
+                    if (guncellenecekModel != null && db.Otobus.Any(o => o.ModelID == guncellenecekModel.ModelID && o.OtobusID != guncellenecekOtobus.OtobusID))
+                    {
+                        guncellenecekModel = new OtobusModel();
+                        db.OtobusModel.Add(guncellenecekModel);
+                        guncellenecekOtobus.OtobusModel = guncellenecekModel;
+                    }
                     if (guncellenecekModel != null)
                     {
                         guncellenecekModel.ModelAdi = model.ModelAdi;
@@ -201,16 +321,21 @@ namespace BuSefer.Controllers
                     }
 
                     db.SaveChanges();
-                    return Json(new { success = true, message = "Güncelleme başarılı" });
+                    tx.Commit();
+                    var mesaj = "Güncelleme başarılı.";
+                    if (notlar.Any()) mesaj += " " + string.Join(" ", notlar);
+                    return Json(new { success = true, message = mesaj });
+                    }
                 }
                 return Json(new { success = false, message = "Otobüs bulunamadı" });
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
 
+        // Ekleme listedeki pencereden yapılır; adres doğrudan açılırsa listeye döner.
         public ActionResult Ekle()
         {
             // GÜVENLİK KONTROLÜ 1: Giriş yapmış mı?
@@ -226,9 +351,11 @@ namespace BuSefer.Controllers
                 return RedirectToAction("Index", "Login");
             }
 
-            return View();
+            // Ekleme Otobüs listesindeki pencereden yapılır
+            return RedirectToAction("Index");
         }
 
+        // Yeni otobüs ekler; plaka tekil olmalı, şoför seçildiyse atanır.
         [HttpPost]
         public ActionResult Ekle(OtobusViewModel model)
         {
@@ -257,7 +384,33 @@ namespace BuSefer.Controllers
                     }
                 }
 
-                // Önce yeni model oluştur
+                // Firma, plaka ve şoför kontrolleri model oluşturulmadan önce yapılır (yarım kayıt kalmasın)
+                var firma = db.Firma.Find(model.FirmaID);
+                if (firma == null)
+                {
+                    return Json(new { success = false, message = "Seçilen firma bulunamadı." });
+                }
+
+                var plaka = PlakaDuzenle(model.Plaka);
+                if (string.IsNullOrEmpty(plaka))
+                    return Json(new { success = false, message = "Plaka boş olamaz." });
+                var koltukHata = KoltukHatasi(model);
+                if (koltukHata != null)
+                    return Json(new { success = false, message = koltukHata });
+                if (PlakaKullaniliyor(plaka, null))
+                    return Json(new { success = false, message = "Bu plaka başka bir otobüste kayıtlı: " + plaka });
+
+                int? surucuId = (model.SurucuID.HasValue && model.SurucuID.Value > 0) ? model.SurucuID : null;
+                if (surucuId.HasValue)
+                {
+                    var surucuHata = SurucuAtamaServisi.SurucuDogrula(db, surucuId.Value, firma.FirmaID);
+                    if (surucuHata != null)
+                        return Json(new { success = false, message = surucuHata });
+                }
+
+                using (var tx = db.Database.BeginTransaction())
+                {
+                // Yeni model oluştur
                 var yeniModel = new OtobusModel
                 {
                     ModelAdi = model.ModelAdi,
@@ -271,37 +424,33 @@ namespace BuSefer.Controllers
                 };
 
                 db.OtobusModel.Add(yeniModel);
-                db.SaveChanges(); // ModelID'yi almak için önce kaydet
 
-                // FirmaID'yi kullanarak firmayı bul
-                var firma = db.Firma.Find(model.FirmaID);
-                
-                if (firma == null)
-                {
-                    return Json(new { success = false, message = "Seçilen firma bulunamadı." });
-                }
-
-                // Yeni otobüs oluştur
+                // Yeni otobüs oluştur (model ile birlikte tek SaveChanges)
                 var yeniOtobus = new Otobus
                 {
-                    Plaka = model.Plaka,
+                    Plaka = plaka,
                     // Yeni eklenen her otobüs varsayılan Dinlenmede (3)
                     OtobusDurumu = OtobusStatusService.Dinlenmede,
                     FirmaID = firma.FirmaID, // Bulunan firmanın ID'sini kullan
-                    ModelID = yeniModel.ModelID, // Yeni oluşturulan modelin ID'si
+                    OtobusModel = yeniModel,
                     Sil = true
                 };
 
                 db.Otobus.Add(yeniOtobus);
+                var notlar = SurucuAtamaServisi.Ata(db, yeniOtobus, surucuId);
                 db.SaveChanges();
+                tx.Commit();
 
-                return Json(new { success = true, message = "Otobüs başarıyla eklendi." });
+                var mesaj = "Otobüs başarıyla eklendi.";
+                if (notlar.Any()) mesaj += " " + string.Join(" ", notlar);
+                return Json(new { success = true, message = mesaj });
+                }
             }
             catch (DbEntityValidationException ex)
             {
                 var mesajlar = ex.EntityValidationErrors
                     .SelectMany(x => x.ValidationErrors)
-                    .Select(x => $"Alan: {x.PropertyName} - Hata: {x.ErrorMessage}")
+                    .Select(x => x.ErrorMessage)
                     .ToList();
 
                 string detayliMesaj = string.Join(" | ", mesajlar);
@@ -310,10 +459,11 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata oluştu: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
 
+        // Otobüsü pasife alır; ileri tarihli aktif seferi varsa izin vermez.
         [HttpPost]
         public ActionResult Sil(int OtobusID)
         {
@@ -345,8 +495,22 @@ namespace BuSefer.Controllers
                         }
                     }
 
+                    // Aktif (bitmemiş) seferi olan otobüs silinemez: önce seferleri başka otobüse verin veya iptal edin
+                    var simdi = DateTime.Now;
+                    var acikSeferler = db.Sefer.Where(s => s.OtobusID == OtobusID && s.Durum == 1).ToList()
+                        .Where(s => SeferPlanlayici.VarisZamani(s, s.Guzergah != null ? s.Guzergah.SureSaat : 0m) >= simdi)
+                        .OrderBy(s => s.BaslangicTarihi).ToList();
+                    if (acikSeferler.Any())
+                    {
+                        var ilk = acikSeferler.First();
+                        return Json(new { success = false, message = "Bu otobüsün " + acikSeferler.Count + " aktif seferi var (ilki " +
+                            SeferPlanlayici.KalkisZamani(ilk).ToString("dd.MM.yyyy HH:mm") + "). Önce Sefer Yönetimi'nden seferleri başka otobüse verin ya da iptal edin." });
+                    }
+
                     // Otobüsü sil (soft delete - Sil=false). Durum kodlarını 3'e sabit tutuyoruz.
                     silinecekOtobus.Sil = false;
+                    // Silinen otobüsün şoförü boşa çıkar; başka otobüse atanabilir
+                    silinecekOtobus.SurucuID = null;
                     db.SaveChanges();
 
                     return Json(new { success = true, message = "Otobüs başarıyla silindi." });
@@ -355,7 +519,7 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata oluştu: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
     }

@@ -1,0 +1,52 @@
+@* CSRF koruması: sayfadaki tüm POST formlarına ve AJAX/fetch isteklerine güvenlik anahtarı eklenir.
+   Sunucuda CsrfFiltresi her POST isteğinde bu anahtarı doğrular. <head> içinde, diğer betiklerden önce çağrılmalı. *@
+<meta name="csrf-token" content="@BuSefer.Infrastructure.Csrf.FormAnahtari(Context)" />
+<script>
+(function () {
+    var ANAHTAR = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    var ALAN = '__RequestVerificationToken', BASLIK = 'RequestVerificationToken';
+    function ayniSite(u) { try { return new URL(u, location.href).origin === location.origin; } catch (e) { return true; } }
+
+    function formaEkle(f) {
+        if (!f || (f.method || '').toLowerCase() !== 'post' || !ayniSite(f.action || location.href)) return;
+        if (f.querySelector('input[name="' + ALAN + '"]')) return;
+        var i = document.createElement('input'); i.type = 'hidden'; i.name = ALAN; i.value = ANAHTAR; f.appendChild(i);
+    }
+    function hepsi(kok) { (kok.querySelectorAll ? kok.querySelectorAll('form') : []).forEach(formaEkle); if (kok.tagName === 'FORM') formaEkle(kok); }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        hepsi(document);
+        new MutationObserver(function (ml) { ml.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) hepsi(n); }); }); })
+            .observe(document.documentElement, { childList: true, subtree: true });
+    });
+    document.addEventListener('submit', function (e) { formaEkle(e.target); }, true);
+    var asilSubmit = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function () { formaEkle(this); return asilSubmit.apply(this, arguments); };
+
+    // XMLHttpRequest (jQuery $.ajax / $.post dahil)
+    var asilAc = XMLHttpRequest.prototype.open, asilGonder = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (m, u) { this.__csrfYontem = (m || '').toUpperCase(); this.__csrfUrl = u; return asilAc.apply(this, arguments); };
+    XMLHttpRequest.prototype.send = function () {
+        if (this.__csrfYontem && this.__csrfYontem !== 'GET' && this.__csrfYontem !== 'HEAD' && ayniSite(this.__csrfUrl)) {
+            try { this.setRequestHeader(BASLIK, ANAHTAR); } catch (e) { }
+        }
+        return asilGonder.apply(this, arguments);
+    };
+
+    // fetch
+    if (window.fetch) {
+        var asilFetch = window.fetch;
+        window.fetch = function (girdi, ayar) {
+            ayar = ayar || {};
+            var yontem = (ayar.method || (girdi && girdi.method) || 'GET').toUpperCase();
+            var url = typeof girdi === 'string' ? girdi : (girdi && girdi.url);
+            if (yontem !== 'GET' && yontem !== 'HEAD' && ayniSite(url)) {
+                var h = new Headers(ayar.headers || (girdi && girdi.headers) || {});
+                if (!h.has(BASLIK)) h.set(BASLIK, ANAHTAR);
+                ayar = Object.assign({}, ayar, { headers: h });
+            }
+            return asilFetch.call(this, girdi, ayar);
+        };
+    }
+})();
+</script>

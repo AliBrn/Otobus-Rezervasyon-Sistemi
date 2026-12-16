@@ -1,4 +1,14 @@
+﻿@*
+    SEFER KOLTUK GÖRÜNÜMÜ (partial, Bilet/Index penceresinde açılır)
+    - Koltuk planı: dolu koltuğa tıklayınca KoltukDetay ile o koltuğun durak aralıkları ve yolcuları gösterilir.
+    - GİŞE SATIŞI (yazıhane/yönetici): boş koltuğa tıklayınca #giseSatisModal açılır; biniş-iniş durağı, ad, soyad,
+      T.C. (11 hane), telefon, cinsiyet, ödeme şekli ve "ücret tahsil edildi" onayı istenir -> /Bilet/GiseSatis.
+    - Sefer kalkmışsa veya aktif değilse satış formu açılmaz.
+*@
 @model BuSefer.Models.SeferKoltukGorunumuViewModel
+@{
+    var giseAcik = Model.BaslangicTarihi.Date.Add(Model.KalkisZamani) > DateTime.Now;
+}
 
 <style>
     .seat-map-wrap { display:flex; gap:18px; flex-wrap:wrap; }
@@ -8,7 +18,7 @@
         padding: 14px;
         background: #fff;
         box-shadow: 0 1px 6px rgba(0,0,0,0.05);
-        min-width: 320px;
+        max-width: 100%;
     }
     .seat-grid {
         display: grid;
@@ -53,6 +63,10 @@
     .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
     .dot-empty { background:#f8f9fa; border:1px solid #dee2e6; }
     .dot-full { background:#ffe3e3; border:1px solid #ff8787; }
+    .gise-acik .seat:not(.occupied):hover { background:#e7f5ff; border-color:#4dabf7; color:#1864ab; }
+    #giseSatisModal { z-index: 1060; }
+    .gise-ozet { background:#f1f8ff; border:1px solid #cfe5ff; border-radius:10px; padding:10px 14px; }
+    .gise-ozet .tutar { font-size:22px; font-weight:800; color:#2b8a3e; }
 </style>
 
 <div class="mb-3">
@@ -74,7 +88,11 @@
     </div>
 </div>
 
-<div class="seat-map-wrap">
+@if (giseAcik)
+{
+    <div class="alert alert-info py-2 mb-2"><i class="fas fa-cash-register mr-1"></i>Gişe satışı: boş bir koltuğa tıklayıp yolcu bilgileriyle bilet kesebilirsiniz. Dolu koltukta, boş kalan durak arası için de satış yapılabilir.</div>
+}
+<div class="seat-map-wrap @(giseAcik ? "gise-acik" : "")">
     <div class="seat-map">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <div class="seat-legend">
@@ -84,19 +102,15 @@
             </div>
         </div>
 
-        <div class="seat-grid" data-seferid="@Model.SeferID">
-            @foreach (var s in Model.Seats)
-            {
-                var cls = s.IsOccupied ? "seat occupied" : "seat";
-                <div class="@cls" data-seat="@s.SeatNo" title="Koltuk @s.SeatNo">
-                    @s.SeatNo
-                    @if (s.TicketCount > 1)
-                    {
-                        <span class="badge-count">@s.TicketCount</span>
-                    }
-                </div>
-            }
-        </div>
+        @Html.Partial("~/Views/Shared/_KoltukPlani.cshtml", new BuSefer.Infrastructure.KoltukPlaniGorunum
+        {
+            Plan = BuSefer.Infrastructure.KoltukPlani.Olustur(Model.KoltukDuzeni, Model.KoltukSayisi),
+            SeferID = Model.SeferID,
+            Dolu = new HashSet<int>(Model.Seats.Where(x => x.IsOccupied).Select(x => x.SeatNo)),
+            BiletSayisi = Model.Seats.ToDictionary(x => x.SeatNo, x => x.TicketCount),
+            BosSinif = "",
+            DoluSinif = "occupied"
+        })
         <small class="text-muted d-block mt-2">
             Not: Aynı koltuk farklı segmentlerde birden fazla yolcuya satılmış olabilir. Üstteki sayı bu koltuktaki bilet adedidir.
         </small>
@@ -120,10 +134,142 @@
     </div>
 </div>
 
+<!-- Gişe Satış Modal -->
+<div class="modal fade" id="giseSatisModal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form id="giseSatisForm" autocomplete="off" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-ticket-alt mr-1"></i>Gişeden bilet kes · <span id="giseKoltukBaslik"></span></h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Kapat"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="SeferID" value="@Model.SeferID" />
+                    <input type="hidden" name="KoltukNo" id="giseKoltukNo" />
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label>Biniş durağı</label><select class="form-control" name="BaslangicSehirID" id="giseBas" required></select></div>
+                        <div class="form-group col-md-6"><label>İniş durağı</label><select class="form-control" name="VarisSehirID" id="giseVar" required></select></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label>Ad</label><input class="form-control" name="Ad" maxlength="50" required /></div>
+                        <div class="form-group col-md-6"><label>Soyad</label><input class="form-control" name="Soyad" maxlength="50" required /></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-4"><label>T.C. kimlik no</label><input class="form-control" name="TCNo" maxlength="11" inputmode="numeric" pattern="\d{11}" placeholder="11 hane" required /></div>
+                        <div class="form-group col-md-4"><label>Telefon</label><input class="form-control" name="Telefon" maxlength="14" inputmode="tel" placeholder="05XX XXX XX XX" required /></div>
+                        <div class="form-group col-md-4">
+                            <label class="d-block">Cinsiyet</label>
+                            <div class="btn-group btn-group-toggle w-100" data-toggle="buttons">
+                                <label class="btn btn-outline-primary"><input type="radio" name="Cinsiyet" value="1" required /> Erkek</label>
+                                <label class="btn btn-outline-danger"><input type="radio" name="Cinsiyet" value="0" /> Kadın</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label>Ödeme şekli</label>
+                            <select class="form-control" name="OdemeTipi" required>
+                                <option value="Nakit">Nakit</option>
+                                <option value="Kredi Kartı (POS)">Kredi kartı (POS)</option>
+                                <option value="Havale/EFT">Havale / EFT</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-md-6"><label>İndirim kuponu <small class="text-muted">(varsa)</small></label><input class="form-control" name="KuponKodu" maxlength="30" /></div>
+                    </div>
+                    <div class="gise-ozet d-flex justify-content-between align-items-center flex-wrap">
+                        <div>
+                            <div class="text-muted small">Ücret (sunucuda hesaplanır, sadık yolcu indirimi kesimde uygulanır)</div>
+                            <div class="tutar" id="giseTutar">-</div>
+                        </div>
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="giseTahsil" name="Tahsil" value="true" />
+                            <label class="custom-control-label font-weight-bold" for="giseTahsil">Ücret yolcudan tahsil edildi (ödendi)</label>
+                        </div>
+                    </div>
+                    <div class="alert alert-danger mt-3 mb-0 d-none" id="giseHata"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-success" id="giseKes"><i class="fas fa-check mr-1"></i>Bileti kes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     (function () {
-        var root = $('.seat-grid[data-seferid="@Model.SeferID"]');
+        var root = $('.kp-otobus[data-seferid="@Model.SeferID"]');
         if (!root.length) return;
+
+        var giseAcik = @(giseAcik ? "true" : "false");
+        // Satış penceresi sefer penceresinin üstünde açılsın: body'ye taşı (önceki açılıştan kalanı sil)
+        var gm = $('#seferOtobusContent #giseSatisModal');
+        if (gm.length) { $('body > #giseSatisModal').remove(); gm.appendTo('body'); }
+        $('#giseSatisModal').off('shown.bs.modal hidden.bs.modal')
+            .on('shown.bs.modal', function () { $('.modal-backdrop').last().css('z-index', 1055); })
+            .on('hidden.bs.modal', function () { if ($('.modal.show').length) $('body').addClass('modal-open'); });
+        var giseDuraklar = null;
+
+        function giseHata(m) { $('#giseHata').toggleClass('d-none', !m).text(m || ''); }
+        function giseFiyat() {
+            var b = $('#giseBas').val(), v = $('#giseVar').val();
+            $('#giseTutar').text('-');
+            if (!b || !v) return;
+            $.get('/Bilet/GiseFiyat', { seferID: @Model.SeferID, bas: b, son: v }).done(function (r) {
+                if (r && r.success) { $('#giseTutar').text(Number(r.fiyat).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'); giseHata(''); }
+                else giseHata(r ? r.message : 'Ücret hesaplanamadı.');
+            });
+        }
+        function giseDoldur() {
+            var bas = $('#giseBas').empty(), vr = $('#giseVar').empty();
+            giseDuraklar.forEach(function (d, i) {
+                if (i < giseDuraklar.length - 1) bas.append($('<option>').val(d.id).text(d.ad));
+                if (i > 0) vr.append($('<option>').val(d.id).text(d.ad));
+            });
+            vr.val(giseDuraklar[giseDuraklar.length - 1].id);
+            giseFiyat();
+        }
+        function giseAc(seatNo) {
+            if (!giseAcik) return;
+            $('#koltukDetayModal').modal('hide');
+            var f = $('#giseSatisForm')[0]; f.reset();
+            $('#giseSatisForm .btn-group-toggle .btn').removeClass('active');
+            $('#giseKoltukNo').val(seatNo); $('#giseKoltukBaslik').text('Koltuk ' + seatNo);
+            giseHata('');
+            var goster = function () { giseDoldur(); $('#giseSatisModal').modal('show'); };
+            if (giseDuraklar) return goster();
+            $.get('/Bilet/GiseSatisBilgi', { seferID: @Model.SeferID }).done(function (r) {
+                if (!r || !r.success) return bildir(false, r ? r.message : 'Satış bilgisi alınamadı.');
+                giseDuraklar = r.duraklar; goster();
+            }).fail(function () { bildir(false, 'Sunucu hatası.'); });
+        }
+        $('#giseBas, #giseVar').off('change').on('change', giseFiyat);
+        // Satış yapıldıysa sefer penceresi kapanınca listedeki doluluk/yolcu/gelir sayıları yenilensin
+        $('#seferOtobusModal').off('hidden.bs.modal.gise').on('hidden.bs.modal.gise', function () {
+            if (window.__biletListesiEskidi) { window.__biletListesiEskidi = false; location.reload(); }
+        });
+        $('#giseSatisForm').off('submit').on('submit', function (e) {
+            e.preventDefault();
+            var f = this;
+            if (!f.Ad.value.trim() || !f.Soyad.value.trim()) return giseHata('Ad ve soyadı girin.');
+            if (!/^\d{11}$/.test(f.TCNo.value.trim())) return giseHata('T.C. kimlik no 11 haneli olmalı.');
+            if (!$(f).find('input[name=Cinsiyet]:checked').length) return giseHata('Yolcunun cinsiyetini seçin.');
+            if (!$('#giseTahsil').is(':checked')) return giseHata('Bileti kesmeden önce ücretin tahsil edildiğini onaylayın.');
+            var btn = $('#giseKes').prop('disabled', true);
+            $.post('/Bilet/GiseSatis', $(f).serialize()).done(function (r) {
+                if (r && r.success) {
+                    window.__biletListesiEskidi = true;
+                    $('#giseSatisModal').modal('hide');
+                    bildir(true, r.message).then(function () { $('.btnSeferOtobus[data-seferid="@Model.SeferID"]').first().trigger('click'); });
+                } else giseHata(r ? r.message : 'Bilet kesilemedi.');
+            }).fail(function (x) { giseHata((x.responseJSON && x.responseJSON.message) || 'Sunucu hatası, bilet kesilemedi.'); })
+              .always(function () { btn.prop('disabled', false); });
+        });
+        $(document).off('click.giseek').on('click.giseek', '.giseAyniKoltuk', function () { giseAc($(this).data('seat')); });
+
+        root.off('click.bos').on('click.bos', '.seat:not(.occupied)', function () { giseAc($(this).data('seat')); });
 
         root.off('click.seat').on('click.seat', '.seat.occupied', function () {
             var seferID = root.data('seferid');
@@ -148,20 +294,20 @@
                         rows += `
                             <tr>
                                 <td>
-                                    <strong>${x.YolcuAdSoyad || ''}</strong><br>
-                                    <small class="text-muted">${x.Telefon || ''}</small><br>
-                                    <small class="text-muted">${x.Email ? x.Email : ''}</small>
+                                    <strong>${esc(x.YolcuAdSoyad || '')}</strong><br>
+                                    <small class="text-muted">${esc(x.Telefon || '')}</small><br>
+                                    <small class="text-muted">${esc(x.Email ? x.Email : '')}</small>
                                 </td>
-                                <td>${x.Nereden || ''} → ${x.Nereye || ''}</td>
+                                <td>${esc(x.Nereden || '')} → ${esc(x.Nereye || '')}</td>
                                 <td>${(x.Ucret || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</td>
-                                <td><code>${x.PNR || ''}</code></td>
+                                <td><code>${esc(x.PNR || '')}</code></td>
                             </tr>
                         `;
                     });
 
                     var html = `
                         <div class="mb-2 text-muted">
-                            Sefer: <strong>${res.seferTarih}</strong> ${res.seferSaat}
+                            Sefer: <strong>${esc(res.seferTarih)}</strong> ${esc(res.seferSaat)}
                         </div>
                         <div class="table-responsive">
                             <table class="table table-sm table-bordered mb-0">
@@ -179,6 +325,7 @@
                             </table>
                         </div>
                     `;
+                    if (giseAcik) html += '<div class="text-right mt-3"><button type="button" class="btn btn-sm btn-outline-success giseAyniKoltuk" data-seat="' + seatNo + '"><i class="fas fa-plus mr-1"></i>Bu koltuğu boş kalan durak arası için sat</button></div>';
                     $('#koltukDetayBody').html(html);
                 },
                 error: function () {

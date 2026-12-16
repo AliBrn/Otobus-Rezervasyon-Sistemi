@@ -1,0 +1,189 @@
+﻿@*
+    HİZMETLERİMİZ (statik tanıtım sayfası, müşteri şablonu)
+*@
+@{
+    ViewBag.Title = "Hizmetlerimiz — BuSefer";
+    Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+}
+
+@section Styles {
+    <style>
+        .services-hero {
+            background: linear-gradient(135deg, #14213d 0%, #1f325c 65%, #005555 100%);
+            color: #ffffff;
+            padding: 72px 0 60px;
+        }
+
+        .services-hero .badge-pill {
+            background: rgba(252, 163, 17, 0.18);
+            color: #fca311;
+            border: 1px solid rgba(252, 163, 17, 0.4);
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 14px;
+        }
+
+        .service-card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 28px 24px;
+            height: 100%;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .service-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.1);
+        }
+
+        .service-icon-box {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            background: rgba(20, 33, 61, 0.08);
+            color: #14213d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-bottom: 18px;
+        }
+
+        .service-card:hover .service-icon-box {
+            background: #fca311;
+            color: #14213d;
+        }
+
+        .step-box {
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            position: relative;
+            height: 100%;
+        }
+
+        .step-number {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #14213d;
+            color: #fca311;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 14px;
+        }
+    </style>
+}
+
+<section class="services-hero">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-8">
+                <span class="badge-pill"><i class="bi bi-bus-front me-1"></i> BuSefer Yolcu Hizmetleri</span>
+                <h1 class="display-5 fw-bold text-white mb-3">Yolculuğunuzun Her Anında Konfor ve Güven</h1>
+                <p class="lead text-light opacity-75 mb-4">
+                    Türkiye genelindeki seçkin otobüs firmalarını tek çatı altında topluyor; kolay bilet arama, koltuk seçimi,
+                    ikramlı seyahat ve 7/24 yolcu desteği sunuyoruz.
+                </p>
+                <a href="@Url.Action("Index", "Anasayfa")#arama-kutusu" class="btn btn-warning fw-semibold px-4 py-2 text-dark">
+                    <i class="bi bi-search me-2"></i>Hemen Sefer Ara
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="py-5 bg-light">
+    <div class="container py-3">
+        <div class="text-center mb-5">
+            <h2 class="fw-bold text-dark">Öne Çıkan Hizmetlerimiz</h2>
+            <p class="text-muted mb-0">Şehirler arası seyahat deneyiminizi kolaylaştıran tüm ayrıcalıklar</p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-4">
+                <div class="service-card">
+                    <div class="service-icon-box"><i class="bi bi-ticket-perforated"></i></div>
+                    <h5 class="fw-bold mb-2">Hızlı Online Bilet</h5>
+                    <p class="text-muted mb-0">Kalkış ve varış noktanızı seçin, tüm firmaların güncel seferlerini saniyeler içinde karşılaştırıp biletinizi alın.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="service-card">
+                    <div class="service-icon-box"><i class="bi bi-grid-3x3-gap"></i></div>
+                    <h5 class="fw-bold mb-2">İnteraktif Koltuk Seçimi</h5>
+                    <p class="text-muted mb-0">2+1 ve 2+2 otobüs düzenlerinde boş koltukları görsel olarak inceleyin, dilediğiniz koltuğu kolayca ayırtın.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="service-card">
+                    <div class="service-icon-box"><i class="bi bi-shield-check"></i></div>
+                    <h5 class="fw-bold mb-2">Güvenli Ödeme & PNR</h5>
+                    <p class="text-muted mb-0">Ödeme sonrası anında PNR kodunuzu alın; tüm bilet geçmişinizi hesabınız üzerinden güvenle takip edin.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="service-card">
+                    <div class="service-icon-box"><i class="bi bi-wifi"></i></div>
+                    <h5 class="fw-bold mb-2">Wi-Fi, TV & Priz İmkanı</h5>
+                    <p class="text-muted mb-0">Anlaşmalı filolardaki ücretsiz internet, kişisel koltuk ekranı ve USB/priz özelliklerini sefer listesinde önceden görün.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="service-card">
+                    <div class="service-icon-box"><i class="bi bi-cup-hot"></i></div>
+                    <h5 class="fw-bold mb-2">Yol Boyu İkram</h5>
+                    <p class="text-muted mb-0">Uzun yolculuklarda sıcak-soğuk içecek ve atıştırmalık ikramlarıyla yolculuğunuzu keyifli hale getirin.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="service-card">
+                    <div class="service-icon-box"><i class="bi bi-headset"></i></div>
+                    <h5 class="fw-bold mb-2">7/24 Yolcu Desteği</h5>
+                    <p class="text-muted mb-0">Sefer öncesi ve sonrası her türlü soru, değişiklik veya destek talebiniz için müşteri hizmetlerimiz her zaman yanınızda.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="py-5 bg-white">
+    <div class="container py-3">
+        <div class="text-center mb-5">
+            <h2 class="fw-bold text-dark">BuSefer ile Bilet Almak Çok Kolay</h2>
+            <p class="text-muted mb-0">Sadece 3 adımda yolculuğunuz hazır</p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="step-box">
+                    <span class="step-number">1</span>
+                    <h5 class="fw-bold">Rotanızı Belirleyin</h5>
+                    <p class="text-muted mb-0">Nereden, nereye ve ne zaman gitmek istediğinizi seçerek uygun seferleri listeleyin.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="step-box">
+                    <span class="step-number">2</span>
+                    <h5 class="fw-bold">Otobüs & Koltuğunuzu Seçin</h5>
+                    <p class="text-muted mb-0">Firma, saat, fiyat ve otobüs özelliklerini karşılaştırıp koltuğunuzu seçin.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="step-box">
+                    <span class="step-number">3</span>
+                    <h5 class="fw-bold">Ödeyin ve Yola Çıkın</h5>
+                    <p class="text-muted mb-0">Ödemenizi tamamlayın, PNR kodunuzla terminalde beklemeden yerinizi alın.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

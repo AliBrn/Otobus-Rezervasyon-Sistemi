@@ -1,0 +1,37 @@
+﻿@*
+    GENEL HATA SAYFASI: kullanıcıya teknik ayrıntı göstermez; hata App_Data/Loglar altına kaydedilir.
+*@
+@model System.Web.Mvc.HandleErrorInfo
+@{
+    Layout = null;
+    // Hata kullanıcıya ayrıntısız gösterilir, kendisi App_Data/Loglar klasörüne yazılır
+    var kod = Model != null && Model.Exception != null ? BuSefer.Infrastructure.HataKaydi.Kaydet(Model.Exception, Model.ControllerName + "/" + Model.ActionName) : "";
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BuSefer · Otobüs Bilet Sistemi</title>
+<link rel="icon" type="image/png" href="/Content/ikon/busefer-32.png?v=3" />
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f5f9;font-family:Inter,Segoe UI,Arial,sans-serif;color:#1e293b}
+.k{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:40px 36px;max-width:440px;text-align:center}
+.kod{font-size:56px;font-weight:800;color:#1e3a8a;margin:0}
+h1{font-size:20px;margin:8px 0 10px}
+p{color:#64748b;line-height:1.5;margin:0 0 22px}
+a{display:inline-block;background:#1e3a8a;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;margin:0 4px}
+a.ikincil{background:#fff;color:#1e3a8a;border:1px solid #1e3a8a}
+.logo{font-style:italic;font-weight:800;font-size:22px;color:#1e3a8a;margin-bottom:18px}.logo span{color:#f59e0b}
+</style>
+</head>
+<body>
+<div class="k">
+<div class="logo">Bu<span>Sefer</span></div>
+<p class="kod">500</p>
+<h1>Bir şeyler ters gitti</h1>
+<p>İşleminiz sırasında beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.@(kod != "" ? " (Hata kodu: " + kod + ")" : "")</p>
+<a href="/">Ana sayfa</a><a class="ikincil" href="javascript:history.back()">Geri dön</a>
+</div>
+</body>
+</html>

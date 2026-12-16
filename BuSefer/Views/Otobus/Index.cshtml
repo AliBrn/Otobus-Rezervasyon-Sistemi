@@ -1,7 +1,11 @@
-﻿
+﻿@*
+    OTOBÜS YÖNETİMİ: otobüs listesi, ekleme/düzenleme penceresi (plaka, koltuk düzeni, durum, şoför) ve pasife alma.
+    Şoför başka otobüsten alınırsa sonuç mesajı yeni ve eski plakayı söyler.
+*@
+
 @{
 
-    ViewBag.Title = "Index";
+    ViewBag.Title = "Otobüs Yönetimi";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 @model List<BuSefer.Models.OtobusViewModel>
@@ -107,6 +111,7 @@
                         <div>
                             <h6 class="text-muted mb-1">Dinlenmede</h6>
                             <h3 class="mb-0 font-weight-bold">@ViewBag.DinlenmedeArac</h3>
+                            <div class="text-muted">@(ViewBag.MolaArac ?? 0) sefer arası, @(ViewBag.BostaArac ?? 0) boşta</div>
                         </div>
                         <div class="bg-info p-3 rounded" style="opacity: 0.1;">
                             <i class="fas fa-bed text-info"></i>
@@ -138,6 +143,7 @@
                         <th class="border-0">Plaka</th>
                         <th class="border-0">Marka/Model</th>
                         <th class="border-0">Kapasite</th>
+                        <th class="border-0">Sürücü</th>
                         <th class="border-0">Aracın Durum</th>
                         <th class="border-0">Sarj Tipi </th>
                         <th class="border-0">Tv </th>
@@ -156,7 +162,21 @@
                             <td class="text-dark font-weight-bold">@bilgi.Plaka</td>
                             <td>@bilgi.Marka/@bilgi.ModelAdi</td>
                             <td>@bilgi.KoltukSayisi</td>
-                            <td><button class="btn btn-sm btn-success">@(bilgi.OtobusDurumu == 1 ? "Seferde" : bilgi.OtobusDurumu == 2 ? "Bakımda" : "Dinlenmede")</button></td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(bilgi.SurucuAdi) && bilgi.SurucuAdi != "Atanmamış")
+                                {
+                                    <span class="badge badge-info px-2 py-1">@bilgi.SurucuAdi</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Atanmamış</span>
+                                }
+                            </td>
+                            <td class="text-left" style="min-width:210px">
+                                <span class="badge badge-@(bilgi.DurumRenk ?? "secondary")" style="font-size:.9rem">@(bilgi.DurumMetin ?? (bilgi.OtobusDurumu == 1 ? "Seferde" : bilgi.OtobusDurumu == 2 ? "Bakımda" : "Dinlenmede"))</span>
+                                @if (bilgi.Konum != null) { <div class="mt-1"><i class="fas fa-map-marker-alt text-muted"></i> @bilgi.Konum</div> }
+                                @if (bilgi.DurumAlt != null) { <div class="text-muted">@bilgi.DurumAlt</div> }
+                            </td>
                             <td>@bilgi.SarjTipi</td>
                             <td>@(bilgi.Tv ? "Var" : "Yok")</td>
                             <td>@(bilgi.Klima ? "Var" : "Yok")</td>
@@ -177,7 +197,8 @@
                                             data-tv="@bilgi.Tv"
                                             data-klima="@bilgi.Klima"
                                             data-internet="@bilgi.Internet"
-                                            data-sarjtipi="@bilgi.SarjTipi">
+                                            data-sarjtipi="@bilgi.SarjTipi"
+                                            data-surucuid="@(bilgi.SurucuID?.ToString() ?? "")">
                                         <i class="fas fa-edit mr-1"></i>Düzenle
                                     </button>
                                     <button class="btn btn-danger btn-sm custom-btn ModelSil" data-otobusid="@bilgi.OtobusID" data-plaka="@bilgi.Plaka">
@@ -251,6 +272,20 @@
                                  <label for="marka">Marka</label>
                                  <input type="text" id="marka" name="Marka" class="form-control" required />
                              </div>
+
+                             <div class="form-group">
+                                 <label for="surucuSelect">Varsayılan Sürücü</label>
+                                 <select id="surucuSelect" name="SurucuID" class="form-control">
+                                     <option value="">-- Sürücü Atanmamış --</option>
+                                     @if (ViewBag.SurucuListesi != null)
+                                     {
+                                         foreach (var s in (IEnumerable<SelectListItem>)ViewBag.SurucuListesi)
+                                         {
+                                             <option value="@s.Value">@s.Text</option>
+                                         }
+                                     }
+                                 </select>
+                             </div>
                          </div>
 
                          <!-- Sağ taraf -->
@@ -264,12 +299,17 @@
 
                              <div class="form-group">
                                  <label for="koltukSayisi">Koltuk Sayısı</label>
-                                 <input type="number" id="koltukSayisi" name="KoltukSayisi" class="form-control" required />
+                                 <input type="number" id="koltukSayisi" name="KoltukSayisi" class="form-control" min="10" max="80" required />
+                                 <small class="form-text text-muted">10 ile 80 arası.</small>
                              </div>
 
                              <div class="form-group">
                                  <label for="koltukDuzeni">Koltuk Düzeni</label>
-                                 <input type="text" id="koltukDuzeni" name="KoltukDuzeni" class="form-control" required />
+                                 <select id="koltukDuzeni" name="KoltukDuzeni" class="form-control" required>
+                                     <option value="2+1">2+1 (tek + çift sıra)</option>
+                                     <option value="2+2">2+2 (çift + çift sıra)</option>
+                                     <option value="1+1">1+1 (VIP)</option>
+                                 </select>
                              </div>
 
                              <div class="row">
@@ -340,11 +380,9 @@
 @section Scripts{
     <script>
         $(document).ready(function() {
-            console.log('Document ready çalıştı');
             
             // Ekleme butonu - modalı temizle ve aç
             $('#yeniAracBtn').click(function () {
-                console.log('Yeni araç butonu tıklandı');
                 $('#aracForm')[0].reset();
 
                 $('#otobusID').val('');  // hidden input id
@@ -359,7 +397,6 @@
 
             // Güncelleme butonu - modalı verilerle doldur ve aç
             $(document).on('click', '.ModelGuncelle', function () {
-                console.log('Düzenle butonu tıklandı');
                 
                 // modal inputlara veri doldurma
                 $('#otobusID').val($(this).data('otobusid'));
@@ -370,11 +407,12 @@
                 $('#marka').val($(this).data('marka'));
                 $('#modelAdi').val($(this).data('modeladi'));
                 $('#koltukSayisi').val($(this).data('koltuksayisi'));
-                $('#koltukDuzeni').val($(this).data('koltukduzeni'));
+                $('#koltukDuzeni').val(String($(this).data('koltukduzeni') || '2+1').replace(/\s/g, ''));
                 $('#tv').val($(this).data('tv'));
                 $('#klima').val($(this).data('klima'));
                 $('#internet').val($(this).data('internet'));
                 $('#sarjTipi').val($(this).data('sarjtipi'));
+                $('#surucuSelect').val($(this).data('surucuid') || '');
 
                 $('#modalTitle').text('Araç Güncelle');
                 $('.btnKaydet').text('Güncelle');
@@ -384,7 +422,6 @@
             });
             
             $('.btnKaydet').click(function () {
-                console.log('Kaydet butonu tıklandı');
                 var isUpdate = $('#otobusID').val() !== '';
 
                 // Form verilerini JSON olarak topla
@@ -401,7 +438,8 @@
                     SarjTipi: $('#sarjTipi').val(),
                     Klima: $('#klima').val() === 'true',
                     Internet: $('#internet').val() === 'true',
-                    Tv: $('#tv').val() === 'true'
+                    Tv: $('#tv').val() === 'true',
+                    SurucuID: $('#surucuSelect').val() ? parseInt($('#surucuSelect').val()) : null
                 };
                
                 var url = isUpdate ? '/Otobus/Guncelle' : '/Otobus/Ekle';
@@ -413,20 +451,18 @@
                     success: function (res) {
                         if (res.success) {
                             $('#aracModal').modal('hide');
-                            alert(isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!');
-                            window.location.reload();
+                            bildir(true, (res && res.message) ? res.message : isUpdate ? 'Güncelleme başarılı!' : 'Ekleme başarılı!').then(function () { window.location.reload(); });
                         } else {
-                            alert('İşlem başarısız: ' + res.message);
+                            bildir(null, 'İşlem başarısız: ' + res.message);
                         }
                     },
                     error: function () {
-                        alert('Sunucu hatası, işlem yapılamadı.');
+                        bildir(null, 'Sunucu hatası, işlem yapılamadı.');
                     }
                 });
             });
             
             $('.btnIptal').click(function () {
-                console.log('İptal butonu tıklandı');
                 $('#aracModal').modal('hide');
             });
 
@@ -435,24 +471,24 @@
                 var otobusID = $(this).data('otobusid');
                 var plaka = $(this).data('plaka');
                 
-                if (confirm('Plaka: ' + plaka + ' olan otobüsü silmek istediğinizden emin misiniz?')) {
+                onayla('Plaka: ' + plaka + ' olan otobüsü silmek istediğinizden emin misiniz?').then(function (onay) {
+ if (!onay) return;
                     $.ajax({
                         type: 'POST',
                         url: '/Otobus/Sil',
                         data: { OtobusID: otobusID },
                         success: function (res) {
                             if (res.success) {
-                                alert('Silme başarılı!');
-                                window.location.reload();
+                                bildir(true, (res && res.message) ? res.message : 'Silme başarılı!').then(function () { window.location.reload(); });
                             } else {
-                                alert('Silme başarısız: ' + res.message);
+                                bildir(null, 'Silme başarısız: ' + res.message);
                             }
                         },
                         error: function () {
-                            alert('Sunucu hatası, silme yapılamadı.');
+                            bildir(null, 'Sunucu hatası, silme yapılamadı.');
                         }
                     });
-                }
+                });
             });
 
         }); // document.ready end

@@ -1,96 +1,70 @@
-﻿@{
-    /*
-     * ===========================================
-     * PROFİLİM.CSHTML - KULLANICI PROFİL YÖNETİMİ
-     * ===========================================
-     * 
-     * Bu dosya kullanıcıların profil bilgilerini yönetmesi için kullanılır:
-     * 
-     * 1. PROFİL BİLGİLERİ:
-     *    - Kullanıcı adı, ad, soyad, telefon, email
-     *    - Şifre değiştirme (opsiyonel)
-     *    - ViewBag ile Controller'dan gelen veriler
-     * 
-     * 2. BİLET GEÇMİŞİ:
-     *    - Son 10 bilet bilgisi
-     *    - PNR, tarih, güzergah, fiyat bilgileri
-     *    - LINQ JOIN ile karmaşık veri çekme
-     * 
-     * 3. FORM YAPISI:
-     *    - POST method ile AnasayfaController/Profilim'e gönderir
-     *    - HTML form (HTML Helper kullanmaz)
-     *    - ViewBag ile veri bağlama
-     * 
-     * 4. TASARIM:
-     *    - Modern gradient tasarım
-     *    - Responsive Bootstrap 5
-     *    - Font Awesome ikonları
-     *    - CSS animasyonları
-     * 
-     * 5. GÜVENLİK:
-     *    - Session kontrolü Controller'da
-     *    - Sadece kendi profilini düzenleyebilir
-     *    - Benzersizlik kontrolleri (kullanıcı adı, email)
-     */
+﻿@*
+    PROFİLİM (müşteri): kişisel bilgileri ve şifreyi güncelleme, biletleri listeleme.
+    Bilet iptali /Anasayfa/BiletIptal ile yapılır; kalkışa 24 saatten az kalan biletlerde iptal butonu çıkmaz.
+*@
+@{
+    ViewBag.Title = "Profilim — BuSefer";
     Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
 }
 
-<!DOCTYPE html>
-<html>
-<head>
-    <meta name="viewport" content="width=device-width" />
-    <title>Profilim</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+@section Styles {
     <style>
         .profile-container {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 40px 0;
+            background: linear-gradient(135deg, #14213d 0%, #1f325c 100%);
+            min-height: calc(100vh - 76px);
+            padding: 48px 15px 64px;
         }
 
         .profile-card {
             background: white;
             border-radius: 20px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.16);
             overflow: hidden;
-            max-width: 800px;
+            max-width: 860px;
             margin: 0 auto;
         }
 
         .profile-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #1b2a49 0%, #005555 100%);
             color: white;
-            padding: 30px;
+            padding: 36px 24px 30px;
             text-align: center;
             position: relative;
         }
 
         .profile-avatar {
-            width: 120px;
-            height: 120px;
+            width: 108px;
+            height: 108px;
             border-radius: 50%;
-            background: white;
-            color: #667eea;
-            font-size: 48px;
+            background: #ffffff;
+            color: #14213d;
+            font-size: 42px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 20px;
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            margin: 0 auto 16px;
+            border: 4px solid rgba(252, 163, 17, 0.85);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.22);
+            overflow: hidden;
+            line-height: 1;
+        }
+
+        .profile-avatar i {
+            display: block;
+            line-height: 1;
         }
 
         .profile-body {
-            padding: 40px;
+            padding: 36px;
         }
 
         .form-group {
-            margin-bottom: 25px;
+            margin-bottom: 22px;
         }
 
         .form-label {
             font-weight: 600;
-            color: #333;
+            color: #1e293b;
             margin-bottom: 8px;
             display: block;
         }
@@ -99,23 +73,23 @@
             border: 2px solid #e1e5e9;
             border-radius: 12px;
             padding: 12px 16px;
-            font-size: 16px;
+            font-size: 15px;
             transition: all 0.3s ease;
             width: 100%;
             box-sizing: border-box;
         }
 
         .form-control:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+            border-color: #1b2a49;
+            box-shadow: 0 0 0 0.2rem rgba(27, 42, 73, 0.18);
             outline: none;
         }
 
         .btn-update {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #14213d 0%, #005555 100%);
             border: none;
             color: white;
-            padding: 12px 30px;
+            padding: 12px 32px;
             border-radius: 25px;
             font-weight: 600;
             font-size: 16px;
@@ -162,31 +136,30 @@
             margin-top: 5px;
         }
     </style>
-</head>
-<body>
+}
     <div class="profile-container">
         <div class="container">
             <div class="profile-card">
                 <div class="profile-header">
                     <div class="profile-avatar">
-                        <i class="fas fa-user"></i>
+                        <i class="bi bi-person"></i>
                     </div>
                     <h2>@ViewBag.Ad @ViewBag.Soyad</h2>
                     <p class="mb-0">@ViewBag.KullaniciAdi</p>
                 </div>
 
                 <div class="profile-body">
-                    @if (ViewBag.Basarili != null)
+                    @if ((ViewBag.Basarili ?? TempData["Basarili"]) != null)
                     {
                         <div class="alert alert-success">
-                            <i class="fas fa-check-circle me-2"></i>@ViewBag.Basarili
+                            <i class="bi bi-check-circle me-2"></i>@(ViewBag.Basarili ?? TempData["Basarili"])
                         </div>
                     }
 
-                    @if (ViewBag.Hata != null)
+                    @if ((ViewBag.Hata ?? TempData["Hata"]) != null)
                     {
                         <div class="alert alert-danger">
-                            <i class="fas fa-exclamation-circle me-2"></i>@ViewBag.Hata
+                            <i class="bi bi-exclamation-circle me-2"></i>@(ViewBag.Hata ?? TempData["Hata"])
                         </div>
                     }
 
@@ -195,7 +168,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label">
-                                        <i class="fas fa-user me-2"></i>Ad
+                                        <i class="bi bi-person me-2"></i>Ad
                                     </label>
                                     <input type="text" name="Ad" class="form-control" value="@ViewBag.Ad" required />
                                 </div>
@@ -203,7 +176,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label">
-                                        <i class="fas fa-user me-2"></i>Soyad
+                                        <i class="bi bi-person me-2"></i>Soyad
                                     </label>
                                     <input type="text" name="Soyad" class="form-control" value="@ViewBag.Soyad" required />
                                 </div>
@@ -214,7 +187,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label">
-                                        <i class="fas fa-phone me-2"></i>Telefon
+                                        <i class="bi bi-telephone me-2"></i>Telefon
                                     </label>
                                     <input type="text" name="Telefon" class="form-control" value="@ViewBag.Telefon" required maxlength="11" pattern="[0-9]{11}" />
                                 </div>
@@ -222,7 +195,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label">
-                                        <i class="fas fa-envelope me-2"></i>Email
+                                        <i class="bi bi-envelope me-2"></i>Email
                                     </label>
                                     <input type="email" name="Email" class="form-control" value="@ViewBag.Email" required />
                                 </div>
@@ -233,7 +206,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label">
-                                        <i class="fas fa-user-circle me-2"></i>Kullanıcı Adı
+                                        <i class="bi bi-person-circle me-2"></i>Kullanıcı Adı
                                     </label>
                                     <input type="text" name="KullaniciAdi" class="form-control" value="@ViewBag.KullaniciAdi" required />
                                 </div>
@@ -241,19 +214,43 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label">
-                                        <i class="fas fa-lock me-2"></i>Yeni Şifre (İsteğe bağlı)
+                                        <i class="bi bi-lock me-2"></i>Yeni Şifre (İsteğe bağlı)
                                     </label>
-                                    <input type="password" name="Sifre" class="form-control" placeholder="Değiştirmek istemiyorsanız boş bırakın" />
+                                    <input type="password" name="Sifre" class="form-control" placeholder="Değiştirmek istemiyorsanız boş bırakın" minlength="8" maxlength="64" autocomplete="new-password" />
                                     <div class="password-note">
-                                        * Şifrenizi değiştirmek istemiyorsanız bu alanı boş bırakabilirsiniz.
+                                        * En az 8 karakter, harf ve rakam. Değiştirmeyecekseniz boş bırakın.
                                     </div>
                                 </div>
                             </div>
                         </div>
+                        <div class="row" id="sifreEk" style="display:none">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="form-label"><i class="bi bi-shield-lock me-2"></i>Mevcut Şifre</label>
+                                    <input type="password" name="MevcutSifre" class="form-control" autocomplete="current-password" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="form-label"><i class="bi bi-lock me-2"></i>Yeni Şifre (Tekrar)</label>
+                                    <input type="password" name="SifreTekrar" class="form-control" minlength="8" maxlength="64" autocomplete="new-password" />
+                                </div>
+                            </div>
+                        </div>
+                        <script>
+                            (function () {
+                                var y = document.querySelector('input[name="Sifre"]'), ek = document.getElementById('sifreEk');
+                                function guncelle() {
+                                    var dolu = y.value.length > 0; ek.style.display = dolu ? '' : 'none';
+                                    ek.querySelectorAll('input').forEach(function (i) { i.required = dolu; });
+                                }
+                                y.addEventListener('input', guncelle); guncelle();
+                            })();
+                        </script>
 
                         <div class="text-center mt-4">
                             <button type="submit" class="btn-update">
-                                <i class="fas fa-save me-2"></i>Profili Güncelle
+                                <i class="bi bi-floppy me-2"></i>Profili Güncelle
                             </button>
                         </div>
                     </form>
@@ -265,7 +262,7 @@
             {
                 <div class="profile-card mt-4">
                     <div class="profile-header">
-                        <h3><i class="fas fa-ticket-alt me-2"></i>Biletlerim</h3>
+                        <h3><i class="bi bi-ticket-perforated me-2"></i>Biletlerim</h3>
                         <p class="mb-0">Son satın aldığınız biletler</p>
                     </div>
                     <div class="profile-body">
@@ -299,13 +296,23 @@
                                                 <strong>Fiyat:</strong> @bilet.BiletFiyati ₺
                                             </p>
                                             <p class="card-text mb-1">
-                                                <strong>Sefer Tarihi:</strong> @(((DateTime)bilet.SeferTarihi).ToString("dd.MM.yyyy"))
+                                                <strong>Sefer:</strong> @bilet.Guzergah · @(((DateTime)bilet.SeferTarihi).ToString("dd.MM.yyyy")) @(((TimeSpan)bilet.KalkisZamani).ToString(@"hh\:mm"))
                                             </p>
                                             <p class="card-text">
                                                 <small class="text-muted">
                                                     Alış Tarihi: @(((DateTime)bilet.AlisTarihi).ToString("dd.MM.yyyy HH:mm"))
                                                 </small>
                                             </p>
+                                            @if (bilet.IptalEdilebilir)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-danger js-bilet-iptal" data-id="@bilet.BiletID" data-pnr="@bilet.PNR">
+                                                    <i class="bi bi-x-circle me-1"></i>Bileti iptal et
+                                                </button>
+                                            }
+                                            else if (bilet.BiletDurumu)
+                                            {
+                                                <small class="text-muted d-block"><i class="bi bi-info-circle me-1"></i>Kalkışa 24 saatten az kaldığı için çevrimiçi iptal edilemez.</small>
+                                            }
                                         </div>
                                     </div>
                                 </div>
@@ -317,12 +324,35 @@
         </div>
     </div>
 
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        document.querySelectorAll('.js-bilet-iptal').forEach(function (b) {
+            b.addEventListener('click', function () {
+                Swal.fire({
+                    title: 'Bilet iptal edilsin mi?',
+                    html: 'PNR <b>' + b.dataset.pnr + '</b> numaralı bilet iptal edilecek. Bu işlem geri alınamaz.',
+                    icon: 'warning', showCancelButton: true, confirmButtonText: 'Evet, iptal et', cancelButtonText: 'Vazgeç', confirmButtonColor: '#dc2626'
+                }).then(function (r) {
+                    if (!r.isConfirmed) return;
+                    var fd = new FormData(); fd.append('biletId', b.dataset.id);
+                    fetch('/Anasayfa/BiletIptal', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                        .then(function (x) { return x.json(); })
+                        .then(function (d) {
+                            Swal.fire({ icon: d.success ? 'success' : 'error', title: d.success ? 'İptal edildi' : 'İptal edilemedi', text: d.message })
+                                .then(function () { if (d.success) location.reload(); });
+                        })
+                        .catch(function () { Swal.fire({ icon: 'error', title: 'Bağlantı hatası', text: 'Lütfen tekrar deneyin.' }); });
+                });
+            });
+        });
+    </script>
     <script>
         // Form validation
         document.querySelector('form').addEventListener('submit', function(e) {
             const telefon = document.querySelector('input[name="Telefon"]').value;
             if (telefon.length !== 11 || !/^\d+$/.test(telefon)) {
-                alert('Telefon numarası 11 haneli ve sadece rakamlardan oluşmalıdır.');
+                bildir('uyari', 'Telefon numarası 11 haneli ve sadece rakamlardan oluşmalıdır.');
                 e.preventDefault();
                 return false;
             }
@@ -340,5 +370,4 @@
             }
         }, 3000);
     </script>
-</body>
-</html>
+}

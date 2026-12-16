@@ -23,6 +23,14 @@ namespace BuSefer.Models
         public string ModelAdi { get; set; }    
 
         public string BankaHesapNo { get; set; }
+        public int? SurucuID { get; set; }
+        public string SurucuAdi { get; set; }
+        // Anlık durum (FiloServisi): Seferde / Dinlenmede (sefer arası) / Boşta (park) / Bakımda
+        public string DurumMetin { get; set; }
+        public string DurumAlt { get; set; }
+        public string DurumRenk { get; set; }
+        public string Konum { get; set; }
+        public string Renk { get; set; }
 
     }
 }

@@ -1,0 +1,210 @@
+﻿@*
+    KAMPANYALAR (statik tanıtım sayfası). Gerçek indirimler Indirim modülündeki kupon ve sadakat kurallarıyla uygulanır.
+*@
+@{
+    ViewBag.Title = "Kampanyalar — BuSefer";
+    Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
+}
+
+@section Styles {
+    <style>
+        .campaign-hero {
+            background: linear-gradient(135deg, #14213d 0%, #1f325c 65%, #005555 100%);
+            color: #ffffff;
+            padding: 64px 0 56px;
+        }
+
+        .campaign-card {
+            background: #ffffff;
+            border-radius: 18px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+            overflow: hidden;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .campaign-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 18px 36px rgba(15, 23, 42, 0.12);
+        }
+
+        .campaign-banner {
+            padding: 22px 24px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .banner-navy { background: linear-gradient(135deg, #14213d, #2563eb); }
+        .banner-teal { background: linear-gradient(135deg, #005555, #0d9488); }
+        .banner-amber { background: linear-gradient(135deg, #b45309, #f59e0b); }
+        .banner-purple { background: linear-gradient(135deg, #4c1d95, #7c3aed); }
+
+        .campaign-discount {
+            font-size: 28px;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .coupon-box {
+            background: #f8fafc;
+            border: 1.5px dashed #94a3b8;
+            border-radius: 10px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: auto;
+        }
+
+        .coupon-code {
+            font-family: 'Courier New', monospace;
+            font-weight: 700;
+            color: #14213d;
+            letter-spacing: 1px;
+        }
+    </style>
+}
+
+<section class="campaign-hero">
+    <div class="container">
+        <span class="badge bg-warning text-dark px-3 py-2 rounded-pill mb-3 fw-semibold">
+            <i class="bi bi-tags me-1"></i> Güncel Fırsatlar
+        </span>
+        <h1 class="display-6 fw-bold text-white mb-2">BuSefer Kampanyaları ve İndirimler</h1>
+        <p class="text-light opacity-75 mb-0">
+            İlk yolculuğunuzdan erken rezervasyona kadar seyahatinizi daha ekonomik hale getiren avantajları keşfedin.
+        </p>
+    </div>
+</section>
+
+<section class="py-5 bg-light">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="campaign-card">
+                    <div class="campaign-banner banner-navy">
+                        <div>
+                            <span class="small text-uppercase opacity-75">Hoş Geldin Fırsatı</span>
+                            <h4 class="fw-bold mb-0 text-white">İlk Yolculuk Sizden, İndirimi Bizden</h4>
+                        </div>
+                        <div class="campaign-discount">%50</div>
+                    </div>
+                    <div class="p-4 d-flex flex-column flex-grow-1">
+                        <p class="text-muted">
+                            BuSefer'e yeni üye olan yolcularımız ilk şehirler arası otobüs bileti alışverişlerinde %50'ye varan indirim avantajından yararlanabilir.
+                        </p>
+                        <div class="coupon-box">
+                            <span class="coupon-code">ILKYOLCULUK50</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary copy-coupon-btn" data-code="ILKYOLCULUK50">
+                                <i class="bi bi-copy me-1"></i> Kopyala
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="campaign-card">
+                    <div class="campaign-banner banner-teal">
+                        <div>
+                            <span class="small text-uppercase opacity-75">Genç & Öğrenci</span>
+                            <h4 class="fw-bold mb-0 text-white">Öğrencilere Özel Sefer İndirimi</h4>
+                        </div>
+                        <div class="campaign-discount">%20</div>
+                    </div>
+                    <div class="p-4 d-flex flex-column flex-grow-1">
+                        <p class="text-muted">
+                            Üniversite ve lise öğrencileri seçili hatlarda hafta içi tüm seferlerde ekstra indirimli bilet fırsatıyla yolculuk yapıyor.
+                        </p>
+                        <div class="coupon-box">
+                            <span class="coupon-code">OGRENCI20</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary copy-coupon-btn" data-code="OGRENCI20">
+                                <i class="bi bi-copy me-1"></i> Kopyala
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="campaign-card">
+                    <div class="campaign-banner banner-amber">
+                        <div>
+                            <span class="small text-uppercase opacity-75">Planlı Seyahat</span>
+                            <h4 class="fw-bold mb-0 text-white">Erken Rezervasyon Avantajı</h4>
+                        </div>
+                        <div class="campaign-discount">%25</div>
+                    </div>
+                    <div class="p-4 d-flex flex-column flex-grow-1">
+                        <p class="text-muted">
+                            Seyahat tarihinizden en az 7 gün önce biletinizi alın, yoğun dönemlerde bile en uygun koltuk fiyatlarını yakalayın.
+                        </p>
+                        <div class="coupon-box">
+                            <span class="coupon-code">ERKEN25</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary copy-coupon-btn" data-code="ERKEN25">
+                                <i class="bi bi-copy me-1"></i> Kopyala
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="campaign-card">
+                    <div class="campaign-banner banner-purple">
+                        <div>
+                            <span class="small text-uppercase opacity-75">Çift Yön</span>
+                            <h4 class="fw-bold mb-0 text-white">Gidiş-Dönüş Bilet Fırsatı</h4>
+                        </div>
+                        <div class="campaign-discount">%15</div>
+                    </div>
+                    <div class="p-4 d-flex flex-column flex-grow-1">
+                        <p class="text-muted">
+                            Aynı güzergahta gidiş ve dönüş biletinizi birlikte planlayın, toplam bilet tutarınızda ekstra avantaj kazanın.
+                        </p>
+                        <div class="coupon-box">
+                            <span class="coupon-code">GIDISDONUS15</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary copy-coupon-btn" data-code="GIDISDONUS15">
+                                <i class="bi bi-copy me-1"></i> Kopyala
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-5">
+            <a href="@Url.Action("Index", "Anasayfa")#arama-kutusu" class="btn btn-warning fw-semibold px-4 py-2 text-dark">
+                <i class="bi bi-bus-front me-2"></i>Seferleri İncele ve Bilet Ara
+            </a>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.copy-coupon-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var code = this.getAttribute('data-code');
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(code);
+                }
+                var original = this.innerHTML;
+                this.innerHTML = '<i class="bi bi-check-lg me-1"></i> Kopyalandı';
+                this.classList.remove('btn-outline-primary');
+                this.classList.add('btn-success');
+                var self = this;
+                setTimeout(function () {
+                    self.innerHTML = original;
+                    self.classList.remove('btn-success');
+                    self.classList.add('btn-outline-primary');
+                }, 1800);
+            });
+        });
+    </script>
+}

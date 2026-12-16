@@ -17,6 +17,10 @@ namespace BuSefer.Models
 
         public decimal Maas { get; set; }
         public bool AktifMi { get; set; }
+
+        // Sürücünün varsayılan (atanmış) otobüsü
+        public int? OtobusID { get; set; }
+        public string OtobusPlaka { get; set; }
     }
 }
 

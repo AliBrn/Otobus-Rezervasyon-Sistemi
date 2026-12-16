@@ -76,6 +76,7 @@
           <Property Name="GuzergahAdi" Type="varchar" MaxLength="120" Nullable="false" />
           <Property Name="MesafeKm" Type="int" Nullable="false" />
           <Property Name="SureSaat" Type="decimal" Precision="5" Scale="2" Nullable="false" />
+          <Property Name="FirmaID" Type="int" />
           <Property Name="AktifMi" Type="bit" Nullable="false" />
         </EntityType>
         <EntityType Name="GuzergahSehirleri">
@@ -97,7 +98,7 @@
           <Property Name="Telefon" Type="varchar" MaxLength="11" Nullable="false" />
           <Property Name="Email" Type="varchar" MaxLength="50" Nullable="false" />
           <Property Name="KullaniciAdi" Type="varchar" MaxLength="50" Nullable="false" />
-          <Property Name="Sifre" Type="varchar" MaxLength="50" Nullable="false" />
+          <Property Name="Sifre" Type="varchar" MaxLength="100" Nullable="false" />
           <Property Name="Sil" Type="bit" />
         </EntityType>
         <EntityType Name="Odeme">
@@ -122,6 +123,7 @@
           <Property Name="Plaka" Type="varchar" MaxLength="20" Nullable="false" />
           <Property Name="OtobusDurumu" Type="tinyint" Nullable="false" />
           <Property Name="Sil" Type="bit" />
+          <Property Name="SurucuID" Type="int" />
         </EntityType>
         <EntityType Name="OtobusModel">
           <Key>
@@ -164,6 +166,28 @@
           <Property Name="PeriyotGun" Type="tinyint" Nullable="false" />
           <Property Name="PeriyotSuresi" Type="int" Nullable="false" />
           <Property Name="SeferOlusturulduMu" Type="bit" Nullable="false" />
+          <Property Name="SurucuID" Type="int" />
+          <Property Name="Durum" Type="tinyint" Nullable="false" />
+          <Property Name="VarisZamani" Type="datetime" />
+          <Property Name="GecikmeDakika" Type="int" Nullable="false" />
+          <Property Name="IptalNedeni" Type="nvarchar" MaxLength="250" />
+          <Property Name="SeferPlanID" Type="int" />
+        </EntityType>
+        <EntityType Name="SeferPlan">
+          <Key>
+            <PropertyRef Name="SeferPlanID" />
+          </Key>
+          <Property Name="SeferPlanID" Type="int" StoreGeneratedPattern="Identity" Nullable="false" />
+          <Property Name="FirmaID" Type="int" Nullable="false" />
+          <Property Name="OtobusID" Type="int" Nullable="false" />
+          <Property Name="SurucuID" Type="int" />
+          <Property Name="GuzergahID" Type="int" Nullable="false" />
+          <Property Name="DonusGuzergahID" Type="int" Nullable="false" />
+          <Property Name="IlkKalkis" Type="datetime" Nullable="false" />
+          <Property Name="DinlenmeGun" Type="int" Nullable="false" />
+          <Property Name="BitisTarihi" Type="date" Nullable="false" />
+          <Property Name="Durum" Type="tinyint" Nullable="false" />
+          <Property Name="OlusturmaTarihi" Type="datetime" Nullable="false" />
         </EntityType>
         <EntityType Name="SehirFiyat">
           <Key>
@@ -175,6 +199,7 @@
           <Property Name="Fiyat" Type="decimal" Precision="10" Scale="2" Nullable="false" />
           <Property Name="BaslangicTarihi" Type="datetime" Nullable="false" />
           <Property Name="BitisTarihi" Type="datetime" Nullable="false" />
+          <Property Name="FirmaID" Type="int" />
         </EntityType>
         <EntityType Name="Sehirler">
           <Key>
@@ -461,6 +486,7 @@
           <EntitySet Name="OtobusModel" EntityType="Self.OtobusModel" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="PersonelHarcama" EntityType="Self.PersonelHarcama" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="Sefer" EntityType="Self.Sefer" Schema="dbo" store:Type="Tables" />
+          <EntitySet Name="SeferPlan" EntityType="Self.SeferPlan" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="SehirFiyat" EntityType="Self.SehirFiyat" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="Sehirler" EntityType="Self.Sehirler" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="Yolcu" EntityType="Self.Yolcu" Schema="dbo" store:Type="Tables" />
@@ -619,6 +645,7 @@
           <Property Name="GuzergahAdi" Type="String" MaxLength="120" FixedLength="false" Unicode="false" Nullable="false" />
           <Property Name="MesafeKm" Type="Int32" Nullable="false" />
           <Property Name="SureSaat" Type="Decimal" Precision="5" Scale="2" Nullable="false" />
+          <Property Name="FirmaID" Type="Int32" />
           <Property Name="AktifMi" Type="Boolean" Nullable="false" />
           <NavigationProperty Name="GuzergahSehirleri" Relationship="Self.FK__GuzergahS__Guzer__4D94879B" FromRole="Guzergah" ToRole="GuzergahSehirleri" />
           <NavigationProperty Name="Sefer" Relationship="Self.FK__Sefer__GuzergahI__5629CD9C" FromRole="Guzergah" ToRole="Sefer" />
@@ -644,7 +671,7 @@
           <Property Name="Telefon" Type="String" MaxLength="11" FixedLength="false" Unicode="false" Nullable="false" />
           <Property Name="Email" Type="String" MaxLength="50" FixedLength="false" Unicode="false" Nullable="false" />
           <Property Name="KullaniciAdi" Type="String" MaxLength="50" FixedLength="false" Unicode="false" Nullable="false" />
-          <Property Name="Sifre" Type="String" MaxLength="50" FixedLength="false" Unicode="false" Nullable="false" />
+          <Property Name="Sifre" Type="String" MaxLength="100" FixedLength="false" Unicode="false" Nullable="false" />
           <Property Name="Sil" Type="Boolean" />
           <NavigationProperty Name="FirmaPersonel" Relationship="Self.FK_FirmaPersonel_Kullanici" FromRole="Kullanici" ToRole="FirmaPersonel" />
           <NavigationProperty Name="Admin" Relationship="BuSeferModel.FK__Admin__Kullanici__59C55456" FromRole="Kullanici" ToRole="Admin" />
@@ -676,6 +703,7 @@
           <NavigationProperty Name="Sefer" Relationship="Self.FK__Sefer__OtobusID__5535A963" FromRole="Otobus" ToRole="Sefer" />
           <NavigationProperty Name="OtobusModel" Relationship="Self.FK_Otobus_Model" FromRole="Otobus" ToRole="OtobusModel" />
           <Property Name="Sil" Type="Boolean" />
+          <Property Name="SurucuID" Type="Int32" />
         </EntityType>
         <EntityType Name="OtobusModel">
           <Key>
@@ -720,11 +748,33 @@
           <Property Name="PeriyotGun" Type="Byte" Nullable="false" />
           <Property Name="PeriyotSuresi" Type="Int32" Nullable="false" />
           <Property Name="SeferOlusturulduMu" Type="Boolean" Nullable="false" />
+          <Property Name="SurucuID" Type="Int32" />
+          <Property Name="Durum" Type="Byte" Nullable="false" />
+          <Property Name="VarisZamani" Type="DateTime" Precision="3" />
+          <Property Name="GecikmeDakika" Type="Int32" Nullable="false" />
+          <Property Name="IptalNedeni" Type="String" MaxLength="250" FixedLength="false" Unicode="true" />
+          <Property Name="SeferPlanID" Type="Int32" />
           <NavigationProperty Name="Bilet" Relationship="Self.FK_Bilet_Sefer" FromRole="Sefer" ToRole="Bilet" />
           <NavigationProperty Name="Guzergah" Relationship="Self.FK__Sefer__GuzergahI__5629CD9C" FromRole="Sefer" ToRole="Guzergah" />
           <NavigationProperty Name="Otobus" Relationship="Self.FK__Sefer__OtobusID__5535A963" FromRole="Sefer" ToRole="Otobus" />
           <NavigationProperty Name="Sehirler" Relationship="Self.FK__Sefer__KalkisYer__571DF1D5" FromRole="Sefer" ToRole="Sehirler" />
           <NavigationProperty Name="Sehirler1" Relationship="Self.FK__Sefer__VarisYeri__5812160E" FromRole="Sefer" ToRole="Sehirler" />
+        </EntityType>
+        <EntityType Name="SeferPlan">
+          <Key>
+            <PropertyRef Name="SeferPlanID" />
+          </Key>
+          <Property Name="SeferPlanID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+          <Property Name="FirmaID" Type="Int32" Nullable="false" />
+          <Property Name="OtobusID" Type="Int32" Nullable="false" />
+          <Property Name="SurucuID" Type="Int32" />
+          <Property Name="GuzergahID" Type="Int32" Nullable="false" />
+          <Property Name="DonusGuzergahID" Type="Int32" Nullable="false" />
+          <Property Name="IlkKalkis" Type="DateTime" Nullable="false" Precision="3" />
+          <Property Name="DinlenmeGun" Type="Int32" Nullable="false" />
+          <Property Name="BitisTarihi" Type="DateTime" Nullable="false" Precision="0" />
+          <Property Name="Durum" Type="Byte" Nullable="false" />
+          <Property Name="OlusturmaTarihi" Type="DateTime" Nullable="false" Precision="3" />
         </EntityType>
         <EntityType Name="SehirFiyat">
           <Key>
@@ -736,6 +786,7 @@
           <Property Name="Fiyat" Type="Decimal" Precision="10" Scale="2" Nullable="false" />
           <Property Name="BaslangicTarihi" Type="DateTime" Nullable="false" Precision="3" />
           <Property Name="BitisTarihi" Type="DateTime" Nullable="false" Precision="3" />
+          <Property Name="FirmaID" Type="Int32" />
           <NavigationProperty Name="Sehirler" Relationship="Self.FK_SehirFiyat_BaslangicSehir" FromRole="SehirFiyat" ToRole="Sehirler" />
           <NavigationProperty Name="Sehirler1" Relationship="Self.FK_SehirFiyat_VarisSehir" FromRole="SehirFiyat" ToRole="Sehirler" />
         </EntityType>
@@ -1031,6 +1082,7 @@
           <EntitySet Name="OtobusModel" EntityType="Self.OtobusModel" />
           <EntitySet Name="PersonelHarcama" EntityType="Self.PersonelHarcama" />
           <EntitySet Name="Sefer" EntityType="Self.Sefer" />
+          <EntitySet Name="SeferPlan" EntityType="Self.SeferPlan" />
           <EntitySet Name="SehirFiyat" EntityType="Self.SehirFiyat" />
           <EntitySet Name="Sehirler" EntityType="Self.Sehirler" />
           <EntitySet Name="Yolcu" EntityType="Self.Yolcu" />
@@ -1456,6 +1508,7 @@
                 <ScalarProperty Name="MesafeKm" ColumnName="MesafeKm" />
                 <ScalarProperty Name="SureSaat" ColumnName="SureSaat" />
                 <ScalarProperty Name="AktifMi" ColumnName="AktifMi" />
+                <ScalarProperty Name="FirmaID" ColumnName="FirmaID" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>
@@ -1499,6 +1552,7 @@
             <EntityTypeMapping TypeName="BuSeferModel.Otobus">
               <MappingFragment StoreEntitySet="Otobus">
                 <ScalarProperty Name="Sil" ColumnName="Sil" />
+                <ScalarProperty Name="SurucuID" ColumnName="SurucuID" />
                 <ScalarProperty Name="OtobusID" ColumnName="OtobusID" />
                 <ScalarProperty Name="FirmaID" ColumnName="FirmaID" />
                 <ScalarProperty Name="ModelID" ColumnName="ModelID" />
@@ -1549,6 +1603,29 @@
                 <ScalarProperty Name="PeriyotGun" ColumnName="PeriyotGun" />
                 <ScalarProperty Name="PeriyotSuresi" ColumnName="PeriyotSuresi" />
                 <ScalarProperty Name="SeferOlusturulduMu" ColumnName="SeferOlusturulduMu" />
+                <ScalarProperty Name="SurucuID" ColumnName="SurucuID" />
+                <ScalarProperty Name="Durum" ColumnName="Durum" />
+                <ScalarProperty Name="VarisZamani" ColumnName="VarisZamani" />
+                <ScalarProperty Name="GecikmeDakika" ColumnName="GecikmeDakika" />
+                <ScalarProperty Name="IptalNedeni" ColumnName="IptalNedeni" />
+                <ScalarProperty Name="SeferPlanID" ColumnName="SeferPlanID" />
+              </MappingFragment>
+            </EntityTypeMapping>
+          </EntitySetMapping>
+          <EntitySetMapping Name="SeferPlan">
+            <EntityTypeMapping TypeName="BuSeferModel.SeferPlan">
+              <MappingFragment StoreEntitySet="SeferPlan">
+                <ScalarProperty Name="SeferPlanID" ColumnName="SeferPlanID" />
+                <ScalarProperty Name="FirmaID" ColumnName="FirmaID" />
+                <ScalarProperty Name="OtobusID" ColumnName="OtobusID" />
+                <ScalarProperty Name="SurucuID" ColumnName="SurucuID" />
+                <ScalarProperty Name="GuzergahID" ColumnName="GuzergahID" />
+                <ScalarProperty Name="DonusGuzergahID" ColumnName="DonusGuzergahID" />
+                <ScalarProperty Name="IlkKalkis" ColumnName="IlkKalkis" />
+                <ScalarProperty Name="DinlenmeGun" ColumnName="DinlenmeGun" />
+                <ScalarProperty Name="BitisTarihi" ColumnName="BitisTarihi" />
+                <ScalarProperty Name="Durum" ColumnName="Durum" />
+                <ScalarProperty Name="OlusturmaTarihi" ColumnName="OlusturmaTarihi" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>
@@ -1561,6 +1638,7 @@
                 <ScalarProperty Name="Fiyat" ColumnName="Fiyat" />
                 <ScalarProperty Name="BaslangicTarihi" ColumnName="BaslangicTarihi" />
                 <ScalarProperty Name="BitisTarihi" ColumnName="BitisTarihi" />
+                <ScalarProperty Name="FirmaID" ColumnName="FirmaID" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>

@@ -1,0 +1,319 @@
+﻿@*
+    SEFER HARİTASI: aktif seferlerin güzergah üzerindeki tahmini konumu.
+*@
+@{
+    ViewBag.Title = "Sefer Haritası";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var firmalar = ViewBag.FirmaListesi as List<SelectListItem>;
+    int gun = ViewBag.Gun;
+}
+
+@section Styles{
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        #harita { height: 64vh; min-height: 480px; border-radius: .9rem; border: 1px solid #dfe4ea; }
+        .sefer-liste { height: 64vh; min-height: 480px; overflow-y: auto; }
+        .sefer-kart { border: 1px solid #e3e7ed; border-left: 6px solid #999; border-radius: .7rem; padding: .7rem .9rem; margin-bottom: .6rem; cursor: pointer; background: #fff; }
+        .sefer-kart:hover, .sefer-kart.secili { box-shadow: 0 0 0 3px rgba(37,99,235,.45); }
+        .sefer-kart .ust { display: flex; justify-content: space-between; align-items: center; }
+        .sefer-kart .plaka { font-weight: 700; border-radius: .4rem; padding: .1rem .5rem; color: #fff; }
+        .sefer-kart .rota { font-weight: 600; margin: .35rem 0 .15rem; }
+        .sefer-kart .alt { color: #5b6472; font-size: .95rem; }
+        .otobus-ikon { border-radius: 50%; color: #fff; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.5); font-size: 14px; }
+        .leaflet-tooltip.otobus-etiket { font-weight: 600; font-size: .9rem; border-radius: .5rem; padding: .2rem .5rem; }
+        .zaman-cubugu { background: #fff; border: 1px solid #dfe4ea; border-radius: .9rem; padding: .8rem 1rem; margin-top: .75rem; }
+        .zaman-cubugu .saat { font-size: 1.6rem; font-weight: 800; color: #1d4ed8; min-width: 210px; }
+        .zaman-cubugu input[type=range] { flex: 1; margin: 0 1rem; }
+        .durak-cizelge { background: #fff; border: 1px solid #dfe4ea; border-radius: .9rem; padding: .8rem 1rem; margin-top: .75rem; }
+        .durak-cizelge .durak { display: inline-block; text-align: center; padding: .35rem .6rem; margin: .2rem; border-radius: .6rem; background: #f1f5f9; color: #475569; min-width: 92px; }
+        .durak-cizelge .durak .ad { font-weight: 700; }
+        .durak-cizelge .durak.gecti { background: #dcfce7; color: #166534; }
+        .durak-cizelge .durak.simdi { background: #2563eb; color: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.3); }
+        .durak-ok { color: #94a3b8; }
+        .canli-nokta { display:inline-block; width:10px; height:10px; border-radius:50%; background:#dc2626; margin-right:.35rem; animation: nabiz 1.2s infinite; }
+        @@keyframes nabiz { 0%{opacity:1} 50%{opacity:.25} 100%{opacity:1} }
+        .otobus-ikon.bekliyor { opacity: .75; filter: grayscale(.4); }
+    </style>
+}
+
+<div class="container-fluid">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <div>
+            <h3 class="mb-1"><i class="fas fa-map-marked-alt"></i> Sefer Haritası</h3>
+            <div class="text-muted">Harita gerçek saatle canlı akar: kalkış saati gelen otobüs yola çıkar, hepsi birlikte ilerler. Her seferin kendi rengi var; geçilen yol koyu, kalan yol soluk çizilir. <strong>Hızlandır</strong> bütün otobüsleri birlikte ileri sarar.</div>
+        </div>
+        <form method="get" class="form-inline mt-2">
+            @if (firmalar != null)
+            {
+                <select name="FirmaID" class="form-control mr-2" onchange="this.form.submit()">@foreach (var f in firmalar) { <option value="@f.Value" @(f.Selected ? "selected" : "")>@f.Text</option> }</select>
+            }
+            <select name="gun" class="form-control mr-2" onchange="this.form.submit()">
+                @foreach (var g in new[] { 1, 3, 7, 14, 30 }) { <option value="@g" @(g == gun ? "selected" : "")>Önümüzdeki @g gün</option> }
+            </select>
+            <a href="/Sefer/Index" class="btn btn-outline-secondary">Sefer listesi</a>
+        </form>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8 mb-3">
+            <div id="harita"></div>
+            <div class="zaman-cubugu">
+                <div class="d-flex align-items-center flex-wrap">
+                    <button class="btn btn-success mr-2" id="btnCanli"><i class="fas fa-circle"></i> Canlı</button>
+                    <button class="btn btn-outline-primary mr-2" id="btnOynat"><i class="fas fa-forward"></i> Hızlandır</button>
+                    <select id="hiz" class="form-control mr-2" style="width:auto">
+                        <option value="10">10 dk / sn</option>
+                        <option value="30">30 dk / sn</option>
+                        <option value="60" selected>1 saat / sn</option>
+                        <option value="180">3 saat / sn</option>
+                        <option value="360">6 saat / sn</option>
+                    </select>
+                    <div class="saat" id="saat">-</div>
+                    <span class="badge ml-2" id="modRozet"></span>
+                </div>
+                <div class="d-flex align-items-center mt-2">
+                    <small class="text-muted" id="minEtiket"></small>
+                    <input type="range" id="zaman" />
+                    <small class="text-muted" id="maxEtiket"></small>
+                </div>
+            </div>
+            <div class="durak-cizelge" id="cizelge" style="display:none"></div>
+        </div>
+        <div class="col-lg-4 mb-3">
+            <div class="d-flex mb-2">
+                <select id="fDurum" class="form-control mr-2">
+                    <option value="">Tüm durumlar</option><option value="Yolda">Yolda</option><option value="Bekliyor">Kalkış bekleyen</option><option value="Vardı">Varmış</option>
+                </select>
+                <input id="fAra" class="form-control" placeholder="Plaka, şehir, şoför..." />
+            </div>
+            <div class="text-muted mb-2">Durumlar zaman çubuğundaki saate göre değişir. Bir sefere tıklayınca durak saatleri altta açılır.</div>
+            <div class="sefer-liste" id="seferListe"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    var SEFERLER = @Html.Raw(ViewBag.SeferJson);
+    // Sunucu saati ile tarayıcı saati arasındaki fark (canlı modda sunucu saatine göre akar)
+    var SAAT_FARKI = new Date('@ViewBag.SimdiIso').getTime() - Date.now();
+    function gercekSimdi() { return Date.now() + SAAT_FARKI; }
+    var DK = 60000, MOLA_DK = 15;
+    var GUNLER = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+    // Aynı yolda karışmasın diye her sefere belirgin farklı bir renk
+    var PALET = ['#dc2626', '#111827', '#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#db2777', '#0891b2', '#a16207', '#4b5563'];
+    function iki(n) { return (n < 10 ? '0' : '') + n; }
+    function saatYaz(t) { var d = new Date(t); return iki(d.getHours()) + ':' + iki(d.getMinutes()); }
+    function tamYaz(t) { var d = new Date(t); return GUNLER[d.getDay()] + ' ' + iki(d.getDate()) + '.' + iki(d.getMonth() + 1) + ' ' + saatYaz(t); }
+    function saniyeliYaz(t) { var d = new Date(t); return tamYaz(t) + ':' + iki(d.getSeconds()); }
+    function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+
+    var harita = L.map('harita', { zoomSnap: 0.25 }).setView([39.0, 35.2], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 12, attribution: '&copy; OpenStreetMap' }).addTo(harita);
+
+    function tohumluRastgele(tohum) { return function () { tohum |= 0; tohum = tohum + 0x6D2B79F5 | 0; var t = Math.imul(tohum ^ tohum >>> 15, 1 | tohum); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+    // Aynı iki il arasını kullanan seferleri yana kaydır (çizgiler üst üste binmesin)
+    var segmentSayaci = {};
+    function segAnahtar(a, b) { return a.lat < b.lat || (a.lat === b.lat && a.lng < b.lng) ? a.lat + ',' + a.lng + '|' + b.lat + ',' + b.lng : b.lat + ',' + b.lng + '|' + a.lat + ',' + a.lng; }
+
+    SEFERLER.forEach(function (s, idx) {
+        s.renk = PALET[idx % PALET.length];
+        s.k = new Date(s.KalkisIso).getTime();
+        s.v = new Date(s.VarisIso).getTime();
+        if (!(s.v > s.k)) s.v = s.k + 60 * DK;
+        var n = s.Noktalar.length, rnd = tohumluRastgele(s.SeferID * 7919), agirlik = [], top = 0;
+        for (var i = 1; i < n; i++) {
+            var w = harita.distance([s.Noktalar[i - 1].lat, s.Noktalar[i - 1].lng], [s.Noktalar[i].lat, s.Noktalar[i].lng]) * (0.85 + rnd() * 0.3);
+            agirlik.push(w); top += w;
+        }
+        var mola = Math.min(MOLA_DK * DK, (s.v - s.k) * 0.3 / Math.max(1, n - 2));
+        var yolSure = (s.v - s.k) - mola * Math.max(0, n - 2), t = s.k;
+        s.durakZaman = [{ varis: s.k, kalkis: s.k }];
+        for (var j = 1; j < n; j++) {
+            var varis = t + yolSure * (top ? agirlik[j - 1] / top : 1 / (n - 1));
+            var kalkis = j < n - 1 ? varis + mola : varis;
+            s.durakZaman.push({ varis: varis, kalkis: kalkis });
+            t = kalkis;
+        }
+        s.durakZaman[n - 1].varis = s.v; s.durakZaman[n - 1].kalkis = s.v;
+
+        // Kaydırılmış çizim noktaları: her bölüm için o bölümü kullanan kaçıncı sefer olduğuna göre yana kay
+        var kayik = s.Noktalar.map(function (p) { return { lat: p.lat, lng: p.lng, dlat: 0, dlng: 0, adet: 0 }; });
+        for (var m = 1; m < n; m++) {
+            var a = s.Noktalar[m - 1], b = s.Noktalar[m], key = segAnahtar(a, b);
+            var sira = segmentSayaci[key] = (segmentSayaci[key] || 0) + 1;
+            // 1. sefer ortada, sonrakiler sırayla sağa/sola 0,05° kayar
+            var kay = sira === 1 ? 0 : Math.ceil((sira - 1) / 2) * 0.05 * (sira % 2 === 0 ? 1 : -1);
+            var dy = b.lat - a.lat, dx = b.lng - a.lng, uz = Math.sqrt(dx * dx + dy * dy) || 1;
+            // yöne bağlı olmayan dik vektör (gidiş-dönüş aynı tarafa kaymasın diye segAnahtar sırasına göre)
+            var ters = segAnahtar(a, b).indexOf(a.lat + ',' + a.lng) === 0 ? 1 : -1;
+            var px = -dy / uz * kay * ters, py = dx / uz * kay * ters;
+            [m - 1, m].forEach(function (q) { kayik[q].dlat += py; kayik[q].dlng += px; kayik[q].adet++; });
+        }
+        s.cizim = kayik.map(function (p) { return [p.lat + (p.adet ? p.dlat / p.adet : 0), p.lng + (p.adet ? p.dlng / p.adet : 0)]; });
+    });
+
+    function durum(s, T) { return T < s.k ? 'Bekliyor' : (T < s.v ? 'Yolda' : 'Vardı'); }
+    // T anında: konum, sıradaki durak, durakta mı, geçilen yol (çizim noktaları)
+    function konum(s, T) {
+        var p = s.cizim, z = s.durakZaman, n = p.length;
+        if (T <= s.k) return { ll: p[0], sonraki: 1, durakta: 0, gecilen: [p[0]] };
+        if (T >= s.v) return { ll: p[n - 1], sonraki: n, durakta: n - 1, gecilen: p.slice() };
+        for (var i = 1; i < n; i++) {
+            if (T < z[i].varis) {
+                var oran = (T - z[i - 1].kalkis) / Math.max(1, z[i].varis - z[i - 1].kalkis);
+                var ll = [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * oran, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * oran];
+                return { ll: ll, sonraki: i, durakta: -1, gecilen: p.slice(0, i).concat([ll]) };
+            }
+            if (T < z[i].kalkis) return { ll: p[i], sonraki: i + 1, durakta: i, gecilen: p.slice(0, i + 1) };
+        }
+        return { ll: p[n - 1], sonraki: n, durakta: n - 1, gecilen: p.slice() };
+    }
+
+    var katman = {}, seciliId = null, T = gercekSimdi();
+    var sehirIsaret = {};
+    SEFERLER.forEach(function (s) {
+        var kalan = L.polyline(s.cizim, { color: s.renk, weight: 4, opacity: .3, dashArray: '6 8' }).addTo(harita);
+        var gecilen = L.polyline([s.cizim[0]], { color: s.renk, weight: 6, opacity: .95 }).addTo(harita);
+        var ikon = L.divIcon({ className: '', html: '<div class="otobus-ikon" style="background:' + s.renk + '"><i class="fas fa-bus"></i></div>', iconSize: [32, 32], iconAnchor: [16, 16] });
+        var ikonBekle = L.divIcon({ className: '', html: '<div class="otobus-ikon bekliyor" style="background:' + s.renk + '"><i class="fas fa-bus"></i></div>', iconSize: [32, 32], iconAnchor: [16, 16] });
+        var isaret = L.marker(s.cizim[0], { icon: ikon, zIndexOffset: 1000 });
+        isaret.bindTooltip('', { permanent: true, direction: 'top', offset: [0, -16], className: 'otobus-etiket' });
+        [kalan, gecilen, isaret].forEach(function (l) { l.on('click', function () { sec(s.SeferID); }); });
+        katman[s.SeferID] = { kalan: kalan, gecilen: gecilen, isaret: isaret, ikon: ikon, ikonBekle: ikonBekle, sonDurum: null };
+        s.Noktalar.forEach(function (n) {
+            var k = n.lat + ',' + n.lng;
+            if (!sehirIsaret[k]) sehirIsaret[k] = L.circleMarker([n.lat, n.lng], { radius: 5, color: '#334155', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(harita).bindTooltip(n.ad);
+        });
+    });
+
+    function uygunMu(s) {
+        var d = $('#fDurum').val(), q = ($('#fAra').val() || '').toLocaleLowerCase('tr-TR');
+        return (!d || durum(s, T) === d) && (!q || (s.Plaka + ' ' + s.Guzergah + ' ' + s.Surucu).toLocaleLowerCase('tr-TR').indexOf(q) !== -1);
+    }
+    function goster(l, evet) { if (evet) { if (!harita.hasLayer(l)) l.addTo(harita); } else if (harita.hasLayer(l)) harita.removeLayer(l); }
+
+    function guncelle() {
+        $('#saat').text(mod === 'canli' ? saniyeliYaz(T) : tamYaz(T));
+        $('#zaman').val(T);
+        SEFERLER.forEach(function (s) {
+            var k = katman[s.SeferID], d = durum(s, T), gor = uygunMu(s), secili = seciliId === s.SeferID;
+            var kn = konum(s, T);
+            goster(k.kalan, gor); goster(k.gecilen, gor && d !== 'Bekliyor');
+            k.kalan.setStyle({ weight: secili ? 6 : 4, opacity: d === 'Vardı' ? .15 : .35 });
+            if (d !== 'Bekliyor') { k.gecilen.setLatLngs(kn.gecilen); k.gecilen.setStyle({ weight: secili ? 8 : 6, opacity: d === 'Vardı' ? .5 : .95 }); }
+            // Yoldaki otobüsler; 24 saat içinde kalkacaklar başlangıçta bekler; seçili sefer her zaman
+            var isaretGoster = gor && (d === 'Yolda' || secili || (d === 'Bekliyor' && s.k - T <= 24 * 60 * DK));
+            goster(k.isaret, isaretGoster);
+            if (!isaretGoster) return;
+            k.isaret.setLatLng(kn.ll);
+            if (k.sonDurum !== d) { k.isaret.setIcon(d === 'Bekliyor' ? k.ikonBekle : k.ikon); k.sonDurum = d; }
+            var metin = s.Plaka + ' · ';
+            if (d === 'Bekliyor') metin += 'kalkış ' + (new Date(s.k).toDateString() === new Date(T).toDateString() ? '' : GUNLER[new Date(s.k).getDay()] + ' ') + saatYaz(s.k);
+            else if (d === 'Vardı') metin += s.Noktalar[s.Noktalar.length - 1].ad + ' vardı ' + saatYaz(s.v);
+            else if (kn.durakta > 0) metin += s.Noktalar[kn.durakta].ad + ' molası, kalkış ' + saatYaz(s.durakZaman[kn.durakta].kalkis);
+            else metin += s.Noktalar[kn.sonraki].ad + ' ~' + saatYaz(s.durakZaman[kn.sonraki].varis);
+            k.isaret.setTooltipContent(esc(metin));
+        });
+        cizelgeCiz();
+        listeDurumlari();
+    }
+
+    function listeCiz() {
+        var html = '';
+        SEFERLER.forEach(function (s) {
+            if (!uygunMu(s)) return;
+            html += '<div class="sefer-kart' + (seciliId === s.SeferID ? ' secili' : '') + '" data-id="' + s.SeferID + '" style="border-left-color:' + s.renk + '">' +
+                '<div class="ust"><span class="plaka" style="background:' + s.renk + '">' + esc(s.Plaka) + '</span><span class="badge durum-rozet" data-id="' + s.SeferID + '"></span></div>' +
+                '<div class="rota">' + esc(s.Guzergah) + '</div>' +
+                '<div class="alt">' + esc(tamYaz(s.k)) + ' → ' + esc(tamYaz(s.v)) + (s.Gecikme ? ' <span class="text-danger">+' + s.Gecikme + ' dk</span>' : '') + '</div>' +
+                '<div class="alt"><i class="fas fa-user"></i> ' + esc(s.Surucu) + ' · <i class="fas fa-chair"></i> ' + s.Dolu + '/' + s.Kapasite + '</div></div>';
+        });
+        $('#seferListe').html(html || '<div class="alert alert-light border">Bu aralıkta gösterilecek sefer yok.</div>');
+        listeDurumlari();
+    }
+    function listeDurumlari() {
+        $('.durum-rozet').each(function () {
+            var id = $(this).data('id'), s = SEFERLER.filter(function (x) { return x.SeferID === id; })[0];
+            if (!s) return;
+            var d = durum(s, T), y = d === 'Yolda' ? ' %' + Math.round(100 * (T - s.k) / (s.v - s.k)) : '';
+            $(this).attr('class', 'badge durum-rozet badge-' + (d === 'Yolda' ? 'success' : d === 'Bekliyor' ? 'secondary' : 'info')).text(d + y);
+        });
+    }
+
+    function cizelgeCiz() {
+        var s = SEFERLER.filter(function (x) { return x.SeferID === seciliId; })[0];
+        if (!s) { $('#cizelge').hide(); return; }
+        var kn = konum(s, T), html = '<div class="d-flex justify-content-between align-items-center mb-2"><div><span class="badge" style="background:' + s.renk + ';color:#fff;font-size:1rem">' + esc(s.Plaka) +
+            '</span> <strong>' + esc(s.Guzergah) + '</strong></div><div><button class="btn btn-sm btn-outline-primary" id="btnKalkisaGit"><i class="fas fa-step-backward"></i> Kalkış saatine git</button> ' +
+            '<button class="btn btn-sm btn-outline-secondary" id="btnSecimKaldir">Kapat</button></div></div>';
+        html += s.Noktalar.map(function (n, i) {
+            var z = s.durakZaman[i], sinif = '';
+            if (kn.durakta === i && T > s.k && T < s.v) sinif = 'simdi';
+            else if (T >= z.kalkis && (i > 0 || T > s.k)) sinif = 'gecti';
+            var zaman = i === 0 ? 'Kalkış ' + saatYaz(z.kalkis) : (i === s.Noktalar.length - 1 ? 'Varış ' + saatYaz(z.varis) : '~' + saatYaz(z.varis));
+            return (i ? '<span class="durak-ok">→</span>' : '') + '<span class="durak ' + sinif + '"><div class="ad">' + esc(n.ad) + '</div><small>' + zaman + '</small></span>';
+        }).join('');
+        html += '<div class="text-muted mt-2" style="font-size:.9rem">Ara durak saatleri tahminidir: süre mesafeye göre bölünür, küçük sapma ve ' + MOLA_DK + ' dk mola eklenir. Şoför: ' + esc(s.Surucu) + ' · Doluluk ' + s.Dolu + '/' + s.Kapasite + '</div>';
+        $('#cizelge').html(html).show();
+    }
+
+    function sec(id) {
+        seciliId = id;
+        harita.fitBounds(katman[id].kalan.getBounds(), { padding: [40, 40] });
+        listeCiz(); guncelle();
+    }
+
+    // ---- Zaman: canlı (gerçek saat), hızlandırılmış ya da durdurulmuş. Her modda bütün otobüsler aynı saate göre hareket eder.
+    var tMin = Math.min.apply(null, SEFERLER.map(function (s) { return s.k; }).concat([T])) - 60 * DK;
+    var tMax = Math.max.apply(null, SEFERLER.map(function (s) { return s.v; }).concat([T + 24 * 60 * DK])) + 60 * DK;
+    $('#zaman').attr({ min: tMin, max: tMax, step: 5 * DK });
+    $('#minEtiket').text(tamYaz(tMin)); $('#maxEtiket').text(tamYaz(tMax));
+
+    var mod = 'canli', sonKare = 0;
+    function modAyarla(yeni) {
+        mod = yeni; sonKare = 0;
+        $('#btnCanli').attr('class', 'btn mr-2 ' + (mod === 'canli' ? 'btn-success' : 'btn-outline-success'));
+        $('#btnOynat').attr('class', 'btn mr-2 ' + (mod === 'hizli' ? 'btn-warning' : 'btn-outline-primary'))
+            .html(mod === 'hizli' ? '<i class="fas fa-pause"></i> Durdur' : '<i class="fas fa-forward"></i> Hızlandır');
+        $('#modRozet').attr('class', 'badge ml-2 ' + (mod === 'canli' ? 'badge-danger' : mod === 'hizli' ? 'badge-warning' : 'badge-secondary'))
+            .html(mod === 'canli' ? '<span class="canli-nokta"></span>CANLI' : mod === 'hizli' ? 'HIZLANDIRILMIŞ ×' + Math.round(parseFloat($('#hiz').val()) * 60) : 'DURAKLATILDI');
+        if (mod === 'canli') { T = gercekSimdi(); guncelle(); }
+    }
+    function kare(an) {
+        if (mod === 'hizli' && sonKare) {
+            T += (an - sonKare) / 1000 * parseFloat($('#hiz').val()) * DK;
+            if (T >= tMax) { T = tMax; modAyarla('durdu'); }
+            guncelle();
+        }
+        sonKare = an;
+        requestAnimationFrame(kare);
+    }
+    requestAnimationFrame(kare);
+    setInterval(function () { if (mod === 'canli') { T = gercekSimdi(); guncelle(); } }, 1000);
+
+    $('#btnCanli').click(function () { modAyarla('canli'); });
+    $('#btnOynat').click(function () { modAyarla(mod === 'hizli' ? 'durdu' : 'hizli'); });
+    $('#hiz').on('change', function () { if (mod === 'hizli') modAyarla('hizli'); });
+    $('#zaman').on('input', function () { modAyarla('durdu'); T = parseFloat(this.value); guncelle(); });
+    $(document).on('click', '#btnKalkisaGit', function () {
+        var s = SEFERLER.filter(function (x) { return x.SeferID === seciliId; })[0];
+        if (!s) return;
+        T = s.k - 10 * DK; modAyarla('durdu'); guncelle();
+    });
+    $(document).on('click', '#btnSecimKaldir', function () { seciliId = null; listeCiz(); guncelle(); });
+    $('#fDurum').on('change', function () { listeCiz(); guncelle(); });
+    $('#fAra').on('input', function () { listeCiz(); guncelle(); });
+    $(document).on('click', '.sefer-kart', function () { sec($(this).data('id')); });
+
+    setTimeout(function () {
+        harita.invalidateSize();
+        var b = L.latLngBounds([[36.0, 26.0], [42.1, 44.8]]);
+        Object.keys(katman).forEach(function (id) { b.extend(katman[id].kalan.getBounds()); });
+        harita.fitBounds(b, { padding: [10, 10] });
+    }, 50);
+    listeCiz(); modAyarla('canli');
+</script>
+}

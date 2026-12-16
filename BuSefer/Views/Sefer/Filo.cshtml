@@ -1,0 +1,111 @@
+﻿@*
+    FİLO DURUMU: otobüslerin anlık durumu (seferde, garajda, bakımda) ve sıradaki seferleri.
+*@
+@using BuSefer.Infrastructure
+@{
+    ViewBag.Title = "Filo Durumu";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var filo = ViewBag.Filo as FiloServisi.Sonuc;
+    var firmalar = ViewBag.FirmaListesi as List<SelectListItem>;
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var renk = filo.Otobusler.ToDictionary(o => o.OtobusID, o => o.Renk);
+}
+
+@section Styles{
+    <style>
+        .oto-kart { border: 1px solid #dfe3e8; border-left-width: 8px; border-radius: .75rem; height: 100%; }
+        .oto-kart .baslik { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem .5rem; }
+        .oto-kart .plaka { font-size: 1.35rem; font-weight: 800; }
+        .oto-kart .govde { padding: 0 1.25rem 1rem; }
+        .oto-kart .bilgi { margin-bottom: .35rem; }
+        .oto-kart .bilgi i { width: 1.25rem; color: #6b7280; }
+        .sefer-zincir { list-style: none; padding: 0; margin: .75rem 0 0; border-top: 1px dashed #cfd6df; padding-top: .6rem; }
+        .sefer-zincir li { padding: .3rem 0; display: flex; justify-content: space-between; gap: .5rem; }
+        .sefer-zincir .zaman { color: #4b5563; white-space: nowrap; }
+        .ozet-kutu { border-radius: .75rem; padding: 1.1rem 1.25rem; color: #fff; }
+        .ozet-kutu .sayi { font-size: 2rem; font-weight: 800; line-height: 1; }
+        .plaka-etiket { display: inline-block; padding: .2rem .55rem; border-radius: .4rem; color: #fff; font-weight: 600; }
+    </style>
+}
+
+<div class="container-fluid">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <h3 class="mb-2">Filo durumu</h3>
+        <div class="mb-2">
+            @if (firmalar != null)
+            {
+                <form method="get" class="d-inline-block mr-2">
+                    <select name="FirmaID" class="form-control d-inline-block" style="width:auto" onchange="this.form.submit()">
+                        @foreach (var f in firmalar) { <option value="@f.Value" @(f.Selected ? "selected" : "")>@f.Text</option> }
+                    </select>
+                </form>
+            }
+            <a href="/Sefer/Index" class="btn btn-outline-primary"><i class="fas fa-list"></i> Sefer listesi</a>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-6 col-md-3 mb-3"><div class="ozet-kutu" style="background:#1d4ed8"><div class="sayi">@filo.Otobusler.Count(o => o.Durum == "Seferde")</div>Yolda olan otobüs</div></div>
+        <div class="col-6 col-md-3 mb-3"><div class="ozet-kutu" style="background:#047857"><div class="sayi">@filo.Otobusler.Count(o => o.Durum == "Dinlenmede")</div>Dinlenmede</div></div>
+        <div class="col-6 col-md-3 mb-3"><div class="ozet-kutu" style="background:#64748b"><div class="sayi">@filo.Otobusler.Count(o => o.Durum == "Boşta")</div>Planlı seferi yok</div></div>
+        <div class="col-6 col-md-3 mb-3"><div class="ozet-kutu" style="background:#be123c"><div class="sayi">@filo.Otobusler.Count(o => o.Bakimda || !o.SurucuID.HasValue)</div>Bakımda / şoförsüz</div></div>
+    </div>
+
+    <h4 class="mb-3">Otobüsler</h4>
+    <div class="row">
+        @foreach (var o in filo.Otobusler)
+        {
+            <div class="col-md-6 col-xl-4 mb-4">
+                <div class="oto-kart" style="border-left-color:@o.Renk;background:@o.RenkAcik">
+                    <div class="baslik">
+                        <span class="plaka" style="color:@o.Renk">@o.Plaka</span>
+                        <span class="badge badge-@o.DurumRenk" style="font-size:.95rem">@o.Durum</span>
+                    </div>
+                    <div class="govde">
+                        <div class="bilgi"><i class="fas fa-user"></i> @if (o.SurucuAdi != null) { <strong>@o.SurucuAdi</strong> } else { <strong class="text-danger">Şoför atanmamış</strong> }</div>
+                        <div class="bilgi"><i class="fas fa-map-marker-alt"></i> @o.Konum</div>
+                        <div class="bilgi"><i class="fas fa-clock"></i> @o.Detay</div>
+                        <div class="bilgi text-muted"><i class="fas fa-bus"></i> @o.Model · @o.KoltukSayisi koltuk</div>
+                        @if (o.Simdiki != null || o.Siradaki.Any())
+                        {
+                            <ul class="sefer-zincir">
+                                @if (o.Simdiki != null)
+                                {
+                                    <li><span><span class="badge badge-primary">Yolda</span> <strong>@o.Simdiki.Rota</strong></span><span class="zaman">varış @o.Simdiki.Varis.ToString("dd.MM HH:mm", tr)</span></li>
+                                }
+                                @foreach (var s in o.Siradaki)
+                                {
+                                    <li><span><strong>@s.Rota</strong>@if (s.SurucuID != o.SurucuID && s.SurucuAdi != null) { <span class="text-muted"> · @s.SurucuAdi</span> }</span><span class="zaman">@s.Kalkis.ToString("dd.MM ddd HH:mm", tr)</span></li>
+                                }
+                            </ul>
+                            <a href="@Url.Action("Index", "Sefer", new { otobusId = o.OtobusID })" class="btn btn-sm btn-light border mt-2">Bu otobüsün tüm seferleri</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="card mt-2">
+        <div class="card-header"><h4 class="mb-0">Şoförler</h4></div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="thead-light"><tr><th>Şoför</th><th>Durum</th><th>Otobüsü</th><th>Ne yapıyor</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var d in filo.Suruculer)
+                        {
+                            <tr>
+                                <td><strong>@d.AdSoyad</strong></td>
+                                <td><span class="badge badge-@d.DurumRenk">@d.Durum</span></td>
+                                <td>@if (d.OtobusID.HasValue) { <span class="plaka-etiket" style="background:@(renk.ContainsKey(d.OtobusID.Value) ? renk[d.OtobusID.Value] : "#334155")">@d.Plaka</span> } else { <span class="text-warning font-weight-bold">Otobüssüz</span> }</td>
+                                <td>@d.Detay</td>
+                                <td class="text-right"><a href="@Url.Action("Index", "Sefer", new { surucuId = d.PersonelID })" class="btn btn-sm btn-outline-primary">Seferleri</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

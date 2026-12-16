@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web;
 using System.Web.Mvc;
+using BuSefer.Infrastructure;
 using BuSefer;
 using BuSefer.Models;
 using System.Data.Entity;
@@ -10,35 +11,19 @@ using System.Data.Entity;
 namespace BuSefer.Controllers
 {
     /*
-     * ===========================================
-     * BILET CONTROLLER - BİLET YÖNETİM SİSTEMİ
-     * ===========================================
-     * 
-     * Bu controller admin/firma yetkilileri için bilet yönetimi sağlar:
-     * 
-     * 1. BİLET LİSTELEME:
-     *    - Index(): Tüm biletleri detaylı listeleme
-     *    - Stored Procedure kullanımı (BiletBilgileriDetayliListeleme2)
-     *    - Dropdown listeler için veri hazırlama
-     * 
-     * 2. BİLET EKLEME:
-     *    - BiletEkle(): Manuel bilet oluşturma
-     *    - SelectListItem kullanımı (Yolcu, Sefer, Şehir dropdownları)
-     *    - ViewBag ile dropdown verilerini view'a aktarma
-     * 
-     * 3. BİLET DÜZENLEME:
-     *    - BiletDuzenle(): Mevcut bilet bilgilerini güncelleme
-     *    - Bilet detaylarını getirme ve form doldurma
-     * 
-     * 4. BİLET SİLME:
-     *    - BiletSil(): Bilet kaydını silme işlemi
-     * 
-     * 5. STORED PROCEDURE KULLANIMI:
-     *    - BiletBilgileriDetayliListeleme2(): Karmaşık JOIN'li sorgu
-     *    - Performans optimizasyonu için SP kullanımı
-     * 
-     * NOT: Bu controller normal kullanıcılar için değil, 
-     *      admin paneli bilet yönetimi için tasarlanmış
+     * BİLET CONTROLLER - Panel tarafı bilet işlemleri (Admin, firma yöneticisi, yazıhane)
+     *
+     * 1. LİSTE (Index): Seferler doluluk, gelir ve yolcu sayısıyla listelenir; firma kullanıcıları
+     *    yalnızca kendi firmasının seferlerini görür.
+     * 2. KOLTUK GÖRÜNÜMÜ (SeferKoltukGorunumu, KoltukDetay): Seçilen seferin koltuk planı ve
+     *    dolu koltuğun hangi durak arasında kimde olduğu (_SeferKoltukGorunumu partial'ı).
+     * 3. GİŞE SATIŞI (GiseSatisBilgi, GiseFiyat, GiseSatis): Yazıhane/yönetici boş koltuğa elden bilet
+     *    keser. Fiyat sunucuda hesaplanır, "ücret tahsil edildi" onayı zorunludur, satış kanalı "Gişe" yazılır.
+     * 4. DÜZENLEME / SİLME (BiletGuncelle, BiletDetay, BiletSil).
+     * 5. FİYAT YARDIMCILARI (SeferGuzergahGetir, SehirFiyatiHesapla) ve Admin bakım işlemleri
+     *    (BiletFiyatlariniGuncelle, BiletFiyatlariniSifirlaVeGuncelle).
+     *
+     * Tüm POST istekleri global CSRF filtresinden geçer (Infrastructure/Guvenlik.cs).
      */
     public class BiletController : Controller
     {
@@ -56,7 +41,7 @@ namespace BuSefer.Controllers
 
             // GÜVENLİK KONTROLÜ 2: Admin veya FirmaYetkili rolü var mı?
             var rol = Session["Rol"] as string;
-            if (rol != "Admin" && rol != "FirmaYetkili")
+            if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
             {
                 // Diğer rolleri kendi panellerine yönlendir
                 if (rol == "Kullanici")
@@ -65,7 +50,7 @@ namespace BuSefer.Controllers
             }
 
             // Firma yetkili için: "Bilet tek başına listelenmez" -> Firma → Sefer → Otobüs → Koltuk
-            if (rol == "FirmaYetkili")
+            if (rol == "FirmaYetkili" || rol == "Yazihane")
             {
                 var firmaID = (int)Session["FirmaID"];
 
@@ -74,7 +59,7 @@ namespace BuSefer.Controllers
                                 join o in db.Otobus on s.OtobusID equals o.OtobusID
                                 join g in db.Guzergah on s.GuzergahID equals g.GuzergahID
                                 join om in db.OtobusModel on o.ModelID equals om.ModelID
-                                where o.FirmaID == firmaID
+                                where o.FirmaID == firmaID && s.Durum == 1
                                 select new
                                 {
                                     s.SeferID,
@@ -152,10 +137,10 @@ namespace BuSefer.Controllers
             ViewBag.YolcuListesi = yolcuListesi;
             
             // 2B: Sefer dropdown listesi (Bilet eklerken sefer seçimi için)
-            var seferListesi = db.Sefer.ToList();
+            var seferListesi = db.Sefer.Where(s => s.Durum == 1).ToList();
             
             // FIRMA YETKİLİSİ İÇİN GÜVENLİK KONTROLÜ: Sadece kendi firmasının seferlerini göster
-            if (rol == "FirmaYetkili")
+            if (rol == "FirmaYetkili" || rol == "Yazihane")
             {
                 var firmaID = (int)Session["FirmaID"];
                 seferListesi = seferListesi.Where(s => s.Otobus.FirmaID == firmaID).ToList();
@@ -190,7 +175,7 @@ namespace BuSefer.Controllers
                 return new HttpStatusCodeResult(401);
 
             var rol = Session["Rol"] as string;
-            if (rol != "Admin" && rol != "FirmaYetkili")
+            if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
                 return new HttpStatusCodeResult(403);
 
             var info = (from s in db.Sefer
@@ -216,7 +201,7 @@ namespace BuSefer.Controllers
             if (info == null)
                 return HttpNotFound();
 
-            if (rol == "FirmaYetkili")
+            if (rol == "FirmaYetkili" || rol == "Yazihane")
             {
                 var firmaID = (int)Session["FirmaID"];
                 if (info.FirmaID != firmaID)
@@ -275,6 +260,149 @@ namespace BuSefer.Controllers
             return PartialView("_SeferKoltukGorunumu", vm);
         }
 
+        // ===================== GİŞE (YAZIHANE) SATIŞI =====================
+        // Yazıhane / firma yöneticisi koltuk planından boş koltuğa tıklayıp yolcu bilgileriyle bilet keser.
+        // Ücret sunucuda hesaplanır, ödeme "tahsil edildi" olarak Odeme tablosuna yazılır.
+
+        private string GiseYetkiHatasi(Sefer sefer)
+        {
+            if (Session["KullaniciID"] == null) return "Oturum süresi dolmuş. Lütfen tekrar giriş yapın.";
+            var rol = Session["Rol"] as string;
+            if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane") return "Bu işlem için yetkiniz bulunmamaktadır.";
+            if (sefer == null) return "Sefer bulunamadı.";
+            if (rol != "Admin")
+            {
+                var firmaId = Session["FirmaID"] as int?;
+                if (!firmaId.HasValue || sefer.Otobus == null || sefer.Otobus.FirmaID != firmaId.Value) return "Sefer bulunamadı.";
+            }
+            return null;
+        }
+
+        private string GiseSatisKapaliMi(Sefer sefer)
+        {
+            if (sefer.Durum != SeferDurumlari.Aktif) return "Bu sefer aktif değil (iptal edilmiş veya tamamlanmış); bilet kesilemez.";
+            if (SeferPlanlayici.KalkisZamani(sefer) <= DateTime.Now) return "Bu sefer kalkmış; bilet kesilemez.";
+            return null;
+        }
+
+        // GİŞE: Satış penceresi açılırken seferin durak listesini döner (biniş/iniş seçimleri için).
+        [HttpGet]
+        public JsonResult GiseSatisBilgi(int seferID)
+        {
+            var sefer = db.Sefer.Find(seferID);
+            var hata = GiseYetkiHatasi(sefer) ?? GiseSatisKapaliMi(sefer);
+            if (hata != null) return Json(new { success = false, message = hata }, JsonRequestBehavior.AllowGet);
+
+            var duraklar = FiyatServisi.Duraklar(db, sefer.GuzergahID);
+            var adlar = db.Sehirler.Where(s => duraklar.Contains(s.SehirID)).ToDictionary(s => s.SehirID, s => s.Sehir);
+            return Json(new
+            {
+                success = true,
+                duraklar = duraklar.Select(id => new { id, ad = adlar.ContainsKey(id) ? adlar[id] : id.ToString() }).ToList()
+            }, JsonRequestBehavior.AllowGet);
+        }
+
+        // GİŞE: Seçilen biniş-iniş durakları için bilet ücretini hesaplar (fiyat her zaman sunucuda hesaplanır).
+        [HttpGet]
+        public JsonResult GiseFiyat(int seferID, int bas, int son)
+        {
+            var sefer = db.Sefer.Find(seferID);
+            var hata = GiseYetkiHatasi(sefer);
+            if (hata != null) return Json(new { success = false, message = hata }, JsonRequestBehavior.AllowGet);
+            decimal fiyat; string fHata;
+            if (!FiyatServisi.YolculukFiyati(db, FiyatServisi.Duraklar(db, sefer.GuzergahID), bas, son, sefer.Otobus.FirmaID, DateTime.Now, out fiyat, out fHata))
+                return Json(new { success = false, message = fHata }, JsonRequestBehavior.AllowGet);
+            return Json(new { success = true, fiyat }, JsonRequestBehavior.AllowGet);
+        }
+
+        // GİŞE: Yazıhane/yönetici yolcuya elden bilet keser. Yolcu, bilet ve ödeme kaydı tek işlemde (transaction) oluşur;
+        // "ücret tahsil edildi" onayı olmadan bilet kesilmez, koltuk çakışması KoltukServisi ile kontrol edilir.
+        [HttpPost]
+        public JsonResult GiseSatis(int SeferID, string KoltukNo, int BaslangicSehirID, int VarisSehirID,
+                                    string Ad, string Soyad, string TCNo, string Telefon, string Cinsiyet,
+                                    string OdemeTipi, bool Tahsil = false, string KuponKodu = null)
+        {
+            try
+            {
+                var sefer = db.Sefer.Find(SeferID);
+                var hata = GiseYetkiHatasi(sefer) ?? GiseSatisKapaliMi(sefer);
+                if (hata != null) return Json(new { success = false, message = hata });
+
+                Ad = (Ad ?? "").Trim(); Soyad = (Soyad ?? "").Trim(); TCNo = (TCNo ?? "").Trim();
+                if (!GirdiDogrulama.AdGecerli(Ad)) return Json(new { success = false, message = "Ad 2-50 karakter olmalı ve sadece harf içermelidir." });
+                if (!GirdiDogrulama.AdGecerli(Soyad)) return Json(new { success = false, message = "Soyad 2-50 karakter olmalı ve sadece harf içermelidir." });
+                if (!GirdiDogrulama.TcGecerli(TCNo)) return Json(new { success = false, message = "T.C. kimlik no 11 haneli rakam olmalı." });
+                var tel = GirdiDogrulama.TelefonNormal(Telefon);
+                if (!(tel.Length == 11 && tel.StartsWith("05"))) return Json(new { success = false, message = "Telefon numarası 05XX XXX XX XX biçiminde olmalıdır." });
+                if (Cinsiyet != "0" && Cinsiyet != "1") return Json(new { success = false, message = "Yolcunun cinsiyetini seçin." });
+                var odemeTipleri = new[] { "Nakit", "Kredi Kartı (POS)", "Havale/EFT" };
+                if (!odemeTipleri.Contains(OdemeTipi)) return Json(new { success = false, message = "Ödeme şeklini seçin." });
+                if (!Tahsil) return Json(new { success = false, message = "Ücretin tahsil edildiğini onaylayın." });
+
+                List<int> koltuklar;
+                var koltukHata = KoltukServisi.Dogrula(db, sefer, KoltukNo, BaslangicSehirID, VarisSehirID, null, out koltuklar);
+                if (koltukHata != null) return Json(new { success = false, message = koltukHata });
+                if (koltuklar.Count != 1) return Json(new { success = false, message = "Gişede her bilet tek koltuk için kesilir." });
+
+                decimal fiyat; string fHata;
+                if (!FiyatServisi.YolculukFiyati(db, FiyatServisi.Duraklar(db, sefer.GuzergahID), BaslangicSehirID, VarisSehirID,
+                        sefer.Otobus.FirmaID, DateTime.Now, out fiyat, out fHata))
+                    return Json(new { success = false, message = "Bilet fiyatı hesaplanamadı: " + fHata });
+
+                var indirim = IndirimServisi.Uygula(db, sefer.Otobus.FirmaID, fiyat, KuponKodu, TCNo, null);
+                if (!string.IsNullOrWhiteSpace(KuponKodu) && indirim.KuponHatasi != null)
+                    return Json(new { success = false, message = indirim.KuponHatasi });
+
+                using (var tx = db.Database.BeginTransaction())
+                {
+                    var yolcu = new Yolcu { Ad = Ad, Soyad = Soyad, TCNo = TCNo, Telefon = tel, Cinsiyet = Cinsiyet };
+                    db.Yolcu.Add(yolcu);
+                    db.SaveChanges();
+
+                    var bilet = new Bilet
+                    {
+                        SeferID = SeferID,
+                        YolcuID = yolcu.YolcuID,
+                        KoltukNo = koltuklar[0].ToString(),
+                        BiletFiyati = indirim.Odenecek,
+                        BaslangicSehirID = BaslangicSehirID,
+                        VarisSehirID = VarisSehirID,
+                        BiletDurumu = true,
+                        AlisTarihi = DateTime.Now,
+                        PNR = PnrUretici.Uret(db)
+                    };
+                    db.Bilet.Add(bilet);
+                    db.SaveChanges();
+                    IndirimServisi.BileteIsle(db, bilet.BiletID, indirim);
+
+                    db.Odeme.Add(new Odeme
+                    {
+                        BiletID = bilet.BiletID,
+                        OdemeTipi = OdemeTipi,
+                        OdemeTarihi = DateTime.Now,
+                        OdemeTutari = indirim.Odenecek,
+                        OdemeYapanID = (int)Session["KullaniciID"],
+                        OdemeYapanTip = (Session["Rol"] as string) == "Yazihane" ? "Yazıhane" : "Yetkili"
+                    });
+                    db.SaveChanges();
+                    db.Database.ExecuteSqlCommand("UPDATE dbo.Bilet SET SatisKanali = N'Gişe' WHERE BiletID = @p0", bilet.BiletID);
+                    tx.Commit();
+
+                    var ek = indirim.Indirim > 0 ? " (" + indirim.Aciklama + " uygulandı, -" + indirim.Indirim.ToString("N2") + " ₺)" : "";
+                    return Json(new
+                    {
+                        success = true,
+                        pnr = bilet.PNR,
+                        message = "Bilet kesildi. PNR: " + bilet.PNR + " · Koltuk " + bilet.KoltukNo + " · " + indirim.Odenecek.ToString("N2") + " ₺ " + OdemeTipi.ToLower(new System.Globalization.CultureInfo("tr-TR")) + " olarak tahsil edildi" + ek + "."
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
+            }
+        }
+
         // Dolu koltuk -> yolcu/segment/ücret (aynı koltukta birden çok segment bileti olabilir)
         [HttpGet]
         public JsonResult KoltukDetay(int seferID, int koltukNo)
@@ -285,10 +413,10 @@ namespace BuSefer.Controllers
                     return Json(new { success = false, message = "Oturum süresi dolmuş." }, JsonRequestBehavior.AllowGet);
 
                 var rol = Session["Rol"] as string;
-                if (rol != "Admin" && rol != "FirmaYetkili")
+                if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
                     return Json(new { success = false, message = "Yetkisiz." }, JsonRequestBehavior.AllowGet);
 
-                if (rol == "FirmaYetkili")
+                if (rol == "FirmaYetkili" || rol == "Yazihane")
                 {
                     var firmaID = (int)Session["FirmaID"];
                     var seferFirmaID = db.Sefer.Where(s => s.SeferID == seferID).Select(s => s.Otobus.FirmaID).FirstOrDefault();
@@ -378,7 +506,7 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message }, JsonRequestBehavior.AllowGet);
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) }, JsonRequestBehavior.AllowGet);
             }
         }
 
@@ -443,7 +571,7 @@ namespace BuSefer.Controllers
         // POST: BiletEkle - AJAX ile yeni bilet ekleme (Admin/Modal işlemi)
         [HttpPost] // AJAX POST isteği
         public JsonResult BiletEkle(int YolcuID, int SeferID, string KoltukNo, decimal BiletFiyati, 
-                                   int BaslangicSehirID, int VarisSehirID, bool BiletDurumu)
+                                   int BaslangicSehirID, int VarisSehirID, bool BiletDurumu, string KuponKodu = null)
         {
             // Bu metod admin panelindeki modal formdan çağrılır
             // JsonResult döndürür (AJAX response)
@@ -458,13 +586,13 @@ namespace BuSefer.Controllers
 
                 // GÜVENLİK KONTROLÜ: Admin veya FirmaYetkili rolü var mı?
                 var rol = Session["Rol"] as string;
-                if (rol != "Admin" && rol != "FirmaYetkili")
+                if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
                 {
                     return Json(new { success = false, message = "Bu işlem için yetkiniz bulunmamaktadır." });
                 }
 
                 // FIRMA YETKİLİSİ İÇİN GÜVENLİK KONTROLÜ: Sadece kendi firmasının seferlerine bilet ekleyebilir
-                if (rol == "FirmaYetkili")
+                if (rol == "FirmaYetkili" || rol == "Yazihane")
                 {
                     var kullaniciFirmaID = (int)Session["FirmaID"];
                     var sefer = db.Sefer.FirstOrDefault(s => s.SeferID == SeferID);
@@ -474,8 +602,32 @@ namespace BuSefer.Controllers
                     }
                 }
 
+                var hedefSefer = db.Sefer.Find(SeferID);
+                if (hedefSefer == null || hedefSefer.Durum != 1)
+                    return Json(new { success = false, message = "Bu sefer aktif değil (iptal edilmiş veya tamamlanmış); bilet kesilemez." });
+                if (BuSefer.Infrastructure.SeferPlanlayici.KalkisZamani(hedefSefer) < DateTime.Now)
+                    return Json(new { success = false, message = "Bu sefer kalkmış; bilet kesilemez." });
+                if (db.Yolcu.Find(YolcuID) == null)
+                    return Json(new { success = false, message = "Yolcu seçin." });
+                if (BiletFiyati <= 0)
+                    return Json(new { success = false, message = "Bilet fiyatı 0'dan büyük olmalı." });
+
+                // Koltuk: otobüste var mı, bu yolculuk aralığında dolu mu
+                List<int> koltuklar;
+                var koltukHata = BuSefer.Infrastructure.KoltukServisi.Dogrula(db, hedefSefer, KoltukNo, BaslangicSehirID, VarisSehirID, null, out koltuklar);
+                if (koltukHata != null)
+                    return Json(new { success = false, message = koltukHata });
+                KoltukNo = string.Join(",", koltuklar);
+
+                // İndirim: sadık yolcu kuralı veya kupon (büyük olan); geçersiz kupon satışı durdurur
+                var indirim = BuSefer.Infrastructure.IndirimServisi.Uygula(db, hedefSefer.Otobus.FirmaID, BiletFiyati, KuponKodu,
+                    db.Yolcu.Find(YolcuID)?.TCNo, YolcuID);
+                if (!string.IsNullOrWhiteSpace(KuponKodu) && indirim.KuponHatasi != null)
+                    return Json(new { success = false, message = indirim.KuponHatasi + " Kuponu silip tekrar deneyin." });
+                BiletFiyati = indirim.Odenecek;
+
                 // PNR oluştur (AnasayfaController'daki aynı mantık)
-                string pnr = GeneratePNR();
+                string pnr = BuSefer.Infrastructure.PnrUretici.Uret(db);
                 
                 // Yeni bilet entity'si oluştur
                 var yeniBilet = new Bilet
@@ -494,17 +646,20 @@ namespace BuSefer.Controllers
                 // Veritabanına kaydet
                 db.Bilet.Add(yeniBilet);
                 db.SaveChanges();
+                BuSefer.Infrastructure.IndirimServisi.BileteIsle(db, yeniBilet.BiletID, indirim);
                 
                 // AJAX success response
-                return Json(new { success = true, message = "Bilet başarıyla eklendi. PNR: " + pnr });
+                var ek = indirim.Indirim > 0 ? " İndirim: " + indirim.Aciklama + ", -" + indirim.Indirim.ToString("N2") + " ₺, ödenen " + BiletFiyati.ToString("N2") + " ₺." : "";
+                return Json(new { success = true, message = "Bilet başarıyla eklendi. PNR: " + pnr + "." + ek });
             }
             catch (Exception ex)
             {
                 // AJAX error response
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
+        // Mevcut bir biletin koltuk/segment/fiyat bilgilerini günceller (Admin veya bilet firmasının yöneticisi).
         [HttpPost]
         public JsonResult BiletGuncelle(int BiletID, int YolcuID, int SeferID, string KoltukNo, 
                                        decimal BiletFiyati, int BaslangicSehirID, int VarisSehirID, bool BiletDurumu)
@@ -519,7 +674,7 @@ namespace BuSefer.Controllers
 
                 // GÜVENLİK KONTROLÜ: Admin veya FirmaYetkili rolü var mı?
                 var rol = Session["Rol"] as string;
-                if (rol != "Admin" && rol != "FirmaYetkili")
+                if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
                 {
                     return Json(new { success = false, message = "Bu işlem için yetkiniz bulunmamaktadır." });
                 }
@@ -528,7 +683,7 @@ namespace BuSefer.Controllers
                 if (bilet != null)
                 {
                     // FIRMA YETKİLİSİ İÇİN GÜVENLİK KONTROLÜ: Sadece kendi firmasının biletlerini düzenleyebilir
-                    if (rol == "FirmaYetkili")
+                    if (rol == "FirmaYetkili" || rol == "Yazihane")
                     {
                         var kullaniciFirmaID = (int)Session["FirmaID"];
                         var biletSeferi = db.Sefer.FirstOrDefault(s => s.SeferID == bilet.SeferID);
@@ -544,6 +699,26 @@ namespace BuSefer.Controllers
                             return Json(new { success = false, message = "Bileti başka firmaya transfer edemezsiniz." });
                         }
                     }
+
+                    // Koltuk kontrolü (bu biletin kendisi hariç); aktif olmayacaksa koltuk tutulmaz
+                    if (BiletDurumu)
+                    {
+                        var hedef = db.Sefer.Find(SeferID);
+                        if (hedef == null) return Json(new { success = false, message = "Sefer bulunamadı." });
+                        if (hedef.Durum != 1 && (hedef.SeferID != bilet.SeferID || !bilet.BiletDurumu))
+                            return Json(new { success = false, message = "Hedef sefer aktif değil." });
+                        List<int> koltuklar;
+                        var koltukHata = BuSefer.Infrastructure.KoltukServisi.Dogrula(db, hedef, KoltukNo, BaslangicSehirID, VarisSehirID, bilet.BiletID, out koltuklar);
+                        if (koltukHata != null) return Json(new { success = false, message = koltukHata });
+                        KoltukNo = string.Join(",", koltuklar);
+                    }
+                    if (BiletFiyati < 0) return Json(new { success = false, message = "Bilet fiyatı negatif olamaz." });
+                    if (bilet.BiletDurumu && !BiletDurumu && bilet.IptalTarihi == null)
+                    {
+                        bilet.IptalTarihi = DateTime.Now;
+                        if (string.IsNullOrEmpty(bilet.IptalNedeni)) bilet.IptalNedeni = "Bilet yönetiminden pasif yapıldı";
+                    }
+                    else if (BiletDurumu) { bilet.IptalTarihi = null; bilet.IptalNedeni = null; }
 
                     bilet.YolcuID = YolcuID;
                     bilet.SeferID = SeferID;
@@ -561,10 +736,11 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
+        // Bileti kalıcı olarak siler (yalnızca Admin / firma yöneticisi).
         [HttpPost]
         public JsonResult BiletSil(int BiletID)
         {
@@ -597,19 +773,25 @@ namespace BuSefer.Controllers
                         }
                     }
 
-                    db.Bilet.Remove(bilet);
+                    // Kayıt silinmez: iptal edilir, koltuk boşa çıkar, iptal geçmişi raporlarda kalır
+                    if (!bilet.BiletDurumu)
+                        return Json(new { success = false, message = "Bu bilet zaten iptal edilmiş." });
+                    bilet.BiletDurumu = false;
+                    bilet.IptalTarihi = DateTime.Now;
+                    bilet.IptalNedeni = "Bilet yönetiminden iptal edildi (" + rol + ")";
                     db.SaveChanges();
-                    return Json(new { success = true, message = "Bilet başarıyla silindi." });
+                    return Json(new { success = true, message = "Bilet iptal edildi, koltuk boşa çıktı. PNR: " + bilet.PNR });
                 }
                 
                 return Json(new { success = false, message = "Bilet bulunamadı." });
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
+        // Tek bir biletin ayrıntılarını JSON olarak döner (düzenleme penceresini doldurmak için).
         [HttpGet]
         public JsonResult BiletDetay(int BiletID)
         {
@@ -623,7 +805,7 @@ namespace BuSefer.Controllers
 
                 // GÜVENLİK KONTROLÜ: Admin veya FirmaYetkili rolü var mı?
                 var rol = Session["Rol"] as string;
-                if (rol != "Admin" && rol != "FirmaYetkili")
+                if (rol != "Admin" && rol != "FirmaYetkili" && rol != "Yazihane")
                 {
                     return Json(new { success = false, message = "Bu işlem için yetkiniz bulunmamaktadır." }, JsonRequestBehavior.AllowGet);
                 }
@@ -634,7 +816,7 @@ namespace BuSefer.Controllers
                 if (biletDetay != null)
                 {
                     // FIRMA YETKİLİSİ İÇİN GÜVENLİK KONTROLÜ: Sadece kendi firmasının biletlerini görebilir
-                    if (rol == "FirmaYetkili")
+                    if (rol == "FirmaYetkili" || rol == "Yazihane")
                     {
                         var kullaniciFirmaID = (int)Session["FirmaID"];
                         var biletSeferi = db.Sefer.FirstOrDefault(s => s.SeferID == biletDetay.SeferID);
@@ -651,18 +833,32 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message }, JsonRequestBehavior.AllowGet);
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) }, JsonRequestBehavior.AllowGet);
             }
         }
         
+        // Seferin güzergahındaki şehirleri sırasıyla döner; kullanıcı yalnızca kendi firmasının seferini sorgulayabilir.
         [HttpGet]
         public JsonResult SeferGuzergahGetir(int SeferID)
         {
+            // GÜVENLİK: Giriş + Admin veya firma Yöneticisi
+            var rolKontrol = Session["Rol"] as string;
+            if (Session["KullaniciID"] == null || (rolKontrol != "Admin" && rolKontrol != "FirmaYetkili" && rolKontrol != "Yazihane"))
+                return Json(new { success = false, message = "Bu işlem için yetkiniz bulunmamaktadır." }, JsonRequestBehavior.AllowGet);
+
             try
             {
                 var sefer = db.Sefer.Find(SeferID);
                 if (sefer != null)
                 {
+                    // Firma kullanıcıları yalnızca kendi firmalarının seferini sorgulayabilir
+                    if (rolKontrol != "Admin")
+                    {
+                        var firmaId = Session["FirmaID"] as int?;
+                        var otobus = db.Otobus.Find(sefer.OtobusID);
+                        if (!firmaId.HasValue || otobus == null || otobus.FirmaID != firmaId.Value)
+                            return Json(new { success = false, message = "Sefer bulunamadı." }, JsonRequestBehavior.AllowGet);
+                    }
                     return Json(new { success = true, guzergahID = sefer.GuzergahID }, JsonRequestBehavior.AllowGet);
                 }
                 
@@ -670,71 +866,45 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message }, JsonRequestBehavior.AllowGet);
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) }, JsonRequestBehavior.AllowGet);
             }
         }
         
+        // Güzergah üzerindeki iki şehir arası bilet fiyatını hesaplar.
         [HttpGet]
         public JsonResult SehirFiyatiHesapla(int BaslangicSehirID, int VarisSehirID, int GuzergahID)
         {
+            // GÜVENLİK: Giriş + Admin veya firma Yöneticisi
+            var rolKontrol = Session["Rol"] as string;
+            if (Session["KullaniciID"] == null || (rolKontrol != "Admin" && rolKontrol != "FirmaYetkili" && rolKontrol != "Yazihane"))
+                return Json(new { success = false, message = "Bu işlem için yetkiniz bulunmamaktadır." }, JsonRequestBehavior.AllowGet);
+
             try
             {
-                // Debug bilgileri
-                System.Diagnostics.Debug.WriteLine($"SehirFiyatiHesapla çağrıldı: Başlangıç={BaslangicSehirID}, Varış={VarisSehirID}, Güzergah={GuzergahID}");
-                
-                // Manuel fiyat hesaplama (TARİH KONTROLÜ OLMADAN)
-                decimal toplamFiyat = 0;
-                int mevcutSehirID = BaslangicSehirID;
-                
-                while (mevcutSehirID != VarisSehirID)
-                {
-                    // Sonraki şehri bul
-                    var sonrakiSehir = (from gs1 in db.GuzergahSehirleri
-                                       join gs2 in db.GuzergahSehirleri on gs1.GuzergahID equals gs2.GuzergahID
-                                       where gs1.GuzergahID == GuzergahID 
-                                       && gs1.SehirID == mevcutSehirID
-                                       && gs2.SiraNo == gs1.SiraNo + 1
-                                       select gs2.SehirID).FirstOrDefault();
-                    
-                    if (sonrakiSehir == 0 || sonrakiSehir > VarisSehirID)
-                        break;
-                    
-                    // Bu iki şehir arasındaki fiyatı al (TARİH KONTROLÜ YOK)
-                    var fiyat = (from sf in db.SehirFiyat
-                                where sf.BaslangicSehirID == mevcutSehirID 
-                                && sf.VarisSehirID == sonrakiSehir
-                                select sf.Fiyat).FirstOrDefault();
-                    
-                    System.Diagnostics.Debug.WriteLine($"Şehir {mevcutSehirID} -> {sonrakiSehir}: Fiyat = {fiyat}");
-                    
-                    if (fiyat > 0)
-                    {
-                        toplamFiyat += fiyat;
-                    }
-                    mevcutSehirID = sonrakiSehir;
-                }
-                
-                System.Diagnostics.Debug.WriteLine($"Manuel hesaplanan fiyat: {toplamFiyat}");
-                
-                if (toplamFiyat > 0)
-                {
+                // Firma: güzergahın sahibi (firma güzergahı) ya da oturumdaki firma
+                var guz = db.Guzergah.Find(GuzergahID);
+                int? firmaId = guz != null && guz.FirmaID.HasValue ? guz.FirmaID : (Session["FirmaID"] as int?);
+                decimal toplamFiyat;
+                string hata;
+                if (BuSefer.Infrastructure.FiyatServisi.YolculukFiyati(db, BuSefer.Infrastructure.FiyatServisi.Duraklar(db, GuzergahID),
+                        BaslangicSehirID, VarisSehirID, firmaId, DateTime.Now, out toplamFiyat, out hata))
                     return Json(new { success = true, fiyat = toplamFiyat }, JsonRequestBehavior.AllowGet);
-                }
-                else
-                {
-                    return Json(new { success = false, message = "Fiyat hesaplanamadı" }, JsonRequestBehavior.AllowGet);
-                }
+                return Json(new { success = false, message = hata ?? "Fiyat hesaplanamadı" }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"SehirFiyatiHesapla hatası: {ex.Message}");
-                return Json(new { success = false, message = "Hata: " + ex.Message + " | Inner: " + (ex.InnerException?.Message ?? "Yok") }, JsonRequestBehavior.AllowGet);
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) }, JsonRequestBehavior.AllowGet);
             }
         }
         
+        // ADMIN BAKIM: Tüm biletlerin fiyatını güncel fiyat tablosuna göre yeniden hesaplar.
         [HttpPost]
         public JsonResult BiletFiyatlariniGuncelle()
         {
+            // GÜVENLİK: Sadece Admin
+            if (Session["KullaniciID"] == null || (Session["Rol"] as string) != "Admin")
+                return Json(new { success = false, message = "Bu işlem için Admin yetkisi gerekir." });
+
             try
             {
                 var biletler = db.Bilet.ToList();
@@ -785,13 +955,11 @@ namespace BuSefer.Controllers
                             bilet.BiletFiyati = toplamFiyat;
                             guncellenenSayisi++;
                             
-                            System.Diagnostics.Debug.WriteLine($"Bilet {bilet.BiletID} fiyatı güncellendi: {toplamFiyat}");
                         }
                     }
                     catch (Exception innerEx)
                     {
                         // Her bilet için ayrı hata yakala
-                        System.Diagnostics.Debug.WriteLine($"Bilet {bilet.BiletID} için hata: {innerEx.Message}");
                     }
                 }
                 
@@ -801,13 +969,18 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message + " | Inner: " + (ex.InnerException?.Message ?? "Yok") });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         
+        // ADMIN BAKIM: Bilet fiyatlarını sıfırlayıp baştan hesaplar (bozuk fiyatları düzeltmek için).
         [HttpPost]
         public JsonResult BiletFiyatlariniSifirlaVeGuncelle()
         {
+            // GÜVENLİK: Sadece Admin
+            if (Session["KullaniciID"] == null || (Session["Rol"] as string) != "Admin")
+                return Json(new { success = false, message = "Bu işlem için Admin yetkisi gerekir." });
+
             try
             {
                 var biletler = db.Bilet.ToList();
@@ -844,7 +1017,6 @@ namespace BuSefer.Controllers
                                             && sf.VarisSehirID == sonrakiSehir
                                             select sf.Fiyat).FirstOrDefault();
                                 
-                                System.Diagnostics.Debug.WriteLine($"Bilet {bilet.BiletID}: Şehir {mevcutSehirID} -> {sonrakiSehir}: Fiyat = {fiyat}");
                                 
                                 if (fiyat > 0)
                                 {
@@ -857,12 +1029,10 @@ namespace BuSefer.Controllers
                             bilet.BiletFiyati = toplamFiyat;
                             guncellenenSayisi++;
                             
-                            System.Diagnostics.Debug.WriteLine($"Bilet {bilet.BiletID}: Eski={bilet.BiletFiyati}, Yeni={toplamFiyat}");
                         }
                     }
                     catch (Exception innerEx)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Bilet {bilet.BiletID} için hata: {innerEx.Message}");
                     }
                 }
                 
@@ -872,7 +1042,7 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message + " | Inner: " + (ex.InnerException?.Message ?? "Yok") });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
         

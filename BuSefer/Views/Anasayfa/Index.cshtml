@@ -1,7 +1,12 @@
-﻿
+﻿@*
+    MÜŞTERİ ANA SAYFASI (AnasayfaController.Index)
+    Bölümler: üst slayt + sefer arama kutusu (#arama-kutusu -> /Sefer/Arama), popüler rotalar,
+    gezi önerileri (butonlar arama kutusunu doldurur), kampanya alanı.
+    Arama formu boş gönderilirse SweetAlert uyarısı çıkar (bildir).
+*@
+
 @{
-    
-    
+    ViewBag.Title = "BuSefer — Otobüs Bileti ve Seyahat Platformu";
     Layout = "~/Views/Shared/_KullaniciLayout.cshtml";
 }
 @section Styles {
@@ -362,14 +367,14 @@
             @if (TempData["Mesaj"] != null)
             {
                 <div class="alert alert-warning alert-dismissible fade show mb-3" role="alert">
-                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <i class="bi bi-exclamation-triangle me-2"></i>
                     @TempData["Mesaj"]
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             }
             
 
-            <div class="search-container">
+            <div class="search-container" id="arama-kutusu">
                 <h2 class="mb-4">Otobüs Bileti Ara</h2>
                 <form id="searchForm" method="get" action="/Sefer/Arama">
                     <div class="row g-3 align-items-end">
@@ -380,7 +385,7 @@
                         </div>
                         <div class="col-md-1 d-flex justify-content-center">
                             <button type="button" class="swap-btn" id="swapBtn">
-                                <i class="fas fa-exchange-alt"></i>
+                                <i class="bi bi-arrow-left-right"></i>
                             </button>
                         </div>
                         <div class="col-md-4 position-relative">
@@ -395,7 +400,7 @@
                     </div>
                     <div class="text-center mt-4">
                         <button type="submit" class="search-btn" id="searchButton">
-                            <i class="fas fa-search me-2"></i>Bilet Ara
+                            <i class="bi bi-search me-2"></i>Bilet Ara
                         </button>
                     </div>
                 </form>
@@ -407,13 +412,23 @@
 <!--Arama Kutusu-->
 <div class="section">
     <div class="container">
-
+        <div class="row mb-4 align-items-center">
+            <div class="col-lg-8">
+                <h2 class="font-weight-bold text-primary heading mb-1">Popüler Rotalar ve Keşif Durakları</h2>
+                <p class="text-muted mb-0">Türkiye'nin dört bir yanındaki tarihi ve turistik noktalara konforlu otobüs seferleri</p>
+            </div>
+            <div class="col-lg-4 text-lg-end mt-2 mt-lg-0">
+                <a href="@Url.Action("Hizmetlerimiz", "Anasayfa")" class="btn btn-outline-primary btn-sm px-3 py-2">
+                    <i class="bi bi-bus-front me-1"></i> Tüm Hizmetlerimiz
+                </a>
+            </div>
+        </div>
         <div class="row">
             <div class="col-12">
                 <div class="property-slider-wrap">
                     <div class="property-slider">
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/property-single.html" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/hattutaşaş.jpg" alt="Hattuşaş" class="img-fluid" />
                             </a>
 
@@ -430,27 +445,27 @@
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bed me-2"></span>
+                                            <span class="bi bi-geo-alt text-primary me-2"></span>
                                             <span class="caption">Aslanlı Kapı: Hititlerin anıtsal giriş kapısı.</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bath me-2"></span>
+                                            <span class="bi bi-bus-front text-primary me-2"></span>
                                             <span class="caption">Yazılıkaya Açıkhava Tapınağı: Kayalara işlenmiş kaya kabartmaları.</span>
                                         </span>
                                     </div>
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bath me-2"></span>
+                                            <span class="bi bi-bus-front text-primary me-2"></span>
                                             <span class="caption">Büyük Tapınak ve Kral Kapısı: Dini ve idari merkezler.</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center">
-                                            <span class="icon-bed me-2"></span>
+                                            <span class="bi bi-geo-alt text-primary me-2"></span>
                                             <span class="caption">Hiyeroglifli Oda: II. Şuppiluliuma döneminden yazıtlar.</span>
                                         </span>
                                     </div>
 
-                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3">
                                         Daha fazla detay
                                     </a>
                                 </div>
@@ -460,7 +475,7 @@
                         <!-- .item -->
 
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/resimler/nemrut.jpg" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/nemrut.jpg" alt="Nemrut Dağı" class="img-fluid" style="object-fit: cover; height: 300px; width: 100%;" />
                             </a>
 
@@ -490,8 +505,8 @@
                                         Biletinizi alın, Kommagene'nin gizemli dünyasını keşfedin. Detaylar için tıklayın.
                                     </p>
 
-                                    <a href="/turlar/nemrut-dagi" class="btn btn-primary py-2 px-3">
-                                        Daha fazla detay
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3" onclick="var t=document.getElementById('toInput'); if (t) { t.value='Adıyaman'; setTimeout(function(){ var f=document.getElementById('fromInput'); if (f) f.focus(); }, 400); }">
+                                        Adıyaman seferlerine bak
                                     </a>
                                 </div>
                             </div>
@@ -499,7 +514,7 @@
                         <!-- .item -->
 
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/property-single.html" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/uludag.jpg" alt="Uludağ Manzarası" class="img-fluid" />
                             </a>
 
@@ -515,12 +530,12 @@
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <i class="fas fa-snowflake me-2"></i>
+                                            <i class="bi bi-snow me-2"></i>
 
                                             <span class="caption">Kış Sporları & Doğa</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center">
-                                            <i class="fas fa-users me-2"></i>
+                                            <i class="bi bi-people me-2"></i>
                                             <span class="caption">Aile Dostu Aktiviteler</span>
                                         </span>
                                     </div>
@@ -531,7 +546,7 @@
                                         Rezervasyon ve detaylı tur bilgileri için tıklayın.
                                     </p>
 
-                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3">
                                         Daha fazla detay
                                     </a>
                                 </div>
@@ -541,7 +556,7 @@
                         <!-- .item -->
 
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/property-single.html" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/pamukkale-travertenleri.jpg" alt="Pamukkale Travertenleri" class="img-fluid" />
                             </a>
 
@@ -558,11 +573,11 @@
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bed me-2"></span>
+                                            <span class="bi bi-geo-alt text-primary me-2"></span>
                                             <span class="caption">Doğa & Tarih Keşfi</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center">
-                                            <span class="icon-bath me-2"></span>
+                                            <span class="bi bi-bus-front text-primary me-2"></span>
                                             <span class="caption">Konforlu Ulaşım</span>
                                         </span>
                                     </div>
@@ -572,7 +587,7 @@
                                         Daha fazla detay ve tur programları için tıklayın.
                                     </p>
 
-                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3">
                                         Daha fazla detay
                                     </a>
                                 </div>
@@ -582,7 +597,7 @@
                         <!-- .item -->
 
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/property-single.html" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/halfeti.png" alt="Halfeti" class="img-fluid" />
                             </a>
 
@@ -598,11 +613,11 @@
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bed me-2"></span>
+                                            <span class="bi bi-geo-alt text-primary me-2"></span>
                                             <span class="caption">Benzersiz Doğa</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center">
-                                            <span class="icon-bath me-2"></span>
+                                            <span class="bi bi-bus-front text-primary me-2"></span>
                                             <span class="caption">Tarihi Atmosfer</span>
                                         </span>
                                     </div>
@@ -612,7 +627,7 @@
                                         Şimdi biletinizi alın, doğa ve tarihin iç içe geçtiği bu özel rotayı keşfedin.
                                     </p>
 
-                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3">
                                         Daha fazla detay
                                     </a>
                                 </div>
@@ -622,7 +637,7 @@
                         <!-- .item -->
 
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/property-single.html" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/marmaris.jpg" alt="Marmaris" class="img-fluid" />
                             </a>
 
@@ -639,11 +654,11 @@
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bed me-2"></span>
+                                            <span class="bi bi-geo-alt text-primary me-2"></span>
                                             <span class="caption">Doğa & Deniz Keyfi</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center">
-                                            <span class="icon-bath me-2"></span>
+                                            <span class="bi bi-bus-front text-primary me-2"></span>
                                             <span class="caption">Tarihi Mekanlar</span>
                                         </span>
                                     </div>
@@ -652,7 +667,7 @@
                                         Marmaris'in güzelliklerini keşfetmek için biletinizi şimdi alın. Detaylı tur ve sefer bilgileri için tıklayın.
                                     </p>
 
-                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3">
                                         Daha fazla detay
                                     </a>
                                 </div>
@@ -662,7 +677,7 @@
                         <!-- .item -->
 
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/property-single.html" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/peri-bacalari.jpg" alt="Peri Bacaları" class="img-fluid" />
                             </a>
 
@@ -679,11 +694,11 @@
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bed me-2"></span>
+                                            <span class="bi bi-geo-alt text-primary me-2"></span>
                                             <span class="caption">Doğal ve Tarihi Miras</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center">
-                                            <span class="icon-bath me-2"></span>
+                                            <span class="bi bi-bus-front text-primary me-2"></span>
                                             <span class="caption">Balon ve Vadiler Turları</span>
                                         </span>
                                     </div>
@@ -692,7 +707,7 @@
                                         Peri Bacaları ve Kapadokya turları hakkında daha fazla bilgi için detaylara göz atabilirsiniz.
                                     </p>
 
-                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3">
                                         Daha fazla detay
                                     </a>
                                 </div>
@@ -702,7 +717,7 @@
                         <!-- .item -->
 
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/property-single.html" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/Kazdaglari.jpg" alt="Kazdağları" class="img-fluid" />
                             </a>
 
@@ -721,11 +736,11 @@
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bed me-2"></span>
+                                            <span class="bi bi-geo-alt text-primary me-2"></span>
                                             <span class="caption">Doğa ve Tarih İç İçe</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center">
-                                            <span class="icon-bath me-2"></span>
+                                            <span class="bi bi-bus-front text-primary me-2"></span>
                                             <span class="caption">Yürüyüş ve Şelale Turları</span>
                                         </span>
                                     </div>
@@ -734,7 +749,7 @@
                                         Kazdağları hakkında daha fazla bilgi ve Balıkesir turlarımız için detayları inceleyin.
                                     </p>
 
-                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3">
                                         Daha fazla detay
                                     </a>
                                 </div>
@@ -743,7 +758,7 @@
                         <!-- .item -->
 
                         <div class="property-item" style="min-height: 550px;">
-                            <a href="/util/property-single.html" class="img">
+                            <a href="#arama-kutusu" class="img">
                                 <img src="/util/resimler/dicle.jpg" alt="Dicle Nehri" class="img-fluid" />
                             </a>
 
@@ -763,16 +778,16 @@
 
                                     <div class="specs d-flex mb-4">
                                         <span class="d-block d-flex align-items-center me-3">
-                                            <span class="icon-bed me-2"></span>
+                                            <span class="bi bi-geo-alt text-primary me-2"></span>
                                             <span class="caption">Tarihi Diyarbakır Surları</span>
                                         </span>
                                         <span class="d-block d-flex align-items-center">
-                                            <span class="icon-bath me-2"></span>
+                                            <span class="bi bi-bus-front text-primary me-2"></span>
                                             <span class="caption">Hevsel Bahçeleri ve Doğal Güzellikler</span>
                                         </span>
                                     </div>
 
-                                    <a href="/util/property-single.html" class="btn btn-primary py-2 px-3">
+                                    <a href="#arama-kutusu" class="btn btn-primary py-2 px-3">
                                         Daha fazla detay
                                     </a>
                                 </div>
@@ -799,7 +814,7 @@
             <!-- 1 -->
             <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="300">
                 <div class="box-feature h-100">
-                    <span class="fas fa-headset fa-3x"></span>
+                    <span class="bi bi-headset bi-3x"></span>
                     <h3 class="mb-3">7/24 Müşteri Hizmeti</h3>
                     <p>
                         Her zaman yanınızdayız! 7/24 müşteri hizmeti ile sorularınızı yanıtlıyor,
@@ -810,7 +825,7 @@
             <!-- 2 -->
             <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="400">
                 <div class="box-feature h-100">
-                    <span class="fas fa-building fa-3x"></span>
+                    <span class="bi bi-building bi-3x"></span>
                     <h3 class="mb-3">Tecrübeli Firmalar</h3>
                     <p>
                         Türkiye'nin en güvenilir otobüs firmaları ile çalışıyor,
@@ -821,7 +836,7 @@
             <!-- 3 -->
             <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="500">
                 <div class="box-feature h-100">
-                    <span class="fas fa-search fa-3x"></span>
+                    <span class="bi bi-search bi-3x"></span>
                     <h3 class="mb-3">Hızlı Bilet Bulma</h3>
                     <p>
                         Gelişmiş arama sistemi ile en uygun biletleri saniyeler içinde bulun,
@@ -832,7 +847,7 @@
             <!-- 4 -->
             <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="600">
                 <div class="box-feature h-100">
-                    <span class="fas fa-shield-alt fa-3x"></span>
+                    <span class="bi bi-shield-check bi-3x"></span>
                     <h3 class="mb-3">Güvenli Ödeme</h3>
                     <p>
                         SSL sertifikalı güvenli ödeme sistemi ile biletlerinizi
@@ -843,7 +858,7 @@
             <!-- 5 -->
             <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="700">
                 <div class="box-feature h-100">
-                    <span class="fas fa-percent fa-3x"></span>
+                    <span class="bi bi-percent bi-3x"></span>
                     <h3 class="mb-3">İndirim Kampanyaları</h3>
                     <p>
                         Dönemsel kampanyalar ve indirim fırsatları ile
@@ -854,7 +869,7 @@
             <!-- 6 -->
             <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="800">
                 <div class="box-feature h-100">
-                    <span class="fas fa-couch fa-3x"></span>
+                    <span class="bi bi-emoji-smile bi-3x"></span>
                     <h3 class="mb-3">Konforlu Ulaşım</h3>
                     <p>
                         Geniş koltuklar, TV, klima, internet ve daha fazlasıyla
@@ -865,7 +880,7 @@
             <!-- 7 -->
             <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="900">
                 <div class="box-feature h-100">
-                    <span class="fas fa-coffee fa-3x"></span>
+                    <span class="bi bi-cup-hot bi-3x"></span>
                     <h3 class="mb-3">İkram Hizmetleri</h3>
                     <p>
                         Yolculuk boyunca sıcak-soğuk içecekler ve atıştırmalıklarla
@@ -876,7 +891,7 @@
             <!-- 8 -->
             <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="1000">
                 <div class="box-feature h-100">
-                    <span class="fas fa-route fa-3x"></span>
+                    <span class="bi bi-signpost-split bi-3x"></span>
                     <h3 class="mb-3">Geniş Rota Ağı</h3>
                     <p>
                         Türkiye’nin dört bir yanına ulaşan geniş rota seçenekleri ile
@@ -917,14 +932,14 @@
 <div class="row justify-content-between mb-5">
     <div class="col-lg-7 mb-5 mb-lg-0 order-lg-2">
         <div class="img-about dots">
-            <img src="~/util/resimler/indirimli.png" alt="Image" class="img-fluid" />
+            <img src="~/util/resimler/indirimli-yeni.jpg" alt="İlk Yolculuk %50 İndirim Kampanyası" class="img-fluid rounded-4 shadow" style="width: 100%; object-fit: cover;" />
         </div>
     </div>
 
     <div class="col-lg-4">
         <div class="d-flex feature-h">
             <span class="wrap-icon me-3">
-                <span class="fas fa-ticket-alt"></span>
+                <span class="bi bi-ticket-perforated"></span>
             </span>
             <div class="feature-text">
                 <h3 class="heading">Kullanıcı Dostu İndirimler</h3>
@@ -937,7 +952,7 @@
 
         <div class="d-flex feature-h">
             <span class="wrap-icon me-3">
-                <span class="fas fa-suitcase-rolling"></span>
+                <span class="bi bi-suitcase"></span>
             </span>
             <div class="feature-text">
                 <h3 class="heading">Geniş ve Ekonomik Bagaj Hakkı</h3>
@@ -949,7 +964,7 @@
 
         <div class="d-flex feature-h">
             <span class="wrap-icon me-3">
-                <span class="fas fa-wallet"></span>
+                <span class="bi bi-wallet2"></span>
             </span>
             <div class="feature-text">
                 <h3 class="heading">Esnek Abonman Seçenekleri</h3>
@@ -1277,12 +1292,11 @@
                 
                 if (!from || !to || !date) {
                     e.preventDefault();
-                    alert('Lütfen tüm alanları doldurun!');
+                    bildir('uyari', 'Lütfen nereden, nereye ve tarih alanlarını doldurun.');
                     return false;
                 }
                 
                 // Form geçerliyse submit et
-                console.log('Form gönderiliyor:', { from, to, date });
                 return true;
             };
 

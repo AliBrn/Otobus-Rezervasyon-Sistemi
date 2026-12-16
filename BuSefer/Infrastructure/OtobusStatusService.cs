@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
@@ -11,47 +11,44 @@ namespace BuSefer.Infrastructure
         public const byte Bakimda = 2;
         public const byte Dinlenmede = 3;
 
-        // 5 gün kuralı ile otomatik durum güncelleme (Bakımda olanlar asla değişmez)
+        // Gerçek zamanlı durum: kalkış saati gelmiş ve henüz varmamış aktif seferi olan otobüs "Seferde",
+        // diğerleri "Dinlenmede". Bakımdaki otobüse dokunulmaz.
         public static void RefreshUpcomingStatuses(BuSeferEntities db, int? firmaId = null, DateTime? now = null)
         {
             if (db == null) return;
-
-            var today = (now ?? DateTime.Now).Date;
-            var end = today.AddDays(5);
-
-            var otobusQuery = db.Otobus.Where(o => o.Sil == true && o.OtobusDurumu != Bakimda);
-            if (firmaId.HasValue)
-                otobusQuery = otobusQuery.Where(o => o.FirmaID == firmaId.Value);
-
-            var otobusler = otobusQuery.ToList();
+            var simdi = now ?? DateTime.Now;
+            var otobusler = AnlikDurumlar(db, firmaId, simdi);
             if (!otobusler.Any()) return;
 
-            var otobusIds = otobusler.Select(o => o.OtobusID).ToList();
-
-            var upcomingIds = db.Sefer
-                .Where(s =>
-                    otobusIds.Contains(s.OtobusID) &&
-                    DbFunctions.TruncateTime(s.BaslangicTarihi) >= today &&
-                    DbFunctions.TruncateTime(s.BaslangicTarihi) <= end)
-                .Select(s => s.OtobusID)
-                .Distinct()
-                .ToList();
-
-            var upcomingSet = new HashSet<int>(upcomingIds);
+            var kayitlar = db.Otobus.Where(o => o.Sil == true && o.OtobusDurumu != Bakimda && (!firmaId.HasValue || o.FirmaID == firmaId.Value)).ToList();
             var changed = false;
-
-            foreach (var o in otobusler)
+            foreach (var o in kayitlar)
             {
-                var desired = upcomingSet.Contains(o.OtobusID) ? Seferde : Dinlenmede;
-                if (o.OtobusDurumu != desired)
-                {
-                    o.OtobusDurumu = desired;
-                    changed = true;
-                }
+                var desired = otobusler.ContainsKey(o.OtobusID) ? Seferde : Dinlenmede;
+                if (o.OtobusDurumu != desired) { o.OtobusDurumu = desired; changed = true; }
             }
+            if (changed) db.SaveChanges();
+        }
 
-            if (changed)
-                db.SaveChanges();
+        // Şu an yolda olan seferler: OtobusID -> SeferID
+        public static Dictionary<int, int> AnlikDurumlar(BuSeferEntities db, int? firmaId, DateTime simdi)
+        {
+            var dun = simdi.Date.AddDays(-4);
+            var bugun = simdi.Date;
+            var adaylar = (from s in db.Sefer
+                           join o in db.Otobus on s.OtobusID equals o.OtobusID
+                           join g in db.Guzergah on s.GuzergahID equals g.GuzergahID
+                           where s.Durum == SeferDurumlari.Aktif && s.BaslangicTarihi >= dun && s.BaslangicTarihi <= bugun
+                                 && (!firmaId.HasValue || o.FirmaID == firmaId.Value)
+                           select new { s, g.SureSaat }).ToList();
+            var sonuc = new Dictionary<int, int>();
+            foreach (var a in adaylar)
+            {
+                var kalkis = SeferPlanlayici.KalkisZamani(a.s);
+                var varis = SeferPlanlayici.VarisZamani(a.s, a.SureSaat);
+                if (kalkis <= simdi && simdi < varis) sonuc[a.s.OtobusID] = a.s.SeferID;
+            }
+            return sonuc;
         }
     }
 }

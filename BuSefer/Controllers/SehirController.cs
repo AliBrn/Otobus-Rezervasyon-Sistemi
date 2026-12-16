@@ -1,371 +1,210 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
-using System.Runtime.Remoting.Contexts;
-using System.Web;
 using System.Web.Mvc;
 using BuSefer.Infrastructure;
 
 namespace BuSefer.Controllers
 {
     /*
-     * ===========================================
-     * ŞEHİR CONTROLLER - ŞEHİR VE FİYAT YÖNETİMİ
-     * ===========================================
-     * 
-     * Bu controller şehir ve şehir arası fiyat yönetimi için kullanılır:
-     * 
-     * 1. ŞEHİR FİYAT LİSTELEME:
-     *    - Index(): SehirFiyat_Listele() stored procedure ile
-     *    - Şehir arası fiyat listesi görüntüleme
-     * 
-     * 2. FİYAT EKLEME:
-     *    - Ekle(): Şehir arası yeni fiyat ekleme (AJAX)
-     *    - Şehir adı ile arama ve ID eşleştirme
-     *    - Duplicate kontrolleri
-     * 
-     * 3. FİYAT GÜNCELLEME:
-     *    - Guncelle(): Mevcut fiyat değiştirme (AJAX)
-     * 
-     * 4. FİYAT SİLME:
-     *    - Sil(): Fiyat kaydını silme (AJAX)
-     * 
-     * 5. DEBUG VE KONTROL:
-     *    - Mevcut şehirleri konsola yazdırma
-     *    - Detaylı hata logları
-     * 
-     * STORED PROCEDURE: SehirFiyat_Listele()
-     * Bu SP şehir isimlerini fiyatlarla birleştirerek getirir
+     * ŞEHİR YÖNETİMİ ve ŞEHİRLER ARASI FİYAT
+     * Akış: 1) Komşu iller arasındaki fiyat burada girilir
+     *       2) Güzergah komşu illerle kurulur, toplam fiyat bu fiyatlardan hesaplanır
+     *       3) Sefer güzergahla planlanır; bilet = binilen-inilen il arası fiyatların toplamı
+     * Firma yöneticisi kendi firmasının fiyatlarını girer (SehirFiyat.FirmaID).
+     * Admin ortak fiyatları (FirmaID NULL) yönetir; firmanın fiyatı olmayan yerde ortak fiyat kullanılır.
+     * Fiyat yönden bağımsızdır: Malatya ↔ Elazığ tek kayıttır.
      */
     public class SehirController : Controller
     {
-        // Entity Framework veritabanı bağlantısı
         BuSeferEntities db = new BuSeferEntities();
 
-        private bool IsAuthorizedAdminOrFirmaYetkili()
+        private string Rol { get { return Session["Rol"] as string; } }
+        private bool YetkiliMi { get { return Session["KullaniciID"] != null && (Rol == "Admin" || Rol == "FirmaYetkili"); } }
+        private bool AdminMi { get { return Session["KullaniciID"] != null && Rol == "Admin"; } }
+        // Fiyat kapsamı: Admin ortak (null), firma yöneticisi kendi firması
+        private int? Kapsam { get { return AdminMi ? null : (Session["FirmaID"] as int?); } }
+
+        private JsonResult Sonuc(bool basarili, string mesaj, object ek = null)
         {
-            if (Session["KullaniciID"] == null) return false;
-            var rol = Session["Rol"] as string;
-            return rol == "Admin" || rol == "FirmaYetkili";
+            return Json(new { success = basarili, message = mesaj, data = ek }, JsonRequestBehavior.AllowGet);
         }
 
-        // Komşuluk: Aynı güzergah içinde SiraNo farkı 1 olan şehirler komşudur (tek segment).
-        private bool AreNeighborsByGeo(int sehirAId, int sehirBId)
-        {
-            if (sehirAId == sehirBId) return false;
-            var a = db.Sehirler.Find(sehirAId)?.Sehir;
-            var b = db.Sehirler.Find(sehirBId)?.Sehir;
-            return GeoNeighbors.AreNeighbors(a, b);
-        }
-
-        private int EnsureCityExists(string sehirAdi)
-        {
-            if (string.IsNullOrWhiteSpace(sehirAdi)) throw new ArgumentException("Şehir adı boş olamaz.");
-            var name = sehirAdi.Trim();
-            // EF expression tree içinde CultureInfo'lu Compare kullanılamaz.
-            // SQL tarafında LOWER ile karşılaştırma yapıyoruz.
-            var lowered = name.ToLower();
-            var sehir = db.Sehirler.FirstOrDefault(s => s.Sehir.ToLower() == lowered);
-            if (sehir != null) return sehir.SehirID;
-
-            var yeni = new Sehirler { Sehir = name };
-            db.Sehirler.Add(yeni);
-            db.SaveChanges();
-            return yeni.SehirID;
-        }
-
-        private SehirFiyat FindActivePriceRecord(int sehirAId, int sehirBId, DateTime atTime, int? excludeId = null)
-        {
-            var q = db.SehirFiyat.Where(sf =>
-                ((sf.BaslangicSehirID == sehirAId && sf.VarisSehirID == sehirBId) ||
-                 (sf.BaslangicSehirID == sehirBId && sf.VarisSehirID == sehirAId)) &&
-                sf.BaslangicTarihi <= atTime && sf.BitisTarihi >= atTime);
-
-            if (excludeId.HasValue)
-                q = q.Where(sf => sf.SehirFiyatID != excludeId.Value);
-
-            return q.FirstOrDefault();
-        }
-        
-        // GET: Sehir - Şehir fiyat yönetim sayfası
+        // Şehirler ve fiyatlar: firmanın şehirler arası bilet fiyat tablosu.
         public ActionResult Index()
         {
-            // GÜVENLİK KONTROLÜ 1: Giriş yapmış mı?
-            if (Session["KullaniciID"] == null)
+            if (Session["KullaniciID"] == null) return RedirectToAction("Index", "Login");
+            if (!YetkiliMi) return RedirectToAction("Index", Rol == "Kullanici" ? "Anasayfa" : "Login");
+
+            var simdi = DateTime.Now;
+            var kapsam = Kapsam;
+            var sehirAdlari = db.Sehirler.ToList().ToDictionary(s => s.SehirID, s => s.Sehir);
+
+            var kayitlar = db.SehirFiyat.Where(sf => sf.FirmaID == null || (kapsam.HasValue && sf.FirmaID == kapsam.Value)).ToList();
+            Func<SehirFiyat, FiyatSatir> donustur = sf => new FiyatSatir
             {
-                return RedirectToAction("Index", "Login");
-            }
+                SehirFiyatID = sf.SehirFiyatID,
+                AID = sf.BaslangicSehirID,
+                BID = sf.VarisSehirID,
+                A = sehirAdlari.ContainsKey(sf.BaslangicSehirID) ? sehirAdlari[sf.BaslangicSehirID] : "?",
+                B = sehirAdlari.ContainsKey(sf.VarisSehirID) ? sehirAdlari[sf.VarisSehirID] : "?",
+                Fiyat = sf.Fiyat,
+                Gecerli = sf.BaslangicTarihi <= simdi && sf.BitisTarihi >= simdi,
+                BitisTarihi = sf.BitisTarihi
+            };
 
-            // GÜVENLİK KONTROLÜ 2: Admin veya FirmaYetkili olmalı (sayfa erişilmiyor problemi burada çıkıyordu)
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return RedirectToAction("Index", "Login");
-
-            // Özet kartları (canlı veri)
-            var now = DateTime.Now;
-            ViewBag.ToplamSehir = db.Sehirler.Count();
-
-            ViewBag.AktifGuzergah = db.Guzergah.Count(g => g.AktifMi == true);
-            ViewBag.PasifGuzergah = db.Guzergah.Count(g => g.AktifMi == false);
-
-            // Ortalama fiyat: sadece aktif tarih aralığındaki şehir fiyatları
-            var ortFiyat = db.SehirFiyat
-                .Where(sf => sf.BaslangicTarihi <= now && sf.BitisTarihi >= now)
-                .Select(sf => (decimal?)sf.Fiyat)
-                .Average() ?? 0m;
-            ViewBag.OrtalamaFiyat = ortFiyat;
-
-            // STORED PROCEDURE ÇAĞRISI: SehirFiyat_Listele
-            // Bu SP şehir arası fiyat listesini şehir isimleriyle birlikte getirir
-            var deger = db.SehirFiyat_Listele().ToList();
-
-            // Dropdown için şehirler (DB'den)
-            // Dropdown için şehirler (coğrafi liste -> tüm iller görünsün)
-            ViewBag.SehirList = GeoNeighbors.AllCities
-                .Select(x => new SelectListItem { Value = x, Text = x })
+            // Aynı çiftten birden fazla kayıt varsa geçerli ve en yenisi gösterilir
+            Func<IEnumerable<SehirFiyat>, List<FiyatSatir>> tekil = q => q
+                .GroupBy(sf => FiyatServisi.Anahtar(sf.BaslangicSehirID, sf.VarisSehirID))
+                .Select(g => g.OrderByDescending(x => x.BaslangicTarihi <= simdi && x.BitisTarihi >= simdi).ThenByDescending(x => x.BaslangicTarihi).First())
+                .Select(donustur)
+                .OrderBy(x => x.A, StringComparer.Create(new CultureInfo("tr-TR"), true)).ThenBy(x => x.B)
                 .ToList();
-            
-            // DEBUG: Sistemdeki mevcut şehirleri konsola yazdır
-            // Bu bilgi hangi şehirlerin eklenebileceğini görmek için kullanılır
-            var mevcutSehirler = db.Sehirler.Select(s => s.Sehir).ToList();
-            System.Diagnostics.Debug.WriteLine("📍 Mevcut şehirler: " + string.Join(", ", mevcutSehirler));
-            
-            // Şehir fiyat yönetim sayfasını veri ile birlikte döndür
-            return View(deger);
-        }
 
+            var ortak = tekil(kayitlar.Where(x => x.FirmaID == null));
+            var firmanin = kapsam.HasValue ? tekil(kayitlar.Where(x => x.FirmaID == kapsam.Value)) : new List<FiyatSatir>();
+            var firmaAnahtarlari = new HashSet<string>(firmanin.Select(x => FiyatServisi.Anahtar(x.AID, x.BID)));
+            foreach (var o in ortak) o.FirmadaVar = firmaAnahtarlari.Contains(FiyatServisi.Anahtar(o.AID, o.BID));
 
-        [HttpPost]
-        public JsonResult Ekle(string BaslangicSehirAdi, string VarisSehirAdi, decimal Fiyat )
-        {
-            try
-            {
-                // GÜVENLİK KONTROLÜ: Giriş yapmış mı?
-                if (Session["KullaniciID"] == null)
+            ViewBag.FirmaFiyatlari = firmanin;
+            ViewBag.OrtakFiyatlar = ortak;
+            ViewBag.AdminMi = AdminMi;
+
+            // Şehir listesi: komşu sayısı ve fiyatı girilmiş komşu sayısı
+            var gecerliAnahtarlar = new HashSet<string>((AdminMi ? ortak : firmanin.Concat(ortak)).Where(x => x.Gecerli).Select(x => FiyatServisi.Anahtar(x.AID, x.BID)));
+            var tr = new CultureInfo("tr-TR");
+            var adToId = sehirAdlari.GroupBy(kv => kv.Value.Trim().ToLower(tr)).ToDictionary(g => g.Key, g => g.First().Key);
+            ViewBag.Sehirler = sehirAdlari
+                .OrderBy(kv => kv.Value, StringComparer.Create(tr, true))
+                .Select(kv =>
                 {
-                    return Json(new { success = false, message = "Oturum süresi dolmuş. Lütfen tekrar giriş yapın." });
-                }
-
-                if (!IsAuthorizedAdminOrFirmaYetkili())
-                    return Json(new { success = false, message = "Bu işlem için yetkiniz bulunmamaktadır." });
-
-                // Debug: Gelen verileri kontrol et
-                System.Diagnostics.Debug.WriteLine($"Gelen veriler: Baslangic={BaslangicSehirAdi}, Varis={VarisSehirAdi}, Fiyat={Fiyat}");
-                
-                // coğrafi listeye göre tüm iller seçilebilir; DB'de yoksa otomatik ekle
-                var baslangicId = EnsureCityExists(BaslangicSehirAdi);
-                var varisId = EnsureCityExists(VarisSehirAdi);
-                var baslangicSehir = db.Sehirler.Find(baslangicId);
-                var varisSehir = db.Sehirler.Find(varisId);
-
-                // Debug: Şehir bulma sonuçları
-                System.Diagnostics.Debug.WriteLine($"Başlangıç şehir bulundu: {baslangicSehir != null}, ID: {baslangicSehir?.SehirID}");
-                System.Diagnostics.Debug.WriteLine($"Varış şehir bulundu: {varisSehir != null}, ID: {varisSehir?.SehirID}");
-
-                if (baslangicSehir == null)
-                    return Json(new { success = false, message = $"Başlangıç şehri bulunamadı: {BaslangicSehirAdi}" });
-                
-                if (varisSehir == null)
-                    return Json(new { success = false, message = $"Varış şehri bulunamadı: {VarisSehirAdi}" });
-
-                // KOMŞU ŞEHİR KONTROLÜ
-                if (!AreNeighborsByGeo(baslangicSehir.SehirID, varisSehir.SehirID))
-                {
-                    return Json(new
+                    var komsuIds = GeoNeighbors.GetNeighbors(kv.Value)
+                        .Select(n => n.Trim().ToLower(tr)).Where(adToId.ContainsKey).Select(n => adToId[n]).ToList();
+                    return new SehirSatir
                     {
-                        success = false,
-                        message = "Bu şehirler coğrafi olarak komşu değil. Sadece komşu iller arasında fiyat tanımlanabilir."
-                    });
-                }
+                        SehirID = kv.Key,
+                        Sehir = kv.Value,
+                        Komsular = string.Join(", ", komsuIds.Select(id => sehirAdlari[id])),
+                        KomsuSayisi = komsuIds.Count,
+                        FiyatliKomsu = komsuIds.Count(id => gecerliAnahtarlar.Contains(FiyatServisi.Anahtar(kv.Key, id)))
+                    };
+                }).ToList();
 
-                // TEK KAYIT (GİDİŞ-DÖNÜŞ): aynı çift için aktif kayıt varsa yeni oluşturma, güncelle
-                var now = DateTime.Now;
-                var existingActive = FindActivePriceRecord(baslangicSehir.SehirID, varisSehir.SehirID, now);
-                if (existingActive != null)
-                {
-                    existingActive.Fiyat = Fiyat;
-                    existingActive.BaslangicTarihi = now;
-                    existingActive.BitisTarihi = now.AddYears(1);
-                    db.SaveChanges();
-                    return Json(new { success = true, message = "Bu şehir çifti için mevcut fiyat güncellendi (tek kayıt kuralı)." });
-                }
-
-                // Debug: Şehir ID'lerini kontrol et
-                System.Diagnostics.Debug.WriteLine($"Başlangıç şehir ID: {baslangicSehir.SehirID}");
-                System.Diagnostics.Debug.WriteLine($"Varış şehir ID: {varisSehir.SehirID}");
-                System.Diagnostics.Debug.WriteLine($"Fiyat: {Fiyat}");
-
-                var yeniSehirFiyat = new SehirFiyat
-                {
-                    BaslangicSehirID = baslangicSehir.SehirID,
-                    VarisSehirID = varisSehir.SehirID,
-                    Fiyat = Fiyat,
-                    BaslangicTarihi = DateTime.Now, // Zorunlu alan
-                    BitisTarihi = DateTime.Now.AddYears(1) // Zorunlu alan (1 yıl geçerli)
-                };
-
-                // Debug: Oluşturulan nesneyi kontrol et
-                System.Diagnostics.Debug.WriteLine($"Oluşturulan nesne: BaslangicID={yeniSehirFiyat.BaslangicSehirID}, VarisID={yeniSehirFiyat.VarisSehirID}, Fiyat={yeniSehirFiyat.Fiyat}");
-
-                db.SehirFiyat.Add(yeniSehirFiyat);
-                
-                // SaveChanges öncesi son kontrol
-                System.Diagnostics.Debug.WriteLine("SaveChanges çağrılıyor...");
-                db.SaveChanges();
-                System.Diagnostics.Debug.WriteLine("SaveChanges başarılı!");
-                return Json(new { success = true, message = "Şehir fiyatı başarıyla eklendi." });
-            }
-            catch (Exception ex)
-            {
-                // Detaylı hata mesajı
-                var hataMesaji = "Hata oluştu: " + ex.Message;
-                if (ex.InnerException != null)
-                {
-                    hataMesaji += "\nDetay: " + ex.InnerException.Message;
-                }
-                return Json(new { success = false, message = hataMesaji });
-            }
+            return View();
         }
 
-
-        [HttpPost]
-        public JsonResult Guncelle(int SehirFiyatID, string BaslangicSehirAdi, string VarisSehirAdi, decimal Fiyat)
-        {
-            try
-            {
-                // GÜVENLİK KONTROLÜ: Giriş yapmış mı?
-                if (Session["KullaniciID"] == null)
-                {
-                    return Json(new { success = false, message = "Oturum süresi dolmuş. Lütfen tekrar giriş yapın." });
-                }
-
-                if (!IsAuthorizedAdminOrFirmaYetkili())
-                    return Json(new { success = false, message = "Bu işlem için yetkiniz bulunmamaktadır." });
-
-                var kayit = db.SehirFiyat.Find(SehirFiyatID);
-                if (kayit == null)
-                    return Json(new { success = false, message = "Kayıt bulunamadı." });
-
-                var baslangicId = EnsureCityExists(BaslangicSehirAdi);
-                var varisId = EnsureCityExists(VarisSehirAdi);
-                var baslangicSehir = db.Sehirler.Find(baslangicId);
-                var varisSehir = db.Sehirler.Find(varisId);
-
-                if (baslangicSehir == null || varisSehir == null)
-                    return Json(new { success = false, message = "Şehir bulunamadı." });
-
-                // KOMŞU ŞEHİR KONTROLÜ
-                if (!AreNeighborsByGeo(baslangicSehir.SehirID, varisSehir.SehirID))
-                {
-                    return Json(new
-                    {
-                        success = false,
-                        message = "Bu şehirler coğrafi olarak komşu değil. Sadece komşu iller arasında fiyat tanımlanabilir."
-                    });
-                }
-
-                // TEK AKTİF KAYIT KONTROLÜ (ters yön dahil)
-                var now = DateTime.Now;
-                var anotherActive = FindActivePriceRecord(baslangicSehir.SehirID, varisSehir.SehirID, now, excludeId: SehirFiyatID);
-                if (anotherActive != null)
-                {
-                    return Json(new { success = false, message = "Bu şehir çifti için zaten aktif bir fiyat kaydı var (tek kayıt kuralı)." });
-                }
-
-                kayit.BaslangicSehirID = baslangicSehir.SehirID;
-                kayit.VarisSehirID = varisSehir.SehirID;
-                kayit.Fiyat = Fiyat;
-                kayit.BaslangicTarihi = now; // Zorunlu alan
-                kayit.BitisTarihi = now.AddYears(1); // Zorunlu alan
-                
-
-                db.SaveChanges();
-
-                return Json(new { success = true, message = "Şehir fiyatı başarıyla güncellendi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = ex.Message });
-            }
-        }
-
-        [HttpPost]
-        public JsonResult Sil(int SehirFiyatID)
-        {
-            try
-            {
-                // GÜVENLİK KONTROLÜ: Giriş yapmış mı?
-                if (Session["KullaniciID"] == null)
-                {
-                    return Json(new { success = false, message = "Oturum süresi dolmuş. Lütfen tekrar giriş yapın." });
-                }
-
-                if (!IsAuthorizedAdminOrFirmaYetkili())
-                    return Json(new { success = false, message = "Bu işlem için yetkiniz bulunmamaktadır." });
-
-                var kayit = db.SehirFiyat.Find(SehirFiyatID);
-                if (kayit == null)
-                    return Json(new { success = false, message = "Kayıt bulunamadı." });
-
-                db.SehirFiyat.Remove(kayit);
-                db.SaveChanges();
-
-                return Json(new { success = true, message = "Şehir fiyatı başarıyla silindi." });
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message });
-            }
-        }
-
-        // Başlangıç şehri seçilince sadece komşu şehirleri listelemek için
+        // Seçilen şehrin komşu illerini döner (fiyat girerken öneri için).
         [HttpGet]
         public JsonResult KomsuSehirler(int sehirId)
         {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Yetkisiz." }, JsonRequestBehavior.AllowGet);
+            if (!YetkiliMi) return Sonuc(false, "Yetkisiz.");
+            var sehir = db.Sehirler.Find(sehirId);
+            if (sehir == null) return Sonuc(false, "Şehir bulunamadı.");
+            var tr = new CultureInfo("tr-TR");
+            var komsu = new HashSet<string>(GeoNeighbors.GetNeighbors(sehir.Sehir).Select(x => x.Trim().ToLower(tr)));
+            var liste = db.Sehirler.ToList().Where(s => komsu.Contains((s.Sehir ?? "").Trim().ToLower(tr)))
+                .OrderBy(s => s.Sehir, StringComparer.Create(tr, true))
+                .Select(s => new { s.SehirID, s.Sehir }).ToList();
+            return Sonuc(true, null, liste);
+        }
 
+        // Ekle / güncelle: aynı çift için kapsamda tek geçerli kayıt
+        [HttpPost]
+        public JsonResult Kaydet(int BaslangicSehirID, int VarisSehirID, string Fiyat)
+        {
+            if (!YetkiliMi) return Sonuc(false, "Bu işlem için yetkiniz bulunmamaktadır.");
+            if (!AdminMi && !Kapsam.HasValue) return Sonuc(false, "Firma bilgisi bulunamadı, tekrar giriş yapın.");
             try
             {
-                var sehirAdi = db.Sehirler.Find(sehirId)?.Sehir;
-                var komsuAdlari = GeoNeighbors.GetNeighbors(sehirAdi);
-                var komsular = komsuAdlari
-                    .Select(x => new { SehirID = 0, Sehir = x })
-                    .OrderBy(x => x.Sehir)
+                decimal fiyat;
+                var metin = (Fiyat ?? "").Trim().Replace(" ", "");
+                // "150,50" Türkçe ondalık, "150.50" nokta ondalık kabul edilir; binlik ayırıcı kullanılmaz
+                if (!decimal.TryParse(metin.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out fiyat))
+                    return Sonuc(false, "Fiyatı sayı olarak girin. Örn: 150 veya 150,50");
+                if (fiyat <= 0 || fiyat > 100000) return Sonuc(false, "Fiyat 0'dan büyük olmalı.");
+
+                var a = db.Sehirler.Find(BaslangicSehirID);
+                var b = db.Sehirler.Find(VarisSehirID);
+                if (a == null || b == null) return Sonuc(false, "Şehir bulunamadı.");
+                if (!GeoNeighbors.AreNeighbors(a.Sehir, b.Sehir))
+                    return Sonuc(false, a.Sehir + " ile " + b.Sehir + " komşu değil. Fiyat sadece komşu iller arasında girilir; uzak iller arası fiyat güzergahta otomatik toplanır.");
+
+                var simdi = DateTime.Now;
+                var kapsam = Kapsam;
+                var mevcut = db.SehirFiyat.Where(sf => sf.FirmaID == kapsam
+                        && ((sf.BaslangicSehirID == a.SehirID && sf.VarisSehirID == b.SehirID) || (sf.BaslangicSehirID == b.SehirID && sf.VarisSehirID == a.SehirID)))
+                    .ToList()
+                    .OrderByDescending(sf => sf.BitisTarihi)
                     .ToList();
 
-                return Json(new { success = true, data = komsular }, JsonRequestBehavior.AllowGet);
+                if (mevcut.Any())
+                {
+                    var k = mevcut.First();
+                    k.Fiyat = fiyat;
+                    if (k.BaslangicTarihi > simdi) k.BaslangicTarihi = simdi.AddMinutes(-1);
+                    if (k.BitisTarihi < simdi.AddYears(1)) k.BitisTarihi = simdi.AddYears(5);
+                    foreach (var fazla in mevcut.Skip(1)) db.SehirFiyat.Remove(fazla);
+                    db.SaveChanges();
+                    return Sonuc(true, a.Sehir + " ↔ " + b.Sehir + " fiyatı güncellendi: " + fiyat.ToString("N2", new CultureInfo("tr-TR")) + " ₺");
+                }
+
+                db.SehirFiyat.Add(new SehirFiyat
+                {
+                    FirmaID = kapsam,
+                    BaslangicSehirID = a.SehirID,
+                    VarisSehirID = b.SehirID,
+                    Fiyat = fiyat,
+                    BaslangicTarihi = simdi.AddMinutes(-1),
+                    BitisTarihi = simdi.AddYears(5)
+                });
+                db.SaveChanges();
+                return Sonuc(true, a.Sehir + " ↔ " + b.Sehir + " fiyatı eklendi: " + fiyat.ToString("N2", new CultureInfo("tr-TR")) + " ₺");
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata: " + ex.Message }, JsonRequestBehavior.AllowGet);
+                return Sonuc(false, HataKaydi.Mesaj(ex));
             }
         }
 
-        // UI tarafı şehir adını gönderdiği için: ad -> komşu şehir listesi (isimlerle)
-        [HttpGet]
-        public JsonResult KomsuSehirlerByName(string sehirAdi)
+        // Şehirler arası fiyat kaydını siler.
+        [HttpPost]
+        public JsonResult Sil(int SehirFiyatID)
         {
-            if (!IsAuthorizedAdminOrFirmaYetkili())
-                return Json(new { success = false, message = "Yetkisiz." }, JsonRequestBehavior.AllowGet);
+            if (!YetkiliMi) return Sonuc(false, "Bu işlem için yetkiniz bulunmamaktadır.");
+            var k = db.SehirFiyat.Find(SehirFiyatID);
+            if (k == null || k.FirmaID != Kapsam) return Sonuc(false, "Kayıt bulunamadı.");
+            db.SehirFiyat.Remove(k);
+            db.SaveChanges();
+            return Sonuc(true, AdminMi ? "Ortak fiyat silindi." : "Firma fiyatı silindi; bu iki il arasında artık ortak fiyat (varsa) kullanılır.");
+        }
 
-            try
-            {
-                if (string.IsNullOrWhiteSpace(sehirAdi))
-                    return Json(new { success = true, data = new List<object>() }, JsonRequestBehavior.AllowGet);
-
-                var komsuAdlari = GeoNeighbors.GetNeighbors(sehirAdi);
-                var komsular = komsuAdlari
-                    .Select(x => new { SehirID = 0, Sehir = x })
-                    .OrderBy(x => x.Sehir)
-                    .ToList();
-
-                return Json(new { success = true, data = komsular }, JsonRequestBehavior.AllowGet);
-            }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = "Hata: " + ex.Message }, JsonRequestBehavior.AllowGet);
-            }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) db.Dispose();
+            base.Dispose(disposing);
         }
     }
 
+    public class FiyatSatir
+    {
+        public int SehirFiyatID { get; set; }
+        public int AID { get; set; }
+        public int BID { get; set; }
+        public string A { get; set; }
+        public string B { get; set; }
+        public decimal Fiyat { get; set; }
+        public bool Gecerli { get; set; }
+        public DateTime BitisTarihi { get; set; }
+        public bool FirmadaVar { get; set; }
+    }
+
+    public class SehirSatir
+    {
+        public int SehirID { get; set; }
+        public string Sehir { get; set; }
+        public string Komsular { get; set; }
+        public int KomsuSayisi { get; set; }
+        public int FiyatliKomsu { get; set; }
+    }
 }

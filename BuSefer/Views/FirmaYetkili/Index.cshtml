@@ -1,75 +1,157 @@
+﻿@*
+    FİRMA PANELİ (firma yöneticisi ana sayfası): firmanın otobüs, personel, sefer, bilet ve gelir özetleri.
+*@
 @model BuSefer.Models.FirmaYetkiliDashboardViewModel
+@using BuSefer.Infrastructure
 @{
-    ViewBag.Title = "Firma Yetkili Paneli";
+    ViewBag.Title = "Firma Paneli";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var filo = ViewBag.Filo as FiloServisi.Sonuc;
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var yaklasan = ViewBag.YaklasanSeferler as List<FiloServisi.SeferOzet> ?? new List<FiloServisi.SeferOzet>();
+    var harcamalar = ViewBag.SonHarcamalar as List<Tuple<DateTime, string, decimal, string>> ?? new List<Tuple<DateTime, string, decimal, string>>();
+    var renk = filo.Otobusler.ToDictionary(o => o.OtobusID, o => o);
+    int soforsuz = ViewBag.SoforsuzSefer, gecikmeli = ViewBag.Gecikmeli, aktarim = ViewBag.BekleyenAktarim;
+    var bakimda = filo.Otobusler.Count(o => o.Bakimda);
+    var soforsuzOto = filo.Otobusler.Count(o => !o.SurucuID.HasValue);
+    var uyariVar = soforsuz + gecikmeli + aktarim + bakimda + soforsuzOto > 0;
 }
 
-<div class="container mt-4">
-    <h3 class="mb-3">Firma Yetkili Paneli</h3>
+@section Styles{
+    <style>
+        .main-content { background: linear-gradient(180deg, #eef2f9 0%, #f6f8fb 320px); }
+        .panel-baslik { background: linear-gradient(120deg, #1e3a8a, #2563eb); color: #fff; border-radius: 1rem; padding: 1.5rem 1.75rem; }
+        .panel-baslik h2 { font-weight: 800; margin: 0; }
+        .panel-baslik .alt { opacity: .9; font-size: 1.05rem; margin-top: .25rem; }
+        .kutu { border-radius: 1rem; padding: 1.25rem 1.4rem; color: #fff; height: 100%; position: relative; overflow: hidden; }
+        .kutu .sayi { font-size: 2.3rem; font-weight: 800; line-height: 1.05; }
+        .kutu .etiket { font-size: 1.05rem; opacity: .95; }
+        .kutu .alt { font-size: .95rem; opacity: .85; margin-top: .35rem; }
+        .kutu i.arka { position: absolute; right: 1rem; bottom: .6rem; font-size: 3.2rem; opacity: .18; }
+        .k-mavi { background: #2563eb; } .k-yesil { background: #059669; } .k-mor { background: #7c3aed; } .k-turuncu { background: #ea580c; }
+        .k-lacivert { background: #1e3a8a; } .k-kirmizi { background: #dc2626; } .k-camgobegi { background: #0891b2; } .k-gri { background: #475569; }
+        .hizli a { display: flex; align-items: center; gap: .9rem; padding: 1.1rem 1.25rem; border-radius: .9rem; background: #fff; border: 1px solid #e3e7ed; color: #1f2937; font-size: 1.1rem; font-weight: 600; text-decoration: none; height: 100%; }
+        .hizli a:hover { box-shadow: 0 4px 14px rgba(30,58,138,.12); border-color: #93b4f5; }
+        .hizli a i { font-size: 1.6rem; width: 2.75rem; height: 2.75rem; border-radius: .7rem; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+        .hizli a small { display: block; font-weight: 400; color: #6b7280; }
+        .plaka-etiket { display: inline-block; padding: .2rem .55rem; border-radius: .4rem; color: #fff; font-weight: 600; }
+        .uyari-liste li { padding: .45rem 0; font-size: 1.02rem; }
+    </style>
+}
 
-    @if (Model != null)
-    {
-        <div class="row g-3">
-            <div class="col-md-4">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="text-muted">Firma</div>
-                        <div class="fw-bold">@Model.FirmaAdi</div>
-                    </div>
+<div class="container-fluid">
+    <div class="panel-baslik mb-4 d-flex flex-wrap justify-content-between align-items-center">
+        <div>
+            <h2>@Model.FirmaAdi</h2>
+            <div class="alt">@DateTime.Now.ToString("dd MMMM yyyy, dddd", tr) · Firma paneli</div>
+        </div>
+        <div class="mt-2">
+            <a href="/Sefer/Index" class="btn btn-light btn-lg mr-2"><i class="fas fa-calendar-alt"></i> Seferler</a>
+            <a href="/Sefer/Filo" class="btn btn-outline-light btn-lg"><i class="fas fa-bus"></i> Filo durumu</a>
+        </div>
+    </div>
+
+    <!-- Hızlı erişim -->
+    <div class="row hizli mb-4">
+        <div class="col-md-6 col-xl-3 mb-3"><a href="/FirmaYetkili/PersonelIndex"><i class="fas fa-users" style="background:#2563eb"></i><span>Personel Yönetimi<small>@Model.ToplamPersonel aktif personel</small></span></a></div>
+        <div class="col-md-6 col-xl-3 mb-3"><a href="/FirmaYetkili/PersonelHarcamaIndex"><i class="fas fa-receipt" style="background:#ea580c"></i><span>Personel Harcamaları<small>Bu ay @(((decimal)ViewBag.AyHarcama).ToString("N2", tr)) ₺</small></span></a></div>
+        <div class="col-md-6 col-xl-3 mb-3"><a href="/Otobus/Index"><i class="fas fa-bus" style="background:#059669"></i><span>Otobüs Yönetimi<small>@Model.ToplamOtobus otobüs</small></span></a></div>
+        <div class="col-md-6 col-xl-3 mb-3"><a href="/Guzergah/Index"><i class="fas fa-route" style="background:#7c3aed"></i><span>Güzergah ve Fiyatlar<small>Şehirler, güzergahlar</small></span></a></div>
+    </div>
+
+    <!-- Sefer kutuları -->
+    <div class="row mb-2">
+        <div class="col-6 col-lg-3 mb-4"><div class="kutu k-mavi"><div class="sayi">@ViewBag.Yolda</div><div class="etiket">Şu an yolda</div><div class="alt">Bugün @ViewBag.BugunKalkan, yarın @ViewBag.YarinKalkan kalkış</div><i class="fas fa-road arka"></i></div></div>
+        <div class="col-6 col-lg-3 mb-4"><div class="kutu k-lacivert"><div class="sayi">@ViewBag.Gelecek7Gun</div><div class="etiket">7 gün içinde sefer</div><div class="alt">Toplam @Model.ToplamSefer sefer kaydı</div><i class="fas fa-calendar-week arka"></i></div></div>
+        <div class="col-6 col-lg-3 mb-4"><div class="kutu k-yesil"><div class="sayi">@ViewBag.AyBiletSayisi</div><div class="etiket">Bu ay satılan bilet</div><div class="alt">Toplam @Model.ToplamBilet bilet</div><i class="fas fa-ticket-alt arka"></i></div></div>
+        <div class="col-6 col-lg-3 mb-4"><div class="kutu k-camgobegi"><div class="sayi">@(((decimal)ViewBag.AyGelir).ToString("N0", tr)) ₺</div><div class="etiket">Bu ay bilet geliri</div><div class="alt">Harcama: @(((decimal)ViewBag.AyHarcama).ToString("N0", tr)) ₺</div><i class="fas fa-lira-sign arka"></i></div></div>
+    </div>
+
+    <!-- Filo ve personel kutuları -->
+    <div class="row mb-2">
+        <div class="col-6 col-lg-3 mb-4"><div class="kutu k-yesil"><div class="sayi">@filo.Otobusler.Count(o => o.Durum == "Dinlenmede")</div><div class="etiket">Otobüs dinlenmede</div><div class="alt">@filo.Otobusler.Count(o => o.Durum == "Boşta") otobüsün planlı seferi yok</div><i class="fas fa-bed arka"></i></div></div>
+        <div class="col-6 col-lg-3 mb-4"><div class="kutu k-kirmizi"><div class="sayi">@bakimda</div><div class="etiket">Otobüs bakımda</div><div class="alt">@soforsuzOto otobüs şoförsüz</div><i class="fas fa-tools arka"></i></div></div>
+        <div class="col-6 col-lg-3 mb-4"><div class="kutu k-mor"><div class="sayi">@ViewBag.SurucuSayisi</div><div class="etiket">Şoför</div><div class="alt">@filo.Suruculer.Count(d => d.Durum == "Seferde") seferde, @filo.Suruculer.Count(d => d.Durum == "Dinlenmede") dinlenmede</div><i class="fas fa-id-card arka"></i></div></div>
+        <div class="col-6 col-lg-3 mb-4"><div class="kutu k-gri"><div class="sayi">@Model.ToplamPersonel</div><div class="etiket">Aktif personel</div><div class="alt">@ViewBag.YoneticiSayisi yönetici, @ViewBag.CalisanSayisi çalışan, @ViewBag.YazihaneSayisi yazıhane</div><i class="fas fa-users arka"></i></div></div>
+    </div>
+
+    <div class="row">
+        <div class="col-xl-8 mb-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">Yaklaşan seferler</h4>
+                    <a href="/Sefer/Index" class="btn btn-outline-primary btn-sm">Tümü</a>
                 </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="text-muted">Toplam Personel</div>
-                        <div class="fw-bold">@Model.ToplamPersonel</div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="text-muted">Toplam Otobüs</div>
-                        <div class="fw-bold">@Model.ToplamOtobus</div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="text-muted">Toplam Sefer</div>
-                        <div class="fw-bold">@Model.ToplamSefer</div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="text-muted">Toplam Bilet</div>
-                        <div class="fw-bold">@Model.ToplamBilet</div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="text-muted">Toplam Harcama</div>
-                        <div class="fw-bold">@Model.ToplamHarcama</div>
-                    </div>
+                <div class="card-body">
+                    @if (!yaklasan.Any())
+                    {
+                        <div class="alert alert-info mb-0">Planlı sefer yok. <a href="/Sefer/Index">Sefer Yönetimi</a>'nden yeni plan oluşturun.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="thead-light"><tr><th>Güzergah</th><th>Otobüs</th><th>Şoför</th><th>Kalkış</th><th>Varış</th></tr></thead>
+                                <tbody>
+                                    @foreach (var s in yaklasan)
+                                    {
+                                        var o = renk.ContainsKey(s.OtobusID) ? renk[s.OtobusID] : null;
+                                        var yolda = s.Kalkis <= DateTime.Now;
+                                        <tr style="background:@(o != null ? o.RenkAcik : "#fff")">
+                                            <td style="border-left:7px solid @(o != null ? o.Renk : "#334155")"><strong>@s.Rota</strong> @if (yolda) { <span class="badge badge-primary">Yolda</span> }</td>
+                                            <td class="text-nowrap"><span class="plaka-etiket" style="background:@(o != null ? o.Renk : "#334155")">@s.Plaka</span></td>
+                                            <td>@(s.SurucuAdi ?? "Atanmamış")</td>
+                                            <td class="text-nowrap"><strong>@s.Kalkis.ToString("HH:mm")</strong> @s.Kalkis.ToString("dd.MM ddd", tr)</td>
+                                            <td class="text-nowrap"><strong>@s.Varis.ToString("HH:mm")</strong> @s.Varis.ToString("dd.MM ddd", tr) @if (s.GecikmeDakika > 0) { <span class="badge badge-warning">+@s.GecikmeDakika dk</span> }</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
-    }
-    else
-    {
-        <div class="alert alert-info">Panel verileri yüklenemedi.</div>
-    }
-
-    <div class="mt-4 d-flex flex-wrap gap-2">
-        <a class="btn btn-primary" href="@Url.Action("PersonelIndex", "FirmaYetkili")">Personel Yönetimi</a>
-        <a class="btn btn-secondary" href="@Url.Action("PersonelHarcamaIndex", "FirmaYetkili")">Harcama Yönetimi</a>
-        <a class="btn btn-outline-dark" href="@Url.Action("Index", "Otobus")">Otobüsler</a>
+        <div class="col-xl-4 mb-4">
+            <div class="card mb-4">
+                <div class="card-header"><h4 class="mb-0">İlgilenilmesi gerekenler</h4></div>
+                <div class="card-body">
+                    @if (!uyariVar)
+                    {
+                        <div class="text-success" style="font-size:1.05rem"><i class="fas fa-check-circle"></i> Her şey yolunda.</div>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled uyari-liste mb-0">
+                            @if (soforsuz > 0) { <li><i class="fas fa-user-slash text-danger"></i> <strong>@soforsuz</strong> seferin şoförü yok</li> }
+                            @if (gecikmeli > 0) { <li><i class="fas fa-clock text-warning"></i> <strong>@gecikmeli</strong> seferde gecikme bildirildi</li> }
+                            @if (aktarim > 0) { <li><i class="fas fa-exchange-alt text-danger"></i> <strong>@aktarim</strong> bilet iptal edilen seferden aktarılmayı bekliyor</li> }
+                            @if (bakimda > 0) { <li><i class="fas fa-tools text-danger"></i> <strong>@bakimda</strong> otobüs bakımda</li> }
+                            @if (soforsuzOto > 0) { <li><i class="fas fa-bus text-warning"></i> <strong>@soforsuzOto</strong> otobüsün kalıcı şoförü yok</li> }
+                        </ul>
+                        <a href="/Sefer/Index" class="btn btn-warning btn-block mt-3">Sefer listesine git</a>
+                    }
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">Son harcamalar</h4>
+                    <a href="/FirmaYetkili/PersonelHarcamaIndex" class="btn btn-outline-primary btn-sm">Tümü</a>
+                </div>
+                <div class="card-body">
+                    @if (!harcamalar.Any())
+                    {
+                        <span class="text-muted">Harcama kaydı yok.</span>
+                    }
+                    @foreach (var h in harcamalar)
+                    {
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <div><strong>@h.Item2</strong><div class="text-muted">@h.Item4 · @h.Item1.ToString("dd.MM.yyyy")</div></div>
+                            <div class="font-weight-bold text-nowrap">@h.Item3.ToString("N2", tr) ₺</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
     </div>
 </div>
-
-

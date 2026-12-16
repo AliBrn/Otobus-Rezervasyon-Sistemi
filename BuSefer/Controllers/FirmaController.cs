@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Web;
 using System.Web.Mvc;
+using BuSefer.Infrastructure;
 
 namespace BuSefer.Controllers
 {
@@ -69,13 +70,22 @@ namespace BuSefer.Controllers
             
             return View(aktifFirmaBilgileri);
         }
+        // Yeni otobüs firması ekler (yalnızca Admin).
         [HttpPost]
         public JsonResult Ekle(Firma model)
         {
+            // GÜVENLİK: Sadece Admin
+            if (Session["KullaniciID"] == null || (Session["Rol"] as string) != "Admin")
+                return Json(new { success = false, message = "Bu işlem için Admin yetkisi gerekir." });
+
             if (ModelState.IsValid)
             {
                 try
                 {
+                    var yeniAd = (model.FirmaAdi ?? "").Trim().ToLower();
+                    if (db.Firma.Any(f => f.Sil != false && f.FirmaAdi.Trim().ToLower() == yeniAd))
+                        return Json(new { success = false, message = "Bu isimde bir firma zaten var: " + model.FirmaAdi + "." });
+
                     // Yeni firma eklerken Sil alanını true yap (aktif)
                     model.Sil = true;
                     db.Firma.Add(model);
@@ -84,7 +94,7 @@ namespace BuSefer.Controllers
                 }
                 catch (Exception ex)
                 {
-                    return Json(new { success = false, message = "Hata oluştu: " + ex.Message });
+                    return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
                 }
             }
 
@@ -93,9 +103,14 @@ namespace BuSefer.Controllers
 
     
 
+        // Firma adı / IBAN bilgisini günceller (yalnızca Admin).
      [HttpPost]
         public JsonResult Guncelle(Firma model)
         {
+            // GÜVENLİK: Sadece Admin
+            if (Session["KullaniciID"] == null || (Session["Rol"] as string) != "Admin")
+                return Json(new { success = false, message = "Bu işlem için Admin yetkisi gerekir." });
+
             if (ModelState.IsValid)
             {
                 try
@@ -106,6 +121,9 @@ namespace BuSefer.Controllers
                         return Json(new { success = false, message = "Firma bulunamadı." });
                     }
 
+                    var gAd = (model.FirmaAdi ?? "").Trim().ToLower();
+                    if (db.Firma.Any(f => f.FirmaID != model.FirmaID && f.Sil != false && f.FirmaAdi.Trim().ToLower() == gAd))
+                        return Json(new { success = false, message = "Bu isimde başka bir firma var: " + model.FirmaAdi + "." });
                     firma.FirmaAdi = model.FirmaAdi;
                     firma.BankaHesapNo = model.BankaHesapNo;
                     db.SaveChanges();
@@ -114,16 +132,21 @@ namespace BuSefer.Controllers
                 }
                 catch (Exception ex)
                 {
-                    return Json(new { success = false, message = "Hata oluştu: " + ex.Message });
+                    return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
                 }
             }
 
             return Json(new { success = false, message = "Model doğrulama hatası." });
         }
 
+        // Firmayı pasife alır (yalnızca Admin).
         [HttpPost]
         public JsonResult Sil(int FirmaID)
         {
+            // GÜVENLİK: Sadece Admin
+            if (Session["KullaniciID"] == null || (Session["Rol"] as string) != "Admin")
+                return Json(new { success = false, message = "Bu işlem için Admin yetkisi gerekir." });
+
             try
             {
                 var firma = db.Firma.Find(FirmaID);
@@ -140,7 +163,7 @@ namespace BuSefer.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Hata oluştu: " + ex.Message });
+                return Json(new { success = false, message = HataKaydi.Mesaj(ex) });
             }
         }
     }
